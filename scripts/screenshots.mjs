@@ -17,7 +17,7 @@ const profile = mkdtempSync(path.join(tmpdir(), 'debrief-shots-'));
 
 // ---------------------------------------------------------------- the made-up meeting
 const at = (d, h, mi) => new Date(2026, 9, d, h, mi).getTime();
-const ORG = { orgName: 'Northwind Systems', orgConfidential: 'Northwind Systems | Confidential', orgAccent: '#3b2fa8', myOrgDomains: 'northwind.example' };
+const ORG = { orgName: 'Northwind Systems', orgConfidential: 'Northwind Systems | Confidential', orgAccent: '#1F5FBF', myOrgDomains: 'northwind.example' };
 const SETTINGS = {
   ...ORG, geminiKey: 'demo-not-a-real-key', llmProvider: 'gemini', sttProvider: 'gemini', minutesFormat: 'template', myName: 'Alex Rivera',
   emailTo: 'alex.rivera@northwind.example', emailWebhook: 'https://script.google.com/macros/s/DEMO/exec', emailAuto: true, voiceOn: true, voiceSamples: true,

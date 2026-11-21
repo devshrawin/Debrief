@@ -11,3 +11,5 @@ extension/dist/
 extension/vendor/ort/
 fx/.tmp/
 test/eval/out/
+brag-output/composition/node_modules/
+brag-output/composition/.hyperframes/

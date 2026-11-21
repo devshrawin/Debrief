@@ -23,7 +23,7 @@ Your data
 - Audio is sent only to the transcription service you pick.
 - Optional voice samples are off by default and deleted when you name, delete or forget a voice.
 
-The icon tells you what is going on: a saffron glow when a call is on and Debrief is idle, a red REC badge while recording, and a dark "!" badge when something needs attention (a rejected key, a quota hit, a silent microphone).
+The icon tells you what is going on: an amber ring around the mark when a call is on and Debrief is idle, a red REC badge while recording, and a dark "!" badge when something needs attention (a rejected key, a quota hit, a silent microphone).
 
 You bring the transcription and writing keys (a free Gemini key is enough to start). Debrief tells you plainly what each one is used for.
 
@@ -36,15 +36,19 @@ You bring the transcription and writing keys (a free Gemini key is enough to sta
 | Recording | red REC badge, never animated | Recording · 12:48 (live) |
 | Needs attention | dark "!" badge | Debrief needs attention |
 
-## Screenshots (5 at 1280 x 800)
+## Store assets (ready to upload)
 
-One claim per screenshot, set in large type on the left (360 of 960 px, indigo #2c268a field, white Debrief mark); the real product UI on the right, never mocked browser chrome.
+All in `release/2026-11-21/store-assets/`, made from the real pages with fictional demo data and the new brand pack (`docs/brand/`).
 
-1. **Your meeting ends. The minutes are already written.** The minutes page: Emailed chip, decisions, action-items table (including a Malayalam row). Subtitle: Decisions, action items with owners and dates, and who was there. Edit, share or email in one click.
-2. **One click to record any call.** The popup on a Meet tab, Record tab, with the glowing toolbar icon visible.
-3. **Hindi, English and Malayalam in one meeting.** The transcript with mixed-language lines and speaker names.
-4. **Ask about your meetings.** The Ask page answering a question with the meeting it came from.
-5. **Your keys, your browser.** The settings page showing provider keys and the privacy toggles.
+| File | Size | Use |
+| --- | --- | --- |
+| `screenshot-1-minutes.png` to `screenshot-5-settings.png` | 1280 x 800 | Store screenshots: minutes, Ask, live transcript, tour, settings |
+| `promo-small-440x280.png` | 440 x 280 | Small promo tile |
+| `promo-marquee-1400x560.png` | 1400 x 560 | Marquee promo tile |
+| `store-icon-128.png` | 128 x 128 | Store icon (96 px artwork, 16 px padding) |
+| `debrief-brag-1.4.mp4` | 1920 x 1080, 23 s | Launch film for the listing's video field and social posts; `share-copy.txt` is its caption |
+
+Regenerate the screenshots with `node scripts/screenshots.mjs`. The film's source is `brag-output/composition/`.
 
 ## Store package and the extension ID
 

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #eef2f7;
+        --ink: #142233;
+        --ink-2: #4a5b70;
+        --blue: #1f5fbf;
+        --tint: #a9c7f5;
+        --rec: #c4271b;
+        --font-display: "Inter", "Segoe UI", sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 1920px; height: 1080px; background: var(--ground); font-family: var(--font-display); color: var(--ink); overflow: hidden; }
+      .scene { position: absolute; inset: 0; }
+      .in { position: absolute; inset: 0; }
+      .cap { position: absolute; left: 192px; width: 500px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 20px; }
+      .label { font-size: 28px; font-weight: 700; letter-spacing: 0.14em; color: var(--blue); }
+      .head { font-size: 68px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); }
+      .sub { font-size: 36px; line-height: 1.3; font-weight: 400; color: var(--ink-2); }
+      .frame { position: absolute; border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid #d5dde8; box-shadow: 0 30px 70px rgba(20, 34, 51, 0.16); }
+      .frame img { position: absolute; left: 0; top: 0; width: 100%; max-width: none; display: block; }
+
+      /* 1 hook */
+      #s1-a, #s1-b { position: absolute; left: 0; width: 1920px; text-align: center; font-size: 112px; font-weight: 700; letter-spacing: -0.04em; }
+      #s1-a { top: 360px; color: var(--ink); }
+      #s1-b { top: 510px; color: var(--blue); }
+
+      /* 2 record */
+      #s2-frame { left: 1160px; top: 163px; width: 540px; height: 753px; }
+      #s2-rec { opacity: 0; }
+      #s2-ripple { position: absolute; left: 270px; top: 384px; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 5px solid var(--ink); opacity: 0; }
+
+      /* 3 live */
+      #s3-frame { left: 728px; top: 176px; width: 1000px; height: 727px; }
+
+      #s3-img { width: 1400px; left: -20px; top: 0; }
+      #s5-img { width: 1500px; left: -250px; top: -20px; }
+
+      /* 4 minutes */
+      #s4-frame { left: 728px; top: 170px; width: 1000px; height: 740px; }
+      #s4-img { width: 1450px; left: -20px; }
+
+      /* 5 ask */
+      #s5-frame { left: 728px; top: 222px; width: 1000px; height: 636px; }
+
+      /* 6 outro */
+      #s6-row { position: absolute; left: 0; width: 1920px; top: 270px; height: 240px; display: flex; align-items: center; justify-content: center; gap: 44px; }
+      #s6-mark { width: 220px; height: 220px; display: block; }
+      #s6-word { font-size: 170px; font-weight: 700; letter-spacing: -0.045em; color: var(--ink); line-height: 1; }
+      #s6-tag { position: absolute; left: 0; width: 1920px; top: 580px; text-align: center; font-size: 60px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+      #s6-sub { position: absolute; left: 0; width: 1920px; top: 680px; text-align: center; font-size: 38px; color: var(--ink-2); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="23.4" data-width="1920" data-height="1080">
+      <!-- 1 Hook -->
+      <section id="scene1" class="scene clip" data-start="0" data-duration="3.01" data-track-index="1">
+        <div class="in" id="s1-in">
+          <div id="s1-a">Who’s taking the minutes?</div>
+          <div id="s1-b">Nobody.</div>
+        </div>
+      </section>
+
+      <!-- 2 Record -->
+      <section id="scene2" class="scene clip" data-start="3.01" data-duration="4.34" data-track-index="1">
+        <div class="in" id="s2-in">
+          <div class="cap" id="s2-cap"><div class="label" id="s2-label">RECORD</div>
+          <div class="head" id="s2-head">One click.</div>
+          <div class="sub" id="s2-sub">or Alt+Shift+M</div></div>
+          <div class="frame" id="s2-frame">
+            <img id="s2-idle" src="assets/img/popup.png" alt="Debrief popup with the Start recording button" />
+            <img id="s2-rec" src="assets/img/popup-recording.png" alt="Debrief popup while recording" />
+            <div id="s2-ripple"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 Live -->
+      <section id="scene3" class="scene clip" data-start="7.35" data-duration="4.12" data-track-index="1">
+        <div class="in" id="s3-in">
+          <div class="cap" id="s3-cap"><div class="label" id="s3-label">LIVE TRANSCRIPT</div>
+          <div class="head" id="s3-head">Hindi, English, Malayalam.</div>
+          <div class="sub" id="s3-sub">and every mix in between</div></div>
+          <div class="frame" id="s3-frame"><img id="s3-img" src="assets/img/live.png" alt="Live transcript page" /></div>
+        </div>
+      </section>
+
+      <!-- 4 Minutes -->
+      <section id="scene4" class="scene clip" data-start="11.47" data-duration="4.91" data-track-index="1">
+        <div class="in" id="s4-in">
+          <div class="cap" id="s4-cap"><div class="label" id="s4-label">MINUTES</div>
+          <div class="head" id="s4-head">Written for you.</div>
+          <div class="sub" id="s4-sub">Decisions, owners and action items</div></div>
+          <div class="frame" id="s4-frame"><img id="s4-img" src="assets/img/minutes-official.png" alt="Official minutes page" /></div>
+        </div>
+      </section>
+
+      <!-- 5 Ask -->
+      <section id="scene5" class="scene clip" data-start="16.38" data-duration="3.81" data-track-index="1">
+        <div class="in" id="s5-in">
+          <div class="cap" id="s5-cap"><div class="label" id="s5-label">ASK</div>
+          <div class="head" id="s5-head">Ask your meetings.</div>
+          <div class="sub" id="s5-sub">Every answer links to its moment</div></div>
+          <div class="frame" id="s5-frame"><img id="s5-img" src="assets/img/ask.png" alt="Ask page" /></div>
+        </div>
+      </section>
+
+      <!-- 6 Outro -->
+      <section id="scene6" class="scene clip" data-start="20.19" data-duration="3.21" data-track-index="1">
+        <div class="in" id="s6-in">
+          <div id="s6-row">
+            <img id="s6-mark" src="assets/img/mark.svg" alt="Debrief mark" />
+            <div id="s6-word">Debrief</div>
+          </div>
+          <div id="s6-tag">Meeting minutes without taking notes.</div>
+          <div id="s6-sub">No backend. No subscription.</div>
+        </div>
+      </section>
+
+      <audio id="bed" src="assets/music/bed.mp3" data-start="0" data-duration="23.4" data-track-index="5" data-volume="0.45" data-fade-in="0.6" data-fade-out="1.5"></audio>
+      <audio id="sfx-hit" src="assets/sfx/hit.ogg" data-start="1.37" data-track-index="6" data-volume="0.9"></audio>
+      <audio id="sfx-click" src="assets/sfx/click.ogg" data-start="5.19" data-track-index="7" data-volume="1"></audio>
+      <audio id="sfx-bong" src="assets/sfx/bong.ogg" data-start="11.74" data-track-index="8" data-volume="0.8"></audio>
+      <audio id="sfx-logo" src="assets/sfx/logo.ogg" data-start="20.19" data-track-index="9" data-volume="1"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const rise = (sel, t, y = 22, d = 0.5) =>
+        tl.fromTo(sel, { opacity: 0, y }, { opacity: 1, y: 0, duration: d, ease: "power3.out" }, t);
+      const fade = (sel, t0, d = 0.3) => tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: d, ease: "power2.out" }, t0);
+      const out = (sel, t0, d = 0.25) => tl.to(sel, { opacity: 0, duration: d, ease: "power2.in" }, t0);
+
+      // 1 hook
+      tl.fromTo("#s1-a", { y: 18 }, { y: 0, duration: 0.7, ease: "power3.out" }, 0);
+      tl.fromTo("#s1-b", { opacity: 0, scale: 1.12, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.45, ease: "power4.out" }, 1.37); // beat-grid: 1.37s
+      out("#s1-in", 2.76);
+
+      // 2 record (scene starts 3.01)
+      fade("#s2-in", 3.01, 0.3);
+      rise("#s2-label", 3.28, 14, 0.4);
+      rise("#s2-head", 3.55);
+      rise("#s2-sub", 4.1);
+      tl.fromTo("#s2-frame", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 3.28);
+      // simulated click on Start recording this tab: ripple at the button, then the recording view
+      tl.fromTo("#s2-ripple", { opacity: 0.9, scale: 0.5 }, { opacity: 0, scale: 3.4, duration: 0.55, ease: "power2.out" }, 5.19); // beat-grid: 5.19s
+      tl.fromTo("#s2-rec", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.inOut" }, 5.38);
+      tl.fromTo("#s2-idle", { opacity: 1 }, { opacity: 0, duration: 0.01 }, 5.8);
+      out("#s2-in", 7.1);
+
+      // 3 live (7.35)
+      fade("#s3-in", 7.35, 0.3);
+      rise("#s3-label", 7.55, 14, 0.4);
+      rise("#s3-head", 7.62);
+      rise("#s3-sub", 8.17);
+      tl.fromTo("#s3-frame", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 7.5);
+      out("#s3-in", 11.22);
+
+      // 4 minutes (11.47)
+      fade("#s4-in", 11.47, 0.3);
+      rise("#s4-label", 11.6, 14, 0.4);
+      rise("#s4-head", 11.74);
+      rise("#s4-sub", 12.29);
+      tl.fromTo("#s4-frame", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 11.6);
+      tl.fromTo("#s4-img", { y: 0 }, { y: -760, duration: 4.0, ease: "sine.inOut" }, 12.1);
+      out("#s4-in", 16.13);
+
+      // 5 ask (16.38)
+      fade("#s5-in", 16.38, 0.3);
+      rise("#s5-label", 16.5, 14, 0.4);
+      rise("#s5-head", 16.65);
+      rise("#s5-sub", 17.2);
+      tl.fromTo("#s5-frame", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 16.5);
+      out("#s5-in", 19.94);
+
+      // 6 outro (20.19) — mark lands on the strong cue
+      tl.fromTo("#s6-mark", { opacity: 0, scale: 0.8, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, 20.19); // beat-locked: 20.19s
+      rise("#s6-word", 20.3, 18, 0.5);
+      rise("#s6-tag", 20.74); // beat-locked: 20.74s
+      rise("#s6-sub", 21.28, 18, 0.5);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
