@@ -11,8 +11,7 @@
 .menu[open] > summary { background: var(--surface-2); }
 .panel { display: flex; flex-direction: column; gap: 16px; }
 .panel.hidden { display: none; }
-.mom-col > .tabs { border-bottom: 1px solid var(--border); margin-bottom: -4px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-.mom-col > .tabs::-webkit-scrollbar { display: none; }
+.mom-col > .tabs { border-bottom: 1px solid var(--border); margin-bottom: -4px; overflow-x: auto; max-width: 100%; }
 .people-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .people-grid .wide { grid-column: 1 / -1; }
 details.card > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; font-weight: 600; list-style: none; }
@@ -251,17 +250,18 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .keephint button { flex: none; }
 
 /* the time of a transcript line is its play control; the column keeps its width with or without it */
-.seg-play { display: inline-flex; align-items: center; gap: 5px; min-height: var(--hit-compact); margin: -8px 0 -8px -6px; padding: 0 6px; border-radius: var(--r-xs); background: transparent; color: var(--tint); font: 12.5px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.seg-play { display: inline-flex; align-items: center; gap: 5px; min-height: var(--hit-compact); margin: -8px 0 -8px -6px; padding: 0 6px; border-radius: var(--r-xs); background: transparent; color: var(--tint); font: 12.5px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; border: 0; cursor: pointer; }
+.pb-play, .pb-close, .timebtn { border: 0; cursor: pointer; }
+.pb-back, .pb-again, .rr-gap { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-md); cursor: pointer; }
 .seg-play::before { content: ""; flex: none; width: 0; height: 0; border-left: 7px solid currentColor; border-block: 4.5px solid transparent; opacity: .7; }
-.seg .t.t-flat { padding-inline-start: 12px; }
+.tline .t.t-flat { padding-inline-start: 12px; }
 .seg-play:hover:not(:disabled) { background: var(--tint-soft); color: var(--tint); }
-#transcript .seg { background: transparent; border-radius: 0; } /* a transcript row is not a segmented control, whatever the shared .seg class says */
-#transcript .seg[aria-current="true"] { background: var(--tint-soft); box-shadow: inset 3px 0 0 var(--tint); }
-.seg.screen { padding-block: 8px; }
-.seg.screen .t { color: var(--label-2); }
-.seg .who.screen { background: var(--fill-3); color: var(--label-2); border: 1px solid var(--separator); font-weight: 600; }
-.seg.screen .text { font: var(--t-subheadline); font-style: italic; color: var(--label-2); }
-.seg.screen .text .by { display: block; font-style: normal; font: var(--t-footnote); color: var(--label-2); }
+#transcript .tline[aria-current="true"] { background: var(--tint-soft); box-shadow: inset 3px 0 0 var(--tint); }
+.tline.screen { padding-block: 8px; }
+.tline.screen .t { color: var(--label-2); }
+.tline .who.screen { background: var(--fill-3); color: var(--label-2); border: 1px solid var(--separator); font-weight: 600; }
+.tline.screen .text { font: var(--t-subheadline); font-style: italic; color: var(--label-2); }
+.tline.screen .text .by { display: block; font-style: normal; font: var(--t-footnote); color: var(--label-2); }
 .rr-wrap { margin-top: var(--s1); }
 .rr-gap { min-height: var(--hit-compact); padding: 4px 12px; font-size: 13px; }
 

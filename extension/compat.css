@@ -190,8 +190,7 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 .count:empty { display: none; }
 
 /* the popup inside the floating panel on a web page: the panel sizes to it and has no scrollbar strip */
-html.in-panel body { max-height: none; overflow-y: auto; scrollbar-width: none; }
-html.in-panel body::-webkit-scrollbar { display: none; width: 0; }
+html.in-panel body { max-height: none; overflow-y: auto; }
 
 /* Bare form controls and buttons, at zero specificity: pages and scripts that did not use Harbor classes still get the Harbor look,
    and any Harbor class (.input, .btn, ...) wins over these. */
@@ -246,7 +245,7 @@ input[role=switch]:focus-visible, .toggle input[type=checkbox]:focus-visible { o
 .seg-ctl.wide > button { flex: 1; }
 .seg-ctl.small > button { height: 28px; }
 .hint, .hint p { text-wrap: pretty; }
-html.in-panel body.popup { width: 100%; min-width: 0; }
+html.in-panel body.popup { width: 100%; min-width: 0; max-width: none; }
 
 /* Segmented controls: the row is divided equally between its buttons, on every page.
    Full width by default; the small header ones (.sm) stay compact but their buttons are still equal. */

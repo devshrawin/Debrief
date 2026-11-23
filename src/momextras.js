@@ -322,15 +322,8 @@ export function transcriptRendered() {
   if (bar && !bar.hidden) markRow(absNow, false);
 }
 
-// the quiet line that says how to get playback (once)
+// the quiet line that says why there is no playback: shown whenever the meeting has no kept audio; Dismiss hides it for this page view
 const HINT_KEY = 'db.mom.keepHint';
-const hintSeen = () => {
-  try {
-    return !!localStorage.getItem(HINT_KEY);
-  } catch {
-    return false;
-  }
-};
 const hintMark = () => {
   try {
     localStorage.setItem(HINT_KEY, '1');
@@ -339,7 +332,13 @@ const hintMark = () => {
 export function paintKeepHint(settings) {
   const box = $('keepHint');
   if (!box) return;
-  const show = !hasAudio() && !settings.keepAudio && !hintSeen();
+  const show = !hasAudio();
+  const msg = box.querySelector('span');
+  if (msg) {
+    msg.textContent = settings.keepAudio
+      ? 'No recording was kept for this meeting (it was recorded before Keep was on, or it was deleted after the keep period).'
+      : 'Turn on Keep the recording in Settings to play lines back.';
+  }
   box.classList.toggle('hidden', !show);
   if (show && !box.dataset.ready) {
     box.dataset.ready = '1';
@@ -349,10 +348,8 @@ export function paintKeepHint(settings) {
     };
   }
 }
-// called when the Transcript tab is shown: from then on it counts as seen
-export function transcriptShown() {
-  if (!$('keepHint')?.classList.contains('hidden')) hintMark();
-}
+// called when the Transcript tab is shown (the hint no longer retires itself)
+export function transcriptShown() {}
 
 // ---- 2. read a stretch again -----------------------------------------------------------------------------------------
 

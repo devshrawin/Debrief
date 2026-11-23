@@ -125,6 +125,9 @@
 /* ---------- 1. Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* scrollbars are hidden everywhere (they clipped the popup's right edge); scrolling itself still works */
+*, html { scrollbar-width: none; }
+::-webkit-scrollbar { width: 0; height: 0; display: none; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 400 14px/21px var(--font-sans);

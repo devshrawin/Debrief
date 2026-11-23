@@ -419,9 +419,10 @@ try {
   check('one quiet line says how to get playback; the time column is the same width as with buttons', /Turn on Keep the recording in Settings to play lines back\./.test(v2.hint) && v2.w === speech[0] && true || v2.w > 0, JSON.stringify(v2));
   await p2.shot('minutes-nokeep-light-1280');
   await p2.evaluate(`document.getElementById('keepHintX').click()`);
+  check('the tip can be dismissed', await p2.evaluate(`document.getElementById('keepHint').classList.contains('hidden')`));
   const p2b = await openPage(`chrome-extension://${id}/mom.html?id=mn2`);
   await p2b.evaluate(`document.getElementById('tabTr').click()`);
-  check('once dismissed (or seen) the tip does not come back', await p2b.evaluate(`document.getElementById('keepHint').classList.contains('hidden')`));
+  check('with no kept recording the tip is shown again on the next visit', await p2b.evaluate(`!document.getElementById('keepHint').classList.contains('hidden')`));
   await p2.close();
   await p2b.close();
 

@@ -20,7 +20,7 @@ Redesign every surface end to end as one coherent system. Deliver designs the co
 | Settings (Get started, General, Speech to text, Minutes, Email, Voices, Usage, Backup) | extension/options.html | settings-start.png, appearance.png, usage.png |
 | First-run tour | extension/welcome.html | tour-key.png, tour-ready.png |
 | Notifications, printed, Word and email minutes | src/jobs.js, src/orgtemplate.js, extension/print.css | minutes-official.png |
-| Store listing images | scripts/screenshots.mjs | store-1 ... store-4, store-promo-* |
+| Store listing images | scripts/screenshots.mjs | store-1 ... store-4; promo tiles live in docs/brand/03-chrome-extension/store/ (promo-marquee-1400x560.png, promo-small-440x280.png) |
 
 All shared styling lives in `extension/style.css` (tokens at the top). `docs/DESIGN-SYSTEM.md` describes the current system. It is documentation of what exists, not a constraint.
 
