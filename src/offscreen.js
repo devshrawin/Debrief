@@ -121,7 +121,7 @@ function applyKeepGains(r) {
   if (r.keep.micGain) r.keep.micGain.gain.value = !r.paused && r.micOn ? MIC_GAIN : 0;
 }
 
-async function setupKeep({ playCtx, tabStream, micStream, meetingId, dbgNote }) {
+async function setupKeep({ playCtx, tabStream, micStream, meetingId, dbgNote, r }) {
   if (typeof MediaRecorder === 'undefined') throw new Error('MediaRecorder is not available');
   const dest = playCtx.createMediaStreamDestination();
   const tabGain = playCtx.createGain();
@@ -137,6 +137,9 @@ async function setupKeep({ playCtx, tabStream, micStream, meetingId, dbgNote }) 
   const keeper = await startKeeping({
     stream: dest.stream,
     meetingId,
+    // the transcript's own clock (samples heard on the 16 kHz context), so kept audio lines up with the lines even after suspends
+    now: () => (((r?.chunkers?.others?.total) || 0) / SR) * 1000,
+    origin: 0,
     onError: (e) => dbgNote(`kept recording stopped: ${e?.message || e} (transcription continues)`),
   });
   return { keeper, tabGain, micGain };
@@ -346,7 +349,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
         // one mixed stream: split the text into who-said-what; otherwise the chunk already has its speaker
         // timed utterances (when the provider gave them): real times and a me/others call per utterance; otherwise the whole text is placed by the piece's start
         const segs = !text ? [] : utterances ? segmentsFromUtterances(utterances, { t, src, timeline: tl }) : tl ? attributeMixed(text, t, tl) : [{ t, src, text }];
-        for (const seg of segs) chrome.runtime.sendMessage({ target: 'bg', type: 'segment', meetingId, seg: { ...seg, dur, c: Math.round(t * 10) / 10 } }); // c, dur: where the piece this text came from starts and how long it is
+        for (const seg of segs) chrome.runtime.sendMessage({ target: 'bg', type: 'segment', meetingId, seg: { ...seg, dur, c: Math.round(t * 10) / 10, k: `${src}@${Math.round(t * 10) / 10}` } }); // c, dur: where the piece this text came from starts and how long it is
       } catch (e) {
         // Keep the audio so the MOM page can retry it after the meeting.
         let saved = false;
@@ -412,7 +415,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   // Keep the recording (optional, off by default): stays on this computer, see audiokeep.js.
   if (settings.keepAudio) {
     try {
-      r.keep = await setupKeep({ playCtx, tabStream, micStream, meetingId, dbgNote });
+      r.keep = await setupKeep({ playCtx, tabStream, micStream, meetingId, dbgNote, r });
       await gone();
       applyKeepGains(r);
     } catch (e) {

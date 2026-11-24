@@ -50,7 +50,7 @@ await test('speech with a reasoning opener is kept at display: formatTranscript 
 });
 
 await test('real leaked thinking is still removed (end marker, several markers, echoed instructions)', () => {
-  const leak = 'ठीक है, one more task अह The user wants a transcription of the meeting audio. Rules:\n- Exact transcription as spoken.\nAudio breakdown:\n0:00 - 0:05: Mahaveer.\nLooks very solid!So we need to import that database.';
+  const leak = 'ठीक है, one more task अह The user wants a transcription of the meeting audio. Rules:\n- Exact transcription as spoken.\nAudio breakdown:\n0:00 - 0:05: Marcus.\nLooks very solid!So we need to import that database.';
   assert.equal(cleanTranscript(leak).text, 'ठीक है, one more task अह So we need to import that database.');
   assert.equal(cleanTranscript('Okay noted. The user wants a transcription of the audio with speaker labels. Final answer: Okay noted again, thanks.').leaked, true);
   const noEnd = 'Let\'s check the audio. Rules: transcribe exactly, no speaker labels. Is it "SeVa" or "SAVI"? The user wants the exact words, and then there is a very long reasoning passage that goes on and on.';

@@ -85,7 +85,7 @@ function ensureBar() {
   audio.id = 'momAudio';
   const play = el('button', { type: 'button', className: 'pb-play' });
   play.append(PLAY());
-  play.setAttribute('aria-label', 'Pause');
+  play.setAttribute('aria-label', 'Play');
   const time = el('span', { className: 'pb-time', textContent: '00:00' });
   const back = el('button', { type: 'button', className: 'pb-back', textContent: 'Back 10 s' });
   back.setAttribute('aria-label', 'Back 10 seconds');
@@ -104,7 +104,7 @@ function ensureBar() {
   bar.setAttribute('role', 'region');
   bar.setAttribute('aria-label', 'Recording player');
   bar.id = 'playBar';
-  document.body.append(bar);
+  (document.querySelector('.mom-col') || document.body).append(bar); // inside the transcript column, so it is centred on it
 
   const paintPlay = () => {
     const paused = audio.paused;
@@ -120,13 +120,19 @@ function ensureBar() {
     fill.style.width = `${Math.max(0, Math.min(100, (audio.currentTime / (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : cur.dur || 1)) * 100))}%`;
     markRow(absNow, true);
   });
-  audio.addEventListener('ended', () => advance());
+  audio.addEventListener('ended', () => audio.dataset.tok === String(token) && advance()); // a click that is still loading has a newer token: the old piece ending must not cancel it
   audio.addEventListener('error', () => {
     if (audio.getAttribute('src')) say('This part could not be played.');
   });
   play.onclick = () => {
-    if (audio.getAttribute('src') && !audio.ended) audio.paused ? audio.play().catch(() => say('This part could not be played.')) : audio.pause();
-    else start(absNow);
+    if (audio.getAttribute('src') && !audio.ended) audio.paused ? audio.play().catch((e) => e?.name !== 'AbortError' && say('This part could not be played.')) : audio.pause();
+    else {
+      // stopped at a pause, a gap or the end: carry on with what follows, else from the line that was playing
+      const n = cur && L.nextSeg(kept, cur);
+      if (n?.seg) start(n.seg.t0 + n.offset);
+      else if (audio.ended) start(kept[0]?.t0 ?? 0); // the end of the recording: play it again from the start
+      else start(markedRow ? Number(markedRow.dataset.t) : 0);
+    }
   };
   back.onclick = () => start(Math.max(0, absNow - 10));
   again.onclick = () => {
@@ -166,6 +172,7 @@ async function start(sec) {
   bar.querySelector('.pb-time').textContent = fmtTime(sec);
   bar.querySelector('.pb-fill').style.width = '0';
   markRow(sec, false);
+  audio.pause(); // the piece that is playing must not run on (or end and advance) while this request is looked up
   let seg = null;
   try {
     seg = await segAt(ctx.id, sec);
@@ -195,14 +202,19 @@ function load(seg, offset) {
   Object.assign(audio.dataset, { seq: seg.seq, t0: seg.t0, offset });
   say('');
   bar.querySelector('.pb-fill').style.width = '0';
+  audio.dataset.tok = String(token);
+  const tok = token;
   audio.src = objUrl;
   audio.addEventListener(
     'loadedmetadata',
     () => {
+      if (tok !== token) return; // a newer request has taken over
       try {
-        if (offset > 0) audio.currentTime = offset;
+        audio.currentTime = offset;
       } catch {}
-      audio.play().catch(() => say('This part could not be played. Press play.'));
+      audio.play().catch((e) => {
+        if (tok === token && e?.name !== 'AbortError') say('This part could not be played. Press play.');
+      });
     },
     { once: true }
   );
@@ -216,10 +228,6 @@ async function advance() {
     say('That is the end of the recording.');
     return;
   }
-  if (next.gap) {
-    say(MISSING);
-    return;
-  }
   let seg = null;
   try {
     seg = await segAt(ctx.id, next.seg.t0 + 0.01);
@@ -227,6 +235,7 @@ async function advance() {
   if (mine !== token) return;
   if (!seg) return say(MISSING);
   load(seg, next.offset);
+  if (next.gap) say('Skipped the paused part.'); // nothing was kept while paused: carry on after it
 }
 
 export function closePlayer(refocus) {

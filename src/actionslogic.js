@@ -262,12 +262,12 @@ export function segFor(segs, t) {
 }
 
 export const SEAM = 1.5; // seconds: a hole longer than this between two segments is a stretch that was not kept (paused)
-// What comes after `cur`: { seg, offset } to carry on with, { gap: true } when nothing was kept for the next stretch, null at the end.
+// What comes after `cur`: { seg, offset } to carry on with ({ gap: true } too when nothing was kept for the stretch before it: it starts at 0), null at the end.
 export function nextSeg(segs, cur) {
   const after = (segs || []).filter((s) => s.seq > cur.seq).sort((a, b) => a.seq - b.seq)[0];
   if (!after) return null;
   const end = cur.t0 + cur.dur;
-  if (after.t0 - end > SEAM) return { gap: true };
+  if (after.t0 - end > SEAM) return { gap: true, seg: after, offset: 0 };
   return { seg: after, offset: Math.max(0, end - after.t0) };
 }
 

@@ -153,8 +153,8 @@ await test('meet: icon-font names (frame_person, keep_off, zoom_in...) are never
   assert.ok(!['Amal Raj', 'Mary-Ann', "D'Souza", 'o_connor', 'Ravi K.'].some((n) => n !== 'o_connor' && isIconText(n)));
   // meetings saved before the fix still show clean names
   const { attendanceMarkdown } = await import('../src/attendance.js');
-  const md = attendanceMarkdown({ invited: [], presence: { 'Akash Behera': [0, 300, 5], frame_person: [0, 300, 5], zoom_in: [0, 10, 1] }, durationSec: 420, entries: [], myName: '' });
-  assert.ok(/Akash Behera/.test(md) && !/frame_person|zoom_in/.test(md), md);
+  const md = attendanceMarkdown({ invited: [], presence: { 'Alex Brown': [0, 300, 5], frame_person: [0, 300, 5], zoom_in: [0, 10, 1] }, durationSec: 420, entries: [], myName: '' });
+  assert.ok(/Alex Brown/.test(md) && !/frame_person|zoom_in/.test(md), md);
   assert.deepEqual(Object.keys(cleanPresence({ a_b: [1], Real: [1] })), ['Real']);
 });
 
@@ -169,31 +169,31 @@ await test('meet: the mic button is found when Meet is in another language, and 
 
 await test('meet: Meet control text (Pin ... to your main screen, Reframe, Zoom in, presentations) is never read as a participant', async () => {
   const doc = page(`
-    <div data-participant-id="a"><div>Akash Behera</div><div>Pin Akash Behera to your main screen</div><div>Reframe</div><div>Zoom in</div></div>
-    <div data-participant-id="b"><div>Akash Behera's presentation</div><div>Unpin Akash Behera's presentation from your main screen</div></div>
-    <div data-participant-id="c"><div>Pin Pratul Shah to your main screen</div><div>Pratul Shah</div></div>
+    <div data-participant-id="a"><div>Alex Brown</div><div>Pin Alex Brown to your main screen</div><div>Reframe</div><div>Zoom in</div></div>
+    <div data-participant-id="b"><div>Alex Brown's presentation</div><div>Unpin Alex Brown's presentation from your main screen</div></div>
+    <div data-participant-id="c"><div>Pin Pierce Shaw to your main screen</div><div>Pierce Shaw</div></div>
     <div data-participant-id="d"><div>Sam Carter</div><div>Pin Sam Carter to your main screen</div></div>`);
-  assert.deepEqual(meet.readParticipants(doc).sort(), ['Akash Behera', 'Pratul Shah', 'Sam Carter']);
+  assert.deepEqual(meet.readParticipants(doc).sort(), ['Alex Brown', 'Pierce Shaw', 'Sam Carter']);
   const { cleanPresence, isMenuText } = await import('../src/iconText.js');
-  assert.ok(['Pin Deep Patel to your main screen', 'Unpin Akash Behera\'s presentation from your main screen', 'Reframe', 'Zoom in', 'Pin'].every(isMenuText));
-  assert.ok(!isMenuText('Deep Patel') && !isMenuText('Pinaki Sen') && !isMenuText('Keeran Joshi'));
-  const clean = Object.keys(cleanPresence({ 'Deep Patel': [0], 'Pin Deep Patel to your main screen': [0], Reframe: [0], 'Zoom in': [0] }));
-  assert.deepEqual(clean, ['Deep Patel']);
+  assert.ok(['Pin Drew Kumar to your main screen', 'Unpin Alex Brown\'s presentation from your main screen', 'Reframe', 'Zoom in', 'Pin'].every(isMenuText));
+  assert.ok(!isMenuText('Drew Kumar') && !isMenuText('Pinaki Sen') && !isMenuText('Keeran Joshi'));
+  const clean = Object.keys(cleanPresence({ 'Drew Kumar': [0], 'Pin Drew Kumar to your main screen': [0], Reframe: [0], 'Zoom in': [0] }));
+  assert.deepEqual(clean, ['Drew Kumar']);
 });
 
 await test('meet: panel headings and sentences from Meet (Backgrounds and effects, You can\'t remotely mute this participant) are not participants', async () => {
   const { isMenuText } = await import('../src/iconText.js');
   for (const t of ['Backgrounds and effects', "You can't remotely mute this participant", "You can't unmute someone else", 'You can’t remotely mute this participant', 'Host controls', 'Turn on captions', 'Meeting details', 'More options', 'Present now']) assert.ok(isMenuText(t), t);
-  for (const t of ['Deep Patel', 'Akash Behera', 'Amal Samad', 'Dr. Anil Kumar Sharma', 'Mahaveer Prajapati', 'Sam Carter', 'Ankur Desai']) assert.ok(!isMenuText(t), t);
-  const doc = page(`<div data-participant-id="a"><div>Deep Patel</div><div>You can't remotely mute this participant</div></div><div data-participant-id="b"><div>Backgrounds and effects</div><div>Ankur Desai</div></div>`);
-  assert.deepEqual(meet.readParticipants(doc).sort(), ['Ankur Desai', 'Deep Patel']);
+  for (const t of ['Drew Kumar', 'Alex Brown', 'Jordan Lee', 'Dr. Anil Kumar Sharma', 'Marcus Pryor', 'Sam Carter', 'Aaron Dixon']) assert.ok(!isMenuText(t), t);
+  const doc = page(`<div data-participant-id="a"><div>Drew Kumar</div><div>You can't remotely mute this participant</div></div><div data-participant-id="b"><div>Backgrounds and effects</div><div>Aaron Dixon</div></div>`);
+  assert.deepEqual(meet.readParticipants(doc).sort(), ['Aaron Dixon', 'Drew Kumar']);
 });
 
-await test('meet: a row\'s "More options for Deep Patel" button is read as Deep Patel, once', () => {
-  const doc = page(`<div role="list" aria-label="Participants"><div role="listitem" aria-label="Deep Patel"><span>Deep Patel</span><button aria-label="More options for Deep Patel">more_vert</button></div></div><div data-participant-id="a"><div>More options for Ankur Desai</div><div>Ankur Desai</div></div>`);
-  assert.deepEqual(meet.readParticipants(doc).sort(), ['Deep Patel']);
-  const tiles = page(`<div data-participant-id="a"><div>More options for Ankur Desai</div><div>Ankur Desai</div></div>`);
-  assert.deepEqual(meet.readParticipants(tiles), ['Ankur Desai']);
+await test('meet: a row\'s "More options for Drew Kumar" button is read as Drew Kumar, once', () => {
+  const doc = page(`<div role="list" aria-label="Participants"><div role="listitem" aria-label="Drew Kumar"><span>Drew Kumar</span><button aria-label="More options for Drew Kumar">more_vert</button></div></div><div data-participant-id="a"><div>More options for Aaron Dixon</div><div>Aaron Dixon</div></div>`);
+  assert.deepEqual(meet.readParticipants(doc).sort(), ['Drew Kumar']);
+  const tiles = page(`<div data-participant-id="a"><div>More options for Aaron Dixon</div><div>Aaron Dixon</div></div>`);
+  assert.deepEqual(meet.readParticipants(tiles), ['Aaron Dixon']);
 });
 
 await test('adapters: every adapter exposes postNotice; diagnose has a chat line', async () => {
@@ -208,7 +208,7 @@ await test('meet: presenting() sees someone presenting (with a name), you presen
   assert.deepEqual(meet.presenting(page(`${CALL}<div role="status">Priya Nair is presenting</div>`)), { on: true, name: 'Priya Nair' });
   assert.deepEqual(meet.presenting(page(`${CALL}<button aria-label="Priya Nair is presenting"></button>`)), { on: true, name: 'Priya Nair' });
   assert.deepEqual(meet.presenting(page(`${CALL}<div aria-label="Presentation (Amal Raj)"></div>`)), { on: true, name: 'Amal Raj' });
-  assert.deepEqual(meet.presenting(page(`${CALL}<button aria-label="Unpin Akash Behera's presentation from your main screen"></button>`)), { on: true, name: 'Akash Behera' });
+  assert.deepEqual(meet.presenting(page(`${CALL}<button aria-label="Unpin Alex Brown's presentation from your main screen"></button>`)), { on: true, name: 'Alex Brown' });
   assert.deepEqual(meet.presenting(page(`${CALL}<h2>You are presenting</h2>`)), { on: true, name: 'You' });
   assert.deepEqual(meet.presenting(page(`${CALL}<button>Stop presenting</button>`)), { on: true, name: 'You' });
   assert.deepEqual(meet.presenting(page(`${CALL}<div aria-label="Someone is presenting"></div>`)), { on: true, name: null });

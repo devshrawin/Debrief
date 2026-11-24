@@ -794,6 +794,40 @@ async function emailMom() {
 }
 
 // ---- ask about this meeting ----
+function initAskRail() {
+  const K = 'db.mom.askRail';
+  const wrap = document.querySelector('.with-rail');
+  const link = $('askLink');
+  if (!wrap) return;
+  const get = () => {
+    try {
+      return localStorage.getItem(K);
+    } catch {
+      return null;
+    }
+  };
+  const set = (v) => {
+    try {
+      localStorage.setItem(K, v);
+    } catch {}
+  };
+  function setRail(open, { save = true, focus = false } = {}) {
+    wrap.classList.toggle('rail-closed', !open);
+    link?.setAttribute('aria-expanded', String(open));
+    if (save) set(open ? 'open' : 'closed');
+    if (focus) (open ? $('askBox').querySelector('input,textarea') : link)?.focus();
+  }
+  setRail(get() ? get() === 'open' : matchMedia('(min-width:1040px)').matches, { save: false });
+  $('askRailClose').onclick = () => setRail(false, { focus: true });
+  link?.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    const open = wrap.classList.contains('rail-closed');
+    setRail(open, { focus: open });
+    if (open) $('askRail').scrollIntoView({ block: 'nearest' });
+  });
+}
+
 function mountAskBox() {
   const box = $('askBox');
   box.replaceChildren(Object.assign(document.createElement('h3'), { className: 'sr-only', textContent: 'Ask about this meeting' }));
@@ -1203,6 +1237,7 @@ tabBtns.forEach((b, i) => {
   $('attendees').value = (meeting.attendees || []).join('\n');
   initShare();
   mountAskBox();
+  initAskRail();
   renderMeta();
   renderErrors();
   renderTranscript();

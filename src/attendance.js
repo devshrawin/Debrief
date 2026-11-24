@@ -32,7 +32,7 @@ export const setEmailNames = (map) => {
 };
 export const knownName = (email) => (email ? KNOWN.get(emailKey(email)) || '' : '');
 
-// "akash8@amnex.com" -> "Akash", "amal.samad@x.com" -> "Amal Samad": a readable stand-in until the real name is known.
+// "alex8@amnex.com" -> "Alex", "jordan.lee@x.com" -> "Jordan Lee": a readable stand-in until the real name is known.
 export function prettyFromEmail(email) {
   const local = String(email || '').split('@')[0];
   const words = local.split('+')[0].split(/[._-]+/).map((w) => w.replace(/\d+$/, '')).filter(Boolean);
@@ -53,7 +53,7 @@ function identities(p, entries = []) {
   add(p.name);
   if (p.email && knownName(p.email)) add(knownName(p.email));
   if (p.email) {
-    // "akash8@amnex.com" is "akash", "amal.samad@x.com" is "amal samad", "amalsamad678@gmail.com" is "amalsamad":
+    // "alex8@amnex.com" is "alex", "jordan.lee@x.com" is "jordan lee", "jordanlee678@example.com" is "jordanlee":
     // the numbers people add to make an address unique are not part of the name.
     const local = String(p.email).split('@')[0];
     add(local.replace(/[._-]+/g, ' '));
@@ -79,7 +79,7 @@ function score(a, b) {
   if ((ta.length === 1) !== (tb.length === 1)) {
     const [one, many] = ta.length === 1 ? [ta[0], tb] : [tb[0], ta];
     if (one.length >= 6 && one === many.join('')) return 0.9;
-    // "nileshg" is Nilesh + the start of Gaurda, "rkatare" is R + Katare: an address built from a first name and an initial, or an initial and a surname
+    // "nolang" is Nolan + the start of Gorden, "rmarsh" is R + Marsh: an address built from a first name and an initial, or an initial and a surname
     if (many.length >= 2 && one.length >= 5) {
       const [first, last] = [many[0], many[many.length - 1]];
       if (one.startsWith(first) && one.length > first.length && last.startsWith(one.slice(first.length))) return 0.8;
@@ -101,7 +101,7 @@ export function matchPeople(invited, presenceIn, { entries = [], myName = '' } =
   const owner = (invited || []).find((p) => p.status === 'owner');
   const selfName = myName || owner?.name || owner?.email || '';
   const hereAll = Object.entries(presence || {}).map(([name, v]) => ({ name: /^you$/i.test(name.trim()) && selfName ? selfName : name, first: v[0], last: v[1], samples: v[2] || 1 }));
-  // One person shown under two spellings ("Nilesh Gaurda" and "Nilesh Gauda"): the same first name and a surname one letter apart
+  // One person shown under two spellings ("Nolan Gorden" and "Nolan Goden"): the same first name and a surname one letter apart
   // is one person in the call, counted once, with the time span of both.
   const here = [];
   for (const h of hereAll) {
@@ -140,7 +140,7 @@ export function matchPeople(invited, presenceIn, { entries = [], myName = '' } =
     usedH.add(p.hi);
     rows[p.ri].match = here[p.hi];
   }
-  // Seen, but their first name fits two or more invitees who were not matched (akash8@ and akash9@ for "Akash Behera"):
+  // Seen, but their first name fits two or more invitees who were not matched (alex8@ and alex9@ for "Alex Brown"):
   // not guessable, so both sides say so instead of listing a stranger and an absentee.
   const left = here.map((h, i) => ({ h, i })).filter((x) => !usedH.has(x.i));
   const couldBe = new Map();
@@ -159,7 +159,7 @@ export function matchPeople(invited, presenceIn, { entries = [], myName = '' } =
   };
 }
 
-// "Deep Patel (deep5@amnex.com)": the name when it is known, always with the address, so rows read the same way.
+// "Drew Kumar (drew5@amnex.com)": the name when it is known, always with the address, so rows read the same way.
 export const withAddress = (r) => (r.email && r.name && !String(r.name).toLowerCase().includes(String(r.email).toLowerCase()) ? `${r.name} (${r.email})` : String(r.name || r.email || ''));
 const cell = (s) => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').replace(/\|/g, '\\|'); // a pipe or line break in a name must not split the table row
 

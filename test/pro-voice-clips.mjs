@@ -94,7 +94,7 @@ await test('clips: a voice that already has a clip keeps it, and a named voice g
   const m5 = await recordMeeting('m5');
   await saveSamples('m5', m5, list);
   assert.deepEqual(Array.from(await bytesOf(await S.getSample(list[0].id))), Array.from(first), 'not overwritten');
-  const named = list.map((p, i) => (i === 0 ? { ...p, name: 'Akash Behera', confirmed: true } : p));
+  const named = list.map((p, i) => (i === 0 ? { ...p, name: 'Alex Brown', confirmed: true } : p));
   await S.clearAllAudio();
   const m6 = await recordMeeting('m6');
   await saveSamples('m6', m6, named);

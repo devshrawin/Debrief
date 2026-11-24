@@ -23,7 +23,7 @@ const at = (y, mo, d, h = 10, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime()
 const DIR = A.parseDirectory(`# directory
 Suresh K. | sri | Transport | Joint Secretary | Kochi Metro | Chair
 Meera Iyer | Smt. | Finance | Accounts Officer | Kochi Metro
-Akhil Nazim | Sri. | | Project Manager | Amnex Infotechnologies
+Abel Nash | Sri. | | Project Manager | Amnex Infotechnologies
 Priya Nair | Smt | | Business Analyst | Amnex Infotechnologies
 
 broken`);
@@ -37,7 +37,7 @@ const meeting = {
   invited: [
     { name: 'Suresh K.', email: 'suresh@kochimetro.org', status: 'yes' },
     { name: 'Meera Iyer', email: 'meera@kochimetro.org', status: 'yes' },
-    { name: 'Akhil Nazim', email: 'akhil@amnex.com', status: 'owner' },
+    { name: 'Abel Nash', email: 'akhil@amnex.com', status: 'owner' },
     { name: 'Priya Nair', email: 'priya@amnex.com', status: 'yes' },
     { name: 'Ravi Menon', email: 'ravi@amnex.com', status: 'yes' },
     { name: 'Late Joiner', email: 'late@kochimetro.org', status: 'no' },
@@ -45,7 +45,7 @@ const meeting = {
 };
 const presence = { 'Suresh K.': [5, 3000, 9], 'Meera Iyer': [8, 3000, 9], 'Priya Nair': [4, 3000, 9], 'Ravi Menon': [4, 3000, 9], You: [0, 3600, 20], 'Guest Visitor': [100, 900, 3] };
 // the official format with the Amnex preset: what an existing Amnex install keeps (a new install starts generic)
-const settings = { ...DEFAULTS, ...A.AMNEX_PRESET, minutesFormat: 'template', myName: 'Akhil Nazim', emailTo: 'akhil@amnex.com' };
+const settings = { ...DEFAULTS, ...A.AMNEX_PRESET, minutesFormat: 'template', myName: 'Abel Nash', emailTo: 'akhil@amnex.com' };
 A.setOrg(settings);
 
 // ---------------- defaults ----------------
@@ -129,7 +129,7 @@ await test('attendees: split by domain, only people seen or heard, SR numbering 
   assert.equal(client.rows[2].a, A.PH.department, 'unknown person: placeholder');
   assert.equal(client.rows[2].desig, A.PH.designation);
   assert.equal(client.org, 'Kochi Metro');
-  assert.deepEqual(si.rows.map((r) => r.name), ['Sri. Akhil Nazim', 'Smt. Priya Nair', 'Ravi Menon']);
+  assert.deepEqual(si.rows.map((r) => r.name), ['Sri. Abel Nash', 'Smt. Priya Nair', 'Ravi Menon']);
   assert.equal(si.org, 'Amnex Infotechnologies');
   assert.equal(si.rows[2].a, 'Amnex Infotechnologies', 'organisation falls back to the SI name');
   assert.equal(si.rows[2].desig, '[DESIGNATION]');
@@ -137,7 +137,7 @@ await test('attendees: split by domain, only people seen or heard, SR numbering 
   assert.ok(f.notes.some((n) => /not seen/.test(n) && /Late Joiner/.test(n)));
   assert.ok(f.notes.some((n) => /Guest Visitor/.test(n) && /Client Side/.test(n)), 'unknown side is admitted, not hidden');
   // "You" is the note-taker, once, by name
-  assert.equal(f.groups.flatMap((g) => g.rows).filter((r) => /Akhil/.test(r.name)).length, 1);
+  assert.equal(f.groups.flatMap((g) => g.rows).filter((r) => /Abel/.test(r.name)).length, 1);
   assert.ok(!JSON.stringify(f.groups).includes('"You"'));
 });
 
@@ -155,7 +155,7 @@ await test('attendees: nobody read from the page -> the invited are listed with 
   assert.ok(f.notes.some((n) => /could not be read/.test(n)));
   assert.ok(f.groups.flatMap((g) => g.rows).length >= 5);
   const g = A.buildFacts({ meeting: { ...meeting, invited: [], attendees: ['Amal Raj', 'Priya Nair'] }, settings, dir: DIR, presence: {} });
-  assert.deepEqual(g.groups.flatMap((x) => x.rows.map((r) => r.name)).sort(), ['Amal Raj', 'Sri. Akhil Nazim', 'Smt. Priya Nair'].sort());
+  assert.deepEqual(g.groups.flatMap((x) => x.rows.map((r) => r.name)).sort(), ['Amal Raj', 'Sri. Abel Nash', 'Smt. Priya Nair'].sort());
 });
 
 await test('attendees: the same person twice (typed + seen, full + first name) is listed once', () => {
@@ -206,9 +206,9 @@ await test('responsibility: names must be known, first names resolve only when u
   assert.equal(c('[CLIENT]'), '[CLIENT]');
   assert.equal(c('Chairperson'), 'Chairperson');
   // a name spoken in the meeting is supported by the transcript even if nobody listed it
-  const heard = A.knownParties({ facts, meeting, dir: DIR, transcript: '[00:10] OTHERS: ask Rahul Verma at the vendor to confirm' });
-  assert.equal(A.cleanResponsibility('Rahul Verma', heard), 'Rahul Verma');
-  assert.equal(A.cleanResponsibility('Rahul Sharma', heard), '[RESPONSIBILITY]', 'a surname nobody said is not supported');
+  const heard = A.knownParties({ facts, meeting, dir: DIR, transcript: '[00:10] OTHERS: ask Ryan Vale at the vendor to confirm' });
+  assert.equal(A.cleanResponsibility('Ryan Vale', heard), 'Ryan Vale');
+  assert.equal(A.cleanResponsibility('Ryan Shaw', heard), '[RESPONSIBILITY]', 'a surname nobody said is not supported');
   assert.ok(!known.names.includes('Suresh K.'), 'one spelling per person: the directory one');
   assert.equal(c('**Kochi Metro**'), 'Kochi Metro');
   // two people share a first name: a bare first name is not evidence
@@ -294,7 +294,7 @@ await test('markdown: marker first, readable tables, SR numbers, review notes in
   assert.match(md, /## Attendees – Client Side \(Kochi Metro\)/);
   assert.match(md, /## Attendees – System Integrator \(Amnex Infotechnologies\)/);
   assert.match(md, /\| 1 \| Sri\. Suresh K\. \| Transport \| Joint Secretary \|/);
-  assert.match(md, /\| 1 \| Sri\. Akhil Nazim \| Amnex Infotechnologies \| Project Manager \|/);
+  assert.match(md, /\| 1 \| Sri\. Abel Nash \| Amnex Infotechnologies \| Project Manager \|/);
   assert.match(md, /\| 2 \| Confirm validator supply by 19-Oct-26\. \| \[RESPONSIBILITY\] \|/);
   assert.match(md, /## Notes for the note-taker/);
   assert.match(md, /Date and Time: To be decided/);
@@ -564,7 +564,7 @@ await test('organisation template: generic by default, the organisation\'s own n
 await test('migration: an existing install keeps the Amnex format and preset, a new install starts generic', async () => {
   const S = await import('../src/store.js');
   // existing user who never touched the setting: they had the Amnex format by default
-  const legacy = S.migrateSettings({ geminiKey: 'k', myName: 'Akhil' });
+  const legacy = S.migrateSettings({ geminiKey: 'k', myName: 'Abel' });
   assert.equal(legacy.minutesFormat, 'amnex');
   assert.deepEqual([legacy.orgName, legacy.orgConfidential, legacy.orgAccent, legacy.myOrgDomains], ['Amnex Infotechnologies', 'Amnex Infotechnologies Pvt Ltd | Confidential', '#0c2461', 'amnex.com']);
   assert.equal(legacy.geminiKey, 'k');

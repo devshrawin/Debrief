@@ -312,11 +312,11 @@ try {
     out.playHidden = [...document.querySelectorAll('#nameList .namerow button')].find((b) => /Play/.test(b.textContent))?.hidden;
     out.pauseRow = /Recording was paused from 00:30 to 01:35/.test(document.getElementById('transcript').textContent);
     const input = document.querySelector('#nameList .namerow input');
-    input.value = 'Akash Behera';
+    input.value = 'Alex Brown';
     [...document.querySelectorAll('#nameList .namerow button')].find((b) => /Save name/.test(b.textContent)).click();
     await new Promise((r) => setTimeout(r, 900));
     const v = (await chrome.storage.local.get('voices')).voices[0];
-    out.saved = v.name === 'Akash Behera' && v.confirmed === true;
+    out.saved = v.name === 'Alex Brown' && v.confirmed === true;
     out.hidden = document.getElementById('nameBox').classList.contains('hidden');
     return out;
   })()`);
@@ -435,7 +435,7 @@ try {
   await sleep(1500);
   const momPro = await mom.evaluate(`(async () => {
     const q = (id) => document.getElementById(id);
-    q('attendees').value = ['Rahul Verma', 'Amal Raj'].join(String.fromCharCode(10));
+    q('attendees').value = ['Ryan Vale', 'Amal Raj'].join(String.fromCharCode(10));
     q('attendees').dispatchEvent(new Event('change'));
     await new Promise((r) => setTimeout(r, 300));
     const shareBox = !!q('shareBox') && !!q('shareSend');

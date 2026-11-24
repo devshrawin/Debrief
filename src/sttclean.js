@@ -3,7 +3,7 @@
 // 1. General Gemini models sometimes "think out loud" inside the transcript: "The user wants a transcription… Rules: …
 //    Audio breakdown 0:00 - 0:05: … Is it "SeVa" or "SAVI"? … Looks very solid! <the real transcript>". That is not what was
 //    said. cleanTranscript() keeps what came before the thinking and the final answer after it, and drops the rest.
-// 2. The same models repeat a passage several times, and write speaker labels ("Deep Patel: …") nobody asked for.
+// 2. The same models repeat a passage several times, and write speaker labels ("Drew Kumar: …") nobody asked for.
 // 3. Spelling hints must be people's names, never Meet's own button text ("Backgrounds and effects", "More options for X").
 import { isIconText, isMenuText, personOfTile } from './iconText.js';
 
@@ -70,7 +70,7 @@ export function dropRepeats(text) {
   return out.join(' ').trim();
 }
 
-// "Deep Patel: ठीक है" -> "ठीक है", for the names we know (the model added the label itself; the line already has its speaker).
+// "Drew Kumar: ठीक है" -> "ठीक है", for the names we know (the model added the label itself; the line already has its speaker).
 export function stripLabels(text, names = []) {
   const known = [...new Set(names.map((n) => String(n).trim()).filter((n) => n.length >= 3))].sort((a, b) => b.length - a.length);
   if (!known.length) return String(text || '');
@@ -78,7 +78,7 @@ export function stripLabels(text, names = []) {
   return balanceQuotes(String(text || '').replace(new RegExp(`(^|[\\s.!?।])(?:${esc})\\s*:\\s*["“]?`, 'giu'), '$1').replace(/\s{2,}/g, ' ').trim());
 }
 
-// A quote mark whose partner was removed with a label (Akash: "Correct. Okay." -> Correct. Okay.") would be left dangling.
+// A quote mark whose partner was removed with a label (Alex: "Correct. Okay." -> Correct. Okay.") would be left dangling.
 function balanceQuotes(text) {
   let t = String(text || '');
   if ((t.match(/"/g) || []).length % 2) t = t.replace(/"/g, '');

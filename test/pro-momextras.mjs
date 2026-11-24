@@ -139,7 +139,7 @@ await test('which stored segment plays a second, and what follows it (a hole of 
   assert.equal(L.segFor(kept, 30).seq, 1);
   assert.equal(L.segFor(kept, 75), null);
   assert.deepEqual(L.nextSeg(kept, kept[0]), { seg: kept[1], offset: 0 });
-  assert.deepEqual(L.nextSeg(kept, kept[1]), { gap: true });
+  assert.deepEqual(L.nextSeg(kept, kept[1]), { gap: true, seg: kept[2], offset: 0 });
   assert.equal(L.nextSeg(kept, kept[2]), null);
   assert.deepEqual(L.nextSeg([{ seq: 0, t0: 0, dur: 30 }, { seq: 1, t0: 29.8, dur: 30 }], { seq: 0, t0: 0, dur: 30 }), { seg: { seq: 1, t0: 29.8, dur: 30 }, offset: 0.1999999999999993 });
 });

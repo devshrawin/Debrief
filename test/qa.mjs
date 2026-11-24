@@ -190,12 +190,12 @@ await test('languages: the minutes prompt names the chosen languages', () => {
 await test('attendance: the table lists invitees present and absent; with no invite it says why instead of guessing', async () => {
   const { attendanceMarkdown } = await import('../src/attendance.js');
   const { noInviteReason } = await import('../src/minutes.js');
-  const invited = [{ name: 'Akash Behera', email: 'akash@co.com', status: 'yes' }, { name: 'Ankur Desai', email: 'ankur@co.com', status: 'yes' }, { name: 'Deep Patel', email: 'deep@co.com', status: 'invited' }];
-  const presence = { 'Akash Behera': [10, 400, 5], 'Ankur Desai': [200, 410, 5], Visitor: [50, 300, 3] };
+  const invited = [{ name: 'Alex Brown', email: 'alex@co.com', status: 'yes' }, { name: 'Aaron Dixon', email: 'ankur@co.com', status: 'yes' }, { name: 'Drew Kumar', email: 'drew@co.com', status: 'invited' }];
+  const presence = { 'Alex Brown': [10, 400, 5], 'Aaron Dixon': [200, 410, 5], Visitor: [50, 300, 3] };
   const md = attendanceMarkdown({ invited, presence, durationSec: 420, entries: [], myName: '' });
   assert.match(md, /\| Person \| Invite \| In the meeting \|/);
-  assert.match(md, /\| Akash Behera \(akash@co.com\) \| Accepted \| Yes \|/);
-  assert.match(md, /\| Deep Patel \(deep@co.com\) \| No reply \| \*\*Absent\*\* \|/);
+  assert.match(md, /\| Alex Brown \(alex@co.com\) \| Accepted \| Yes \|/);
+  assert.match(md, /\| Drew Kumar \(drew@co.com\) \| No reply \| \*\*Absent\*\* \|/);
   assert.match(md, /\| Visitor \| Not invited \| Yes \|/);
   assert.match(md, /2 of 3 invited people/);
   assert.match(md, /Absent. means not seen/);
@@ -209,9 +209,9 @@ await test('attendance: the table lists invitees present and absent; with no inv
 await test('attendance: invitees given only as e-mail addresses are matched to the names seen, and "More options for X" is X', async () => {
   const { matchPeople, attendanceMarkdown } = await import('../src/attendance.js');
   const { cleanPresence } = await import('../src/iconText.js');
-  const emails = ['akash8', 'namita', 'munira', 'tushar', 'umed', 'deep5', 'shubhankar', 'amalsamad678@gmail.com', 'neha3', 'swarangi', 'sunny3', 'nileshg', 'ravi7', 'shilpa', 'darshika', 'sam', 'vraj2', 'jayman', 'shubham21', 'pratul', 'akash9', 'mahaveer', 'mayuri', 'taha', 'radhika', 'ankur4'];
+  const emails = ['alex8', 'nina', 'mona', 'tim', 'uri', 'drew5', 'shane', 'jordanlee678@example.com', 'nora3', 'sienna', 'sasha3', 'nolang', 'rory7', 'shay', 'daria', 'sam', 'vic2', 'kellan', 'shaun21', 'pierce', 'alex9', 'marcus', 'maya', 'theo', 'rhea', 'aaron4'];
   const invited = emails.map((e, i) => ({ email: e.includes('@') ? e : `${e}@amnex.com`, status: i === 0 || e === 'sam' ? 'yes' : 'invited' }));
-  const names = ['Akash Behera', 'Amal Samad', 'Akhil Azad', 'Ankur Desai', 'Deep Patel', 'Darshika Patel', 'Mahaveer Prajapati', 'Pratul Shah', 'Sam Carter', 'Shubham Chavan', 'Swarangi Gwali', 'Tushar Galiya'];
+  const names = ['Alex Brown', 'Jordan Lee', 'Abel Archer', 'Aaron Dixon', 'Drew Kumar', 'Daria Perez', 'Marcus Pryor', 'Pierce Shaw', 'Sam Carter', 'Shaun Cole', 'Sienna Gray', 'Tim Garcia'];
   const presence = {};
   names.forEach((n, i) => {
     presence[n] = [i * 3, 1000 - i, 5];
@@ -220,46 +220,46 @@ await test('attendance: invitees given only as e-mail addresses are matched to t
   presence['You can\'t remotely mute this participant'] = [0, 5, 1];
   const clean = cleanPresence(presence);
   assert.deepEqual(Object.keys(clean).sort(), [...names].sort(), 'one entry per person, no interface text');
-  assert.equal(clean['Deep Patel'][0], 0, 'the earliest time wins');
-  assert.equal(clean['Amal Samad'][1], 1000 - 1, 'the latest time wins');
+  assert.equal(clean['Drew Kumar'][0], 0, 'the earliest time wins');
+  assert.equal(clean['Jordan Lee'][1], 1000 - 1, 'the latest time wins');
   const m = matchPeople(invited, presence, { entries: [], myName: 'Sam Carter' });
   const seen = (e) => !!m.rows.find((r) => r.email === `${e}@amnex.com` || r.email === e)?.present;
-  for (const e of ['tushar', 'swarangi', 'darshika', 'sam', 'pratul', 'mahaveer', 'deep5', 'shubham21', 'ankur4', 'amalsamad678@gmail.com']) assert.ok(seen(e), `${e} was in the meeting`);
-  for (const e of ['namita', 'munira', 'umed', 'shubhankar', 'neha3', 'sunny3', 'nileshg', 'ravi7', 'shilpa', 'vraj2', 'jayman', 'mayuri', 'taha', 'radhika']) assert.ok(!seen(e), `${e} was not`);
-  // two invitees share the first name akash: not guessable, and said so on both sides
-  assert.ok(!seen('akash8') && !seen('akash9'));
-  assert.deepEqual(m.rows.find((r) => r.email === 'akash8@amnex.com').mayBe, ['Akash Behera']);
-  assert.deepEqual(m.uninvited.map((p) => p.name).sort(), ['Akash Behera', 'Akhil Azad']);
-  assert.deepEqual(m.uninvited.find((p) => p.name === 'Akash Behera').couldBe, ['akash8@amnex.com', 'akash9@amnex.com']);
-  assert.equal(m.uninvited.find((p) => p.name === 'Akhil Azad').couldBe, null);
+  for (const e of ['tim', 'sienna', 'daria', 'sam', 'pierce', 'marcus', 'drew5', 'shaun21', 'aaron4', 'jordanlee678@example.com']) assert.ok(seen(e), `${e} was in the meeting`);
+  for (const e of ['nina', 'mona', 'uri', 'shane', 'nora3', 'sasha3', 'nolang', 'rory7', 'shay', 'vic2', 'kellan', 'maya', 'theo', 'rhea']) assert.ok(!seen(e), `${e} was not`);
+  // two invitees share the first name alex: not guessable, and said so on both sides
+  assert.ok(!seen('alex8') && !seen('alex9'));
+  assert.deepEqual(m.rows.find((r) => r.email === 'alex8@amnex.com').mayBe, ['Alex Brown']);
+  assert.deepEqual(m.uninvited.map((p) => p.name).sort(), ['Abel Archer', 'Alex Brown']);
+  assert.deepEqual(m.uninvited.find((p) => p.name === 'Alex Brown').couldBe, ['alex8@amnex.com', 'alex9@amnex.com']);
+  assert.equal(m.uninvited.find((p) => p.name === 'Abel Archer').couldBe, null);
   const md = attendanceMarkdown({ invited, presence, durationSec: 1100, entries: [], myName: 'Sam Carter' });
   assert.match(md, /10 of 26 invited people were seen in the meeting, plus 2 who could not be matched/);
-  assert.match(md, /Akash Behera \| Not matched \| Yes .*could be akash8@amnex.com or akash9@amnex.com/);
-  assert.match(md, /Akash \(akash8@amnex.com\) \| Accepted \| \*\*Absent\*\* .*may be Akash Behera/);
+  assert.match(md, /Alex Brown \| Not matched \| Yes .*could be alex8@amnex.com or alex9@amnex.com/);
+  assert.match(md, /Alex \(alex8@amnex.com\) \| Accepted \| \*\*Absent\*\* .*may be Alex Brown/);
   assert.doesNotMatch(md, /More options|remotely mute/);
 });
 
 await test('attendance: addresses are shown as "Name (address)", names are learned safely and never flipped', async () => {
   const A = await import('../src/attendance.js');
   A.setEmailNames({});
-  const invited = [{ email: 'deep5@amnex.com', status: 'invited' }, { email: 'amal.samad@amnex.com' }, { email: 'priya@x.com', name: 'Priya Nair' }];
-  const m = A.matchPeople(invited, { 'Deep Patel': [0, 600, 3], 'Amal Samad': [0, 600, 3] }, { entries: [] });
-  assert.equal(A.withAddress(m.rows[1]), 'Amal Samad (amal.samad@amnex.com)');
-  assert.equal(A.withAddress(m.rows[0]), 'Deep (deep5@amnex.com)', 'a readable guess until the real name is known');
+  const invited = [{ email: 'drew5@amnex.com', status: 'invited' }, { email: 'jordan.lee@amnex.com' }, { email: 'priya@x.com', name: 'Priya Nair' }];
+  const m = A.matchPeople(invited, { 'Drew Kumar': [0, 600, 3], 'Jordan Lee': [0, 600, 3] }, { entries: [] });
+  assert.equal(A.withAddress(m.rows[1]), 'Jordan Lee (jordan.lee@amnex.com)');
+  assert.equal(A.withAddress(m.rows[0]), 'Drew (drew5@amnex.com)', 'a readable guess until the real name is known');
   const learned = A.learnEmailNames(m.rows);
-  assert.deepEqual(learned, { 'deep5@amnex.com': 'Deep Patel', 'amal.samad@amnex.com': 'Amal Samad' });
+  assert.deepEqual(learned, { 'drew5@amnex.com': 'Drew Kumar', 'jordan.lee@amnex.com': 'Jordan Lee' });
   A.setEmailNames(learned);
   const next = A.matchPeople(invited, {}, { entries: [] });
-  assert.equal(A.withAddress(next.rows[0]), 'Deep Patel (deep5@amnex.com)', 'next meeting knows the name even when Deep is absent');
+  assert.equal(A.withAddress(next.rows[0]), 'Drew Kumar (drew5@amnex.com)', 'next meeting knows the name even when Drew is absent');
   A.setEmailNames({});
   // what must NOT be remembered
   const row = (email, name) => ({ email, present: { name } });
-  for (const [e, n] of [['a@x.com', 'Akash'], ['b@x.com', 'Unnamed voice 3'], ['c@x.com', 'Amal R.'], ['support@x.com', 'Support Lead'], ['d@x.com', 'Fireflies.ai Notetaker'], ['e@x.com', 'Conference Room'], ['f@x.com', 'You']]) {
+  for (const [e, n] of [['a@x.com', 'Alex'], ['b@x.com', 'Unnamed voice 3'], ['c@x.com', 'Amal R.'], ['support@x.com', 'Support Lead'], ['d@x.com', 'Fireflies.ai Notetaker'], ['e@x.com', 'Conference Room'], ['f@x.com', 'You']]) {
     assert.deepEqual(A.learnEmailNames([row(e, n)]), {}, `${e} / ${n}`);
   }
-  assert.deepEqual(A.learnEmailNames([row('rahul@x.com', 'Rahul Verma (Presenting)')]), { 'rahul@x.com': 'Rahul Verma' }, 'tile decoration is stripped');
+  assert.deepEqual(A.learnEmailNames([row('rahul@x.com', 'Ryan Vale (Presenting)')]), { 'rahul@x.com': 'Ryan Vale' }, 'tile decoration is stripped');
   // one key per mailbox; hostile stored values do not crash the table
-  assert.equal(A.emailKey(' Amal.Samad+meet@Gmail.com '), 'amalsamad@gmail.com');
+  assert.equal(A.emailKey(' Jo.Lee+meet@Gmail.com '), 'jolee@gmail.com');
   A.setEmailNames({ 'x@y.z': 5, 'constructor': 'x' });
   assert.equal(A.personLabel({ email: 'x@y.z' }), 'X');
   const md = A.attendanceMarkdown({ invited: [{ name: 'Pipe | Guy\nHeading', email: 'p@x.com' }, { name: 'Sam Lee sam.lee@x.com', email: 'sam.lee@x.com' }], presence: { Zed: [0, 50, 2] }, durationSec: 60, entries: [] });
@@ -267,7 +267,7 @@ await test('attendance: addresses are shown as "Name (address)", names are learn
   assert.ok(!/sam.lee@x.com \(sam.lee@x.com\)/.test(md));
   A.setEmailNames({});
   const { inviteeEmails } = await import('../src/mailer.js');
-  assert.deepEqual(inviteeEmails({ invited: [{ email: 'namita@amnex.com' }, { name: 'Deep Patel', email: 'deep5@amnex.com' }] }, { absentOnly: true, absentNames: ['namita@amnex.com'] }), ['namita@amnex.com']);
+  assert.deepEqual(inviteeEmails({ invited: [{ email: 'nina@amnex.com' }, { name: 'Drew Kumar', email: 'drew5@amnex.com' }] }, { absentOnly: true, absentNames: ['nina@amnex.com'] }), ['nina@amnex.com']);
 });
 
 await test('platform labelling: other meeting apps say what Debrief can and cannot read; Meet and other pages say nothing', async () => {

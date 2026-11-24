@@ -16,7 +16,7 @@ export const isMenuText = (s) => {
 };
 
 // A tile for someone's presentation reads "Amal Raj's presentation": that is Amal Raj.
-// Meet's People panel names each row's menu button "More options for Amal Samad": that is Amal Samad.
+// Meet's People panel names each row's menu button "More options for Jordan Lee": that is Jordan Lee.
 export const personOfTile = (s) => String(s || '').replace(/[’']s presentation\s*$/i, '').replace(/^more options for\s+/i, '').trim();
 
 // A presence map { name: [..] } without icon names (also cleans meetings saved before this fix).

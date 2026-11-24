@@ -16,7 +16,7 @@ const test = async (name, fn) => {
 };
 
 const FINAL = 'So basically हमारा जो golden record table है, ठीक है? So we need to import that particular cluster database within the SDC environment।';
-const LEAKED = `ठीक है, one more task अह The user wants a transcription of the meeting audio. Rules:\n- Exact transcription as spoken.\n- Use provided spellings for specific names/terms: Mahaveer, Tushar, etc.\nAudio breakdown:\n0:00 - 0:05: Mahaveer. So basically Mahaveer, Tushar.\nIs it "SeVa" or "SAVI" or "CEVI"? Wait, is it in the list? List: "Backgrounds and effects, You can't remotely mute this participant, More options for Akash Behera"\nLooks very solid!${FINAL}`;
+const LEAKED = `ठीक है, one more task अह The user wants a transcription of the meeting audio. Rules:\n- Exact transcription as spoken.\n- Use provided spellings for specific names/terms: Marcus, Tim, etc.\nAudio breakdown:\n0:00 - 0:05: Marcus. So basically Marcus, Tim.\nIs it "SeVa" or "SAVI" or "CEVI"? Wait, is it in the list? List: "Backgrounds and effects, You can't remotely mute this participant, More options for Alex Brown"\nLooks very solid!${FINAL}`;
 
 await test('thinking that leaked into a transcript is cut: what came before and the final answer stay, the rest goes', () => {
   const r = stripThinking(LEAKED);
@@ -39,14 +39,14 @@ await test('repeated sentences inside one piece are said once', () => {
 });
 
 await test('speaker labels the model made up are removed, only for people we know', () => {
-  const names = ['Deep Patel', 'Vivek Pawar'];
-  assert.equal(stripLabels('Deep Patel: ठीक है। Vivek Pawar: ओके। I met Deep Patel on Friday.', names), 'ठीक है। ओके। I met Deep Patel on Friday.');
+  const names = ['Drew Kumar', 'Vivek Pawar'];
+  assert.equal(stripLabels('Drew Kumar: ठीक है। Vivek Pawar: ओके। I met Drew Kumar on Friday.', names), 'ठीक है। ओके। I met Drew Kumar on Friday.');
   assert.equal(stripLabels('Note: this is fine', names), 'Note: this is fine');
 });
 
 await test('spelling hints: Meet button text is dropped and "More options for X" becomes X', () => {
-  const out = cleanTerms(['Backgrounds and effects', "You can't remotely mute this participant", 'More options for Akash Behera', 'Open in new window', 'Namita Uzagare', 'frame_person', 'akash behera', 'Unified Registry']);
-  assert.deepEqual(out, ['Akash Behera', 'Namita Uzagare', 'Unified Registry']);
+  const out = cleanTerms(['Backgrounds and effects', "You can't remotely mute this participant", 'More options for Alex Brown', 'Open in new window', 'Nina Uzagare', 'frame_person', 'alex brown', 'Unified Registry']);
+  assert.deepEqual(out, ['Alex Brown', 'Nina Uzagare', 'Unified Registry']);
 });
 
 const NOTES = `Silent audio track (only background noise, clicks, tones).
@@ -79,7 +79,7 @@ await test('speaker labels the model invented (Speaker 1, Female voice) go, with
   assert.equal(cleanTranscript('Female voice: Anything from the team?').text, 'Anything from the team?');
   assert.equal(cleanTranscript('We have speech segments in Malayalam and English. So the schedule holds.').text, 'So the schedule holds.');
   assert.equal(cleanTranscript('He said "go ahead" and left.').text, 'He said "go ahead" and left.');
-  assert.equal(cleanTranscript('Akash: "Correct, correct. Okay."', ['Akash']).text, 'Correct, correct. Okay.');
+  assert.equal(cleanTranscript('Alex: "Correct, correct. Okay."', ['Alex']).text, 'Correct, correct. Okay.');
 });
 
 await test('a run of video offsets inside the words is removed; a time in speech is kept', () => {
@@ -120,11 +120,11 @@ await test('what the minutes writer reads is the cleaned transcript: no notes, a
       { t: 70, src: 'me', text: 'Analyse the audio:\n- 00:00 - 00:10: Male speaker.\nNoted, thank you.' },
     ],
   };
-  const out = formatTranscript(meeting, 'Akash', {});
+  const out = formatTranscript(meeting, 'Alex', {});
   assert.ok(!/Silent audio|Analyse|Output:|00:00 - 00:10/.test(out), out);
   assert.equal((out.match(/VAPT part/g) || []).length, 1, out);
   assert.match(out, /\[01:00\] OTHERS: Then the user manual follows\./);
-  assert.match(out, /\[01:10\] ME \(Akash\): Noted, thank you\./);
+  assert.match(out, /\[01:10\] ME \(Alex\): Noted, thank you\./);
 });
 
 await test('a sentence that differs in a date, a number, a name or a "not" is a different sentence, not a repeat', () => {
@@ -157,11 +157,11 @@ await test('the same sentence with other fillers, articles and capitals is a rep
 });
 
 await test('the model reading its own instructions back, and bulleted time markers, are removed (Cadence Call 2 Nov)', () => {
-  const leak = 'Part of speech context indicates:\n- "दीप यू एंड अखिल": "Deep, you and Akhil"\n- "अंकुर": Ankur Ensure correct spelling and mixed-language separation as spoken:\n- 00:00: नहीं फ्राइडे को आए थे। - 00:05: हां अगर कुछ रहेगा तो involve कर सकते हो।';
+  const leak = 'Part of speech context indicates:\n- "दीप यू एंड अखिल": "Drew, you and Abel"\n- "अंकुर": Aaron Ensure correct spelling and mixed-language separation as spoken:\n- 00:00: नहीं फ्राइडे को आए थे। - 00:05: हां अगर कुछ रहेगा तो involve कर सकते हो।';
   const r = cleanTranscript(leak);
   assert.equal(r.leaked, true);
   assert.equal(r.text, 'नहीं फ्राइडे को आए थे। हां अगर कुछ रहेगा तो involve कर सकते हो।');
-  assert.equal(cleanTranscript('- 00:50: Okay, fine. - 00:52: Okay. Ankur, how is testing progressing?').text, 'Okay, fine. Okay. Ankur, how is testing progressing?');
+  assert.equal(cleanTranscript('- 00:50: Okay, fine. - 00:52: Okay. Aaron, how is testing progressing?').text, 'Okay, fine. Okay. Aaron, how is testing progressing?');
   // one bullet with a time, or a time in speech, stays
   assert.equal(cleanTranscript('The call is at 4:30: sharp. Please join.').text, 'The call is at 4:30: sharp. Please join.');
   assert.equal(cleanTranscript('- 10:00: standup').text, '- 10:00: standup');

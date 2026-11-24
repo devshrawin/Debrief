@@ -119,8 +119,8 @@ export async function totalKept() {
 // Records `stream` (the mixed tab + mic stream) as independent segments. Never throws into the caller:
 // a failed write stops keeping and calls onError once; transcription is not involved at all.
 // Pausing stops the recorder, so nothing at all is kept from a paused stretch (and the caller also silences the gains).
-export async function startKeeping({ stream, meetingId, segMs = SEG_MS, Recorder = globalThis.MediaRecorder, put = putSeg, now = Date.now, setTimer = setInterval, clearTimer = clearInterval, onError = () => {} }) {
-  const startMs = now();
+export async function startKeeping({ stream, meetingId, segMs = SEG_MS, Recorder = globalThis.MediaRecorder, put = putSeg, now = Date.now, origin, setTimer = setInterval, clearTimer = clearInterval, onError = () => {} }) {
+  const startMs = origin ?? now(); // origin: the clock value that counts as 0 (the transcript clock passes 0)
   let seq = 0;
   let take = 1;
   try {
@@ -164,6 +164,7 @@ export async function startKeeping({ stream, meetingId, segMs = SEG_MS, Recorder
   const end = (c) => {
     if (!c) return;
     c.t1 = now();
+    c.w1 = Date.now();
     try {
       c.rec.stop();
     } catch {}
@@ -171,11 +172,14 @@ export async function startKeeping({ stream, meetingId, segMs = SEG_MS, Recorder
 
   const begin = () => {
     const rec = new Recorder(stream, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: BITRATE });
-    const c = { rec, chunks: [], t0: now(), done: null };
+    const c = { rec, chunks: [], t0: now(), w0: Date.now(), done: null };
     c.done = new Promise((resolve) => {
       rec.ondataavailable = (e) => e.data?.size && c.chunks.push(e.data);
       rec.onstop = () => {
-        const dur = Math.round((((c.t1 ?? now()) - c.t0) / 1000) * 10) / 10;
+        // the sample clock can run slow when only the 16 kHz context was suspended: well under the wall time of this one recorder, the wall clock is the better length
+        const wall = ((c.w1 ?? Date.now()) - c.w0) / 1000;
+        let dur = Math.round((((c.t1 ?? now()) - c.t0) / 1000) * 10) / 10;
+        if (!(dur > 0) || dur < wall * 0.5) dur = Math.round(wall * 10) / 10;
         if (c.chunks.length && dur > 0 && !failed) {
           const blob = new Blob(c.chunks, { type: 'audio/webm' });
           resolve(save({ meetingId, seq: seq++, take, t0: Math.round(((c.t0 - startMs) / 1000) * 10) / 10, dur, blob }));
@@ -267,7 +271,14 @@ async function decode16k(blobs, { AudioContextCtor = globalThis.AudioContext, Of
   const parts = [];
   try {
     for (const b of blobs) {
-      const buf = await ctx.decodeAudioData(await (b.blob || b).arrayBuffer());
+      let buf = null;
+      try {
+        buf = await ctx.decodeAudioData(await (b.blob || b).arrayBuffer());
+      } catch {} // one piece that cannot be decoded is silence on the timeline; it must not sink the whole read
+      if (!buf) {
+        parts.push(new Float32Array(0));
+        continue;
+      }
       const off = new OfflineCtor(1, Math.max(1, Math.ceil(buf.duration * SR)), SR); // a mono context mixes the channels down
       const src = off.createBufferSource();
       src.buffer = buf;
@@ -280,7 +291,7 @@ async function decode16k(blobs, { AudioContextCtor = globalThis.AudioContext, Of
   } finally {
     ctx.close?.().catch?.(() => {});
   }
-  return parts;
+  return parts.some((p) => p.length) ? parts : null; // nothing at all could be decoded
 }
 
 // Blobs (as from segRange) -> one Float32Array, 16 kHz mono, joined back to back (no timeline: see pcm16kRange for that).

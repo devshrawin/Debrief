@@ -214,13 +214,13 @@ await test('script v7: an event whose Meet link is not in the description is sti
   const ev = (title, where, guests, startMs = Date.now()) => ({ getTitle: () => title, getLocation: () => '', getDescription: () => where, getGuestList: () => guests, getStartTime: () => ({ getTime: () => startMs }) });
   const events = [
     ev('Weekly review', '', [guest('w@x.com', 'W', 'YES')]),
-    ev('KERALA UR - Cadence Call', 'no link here', [guest('akash@co.com', 'Akash Behera', 'YES'), guest('ankur@co.com', 'Ankur Desai', 'YES')]),
+    ev('KERALA UR - Cadence Call', 'no link here', [guest('alex@co.com', 'Alex Brown', 'YES'), guest('ankur@co.com', 'Aaron Dixon', 'YES')]),
   ];
   const { post } = loadScript((s) => s, events);
   const a = post({ action: 'invitees', code: 'abc-defg-hij', title: 'KERALA UR - Cadence Call', start: Date.now(), end: Date.now() });
   assert.equal(a.found, true);
   assert.equal(a.how, 'title');
-  assert.ok(a.guests.some((g) => g.email === 'akash@co.com'));
+  assert.ok(a.guests.some((g) => g.email === 'alex@co.com'));
   const b = post({ action: 'invitees', code: 'abc-defg-hij', title: 'Kerala UR Cadence call (weekly)', start: Date.now(), end: Date.now() });
   assert.equal(b.found, true);
   assert.equal(b.how, 'similar title');

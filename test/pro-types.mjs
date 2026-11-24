@@ -20,7 +20,7 @@ async function test(name, fn) {
 
 const at = (d, h, mi) => new Date(2026, 10, d, h, mi).getTime();
 const meeting = { id: 'm1', title: 'KERALA UR - Cadence Call', url: 'https://meet.google.com/abc-defg-hij', startedAt: at(2, 10, 0), endedAt: at(2, 10, 47), invited: [], segments: Array.from({ length: 30 }, (_, i) => ({ t: i * 60, src: 'others', text: `status item ${i} `.repeat(60) })) };
-const presence = { 'Amal Samad': [0, 2800, 9], 'Sam Sisodia': [0, 2800, 9], 'Akhil Azad': [80, 2800, 9], 'Darshika Patel': [190, 1600, 9] };
+const presence = { 'Jordan Lee': [0, 2800, 9], 'Sam Sisodia': [0, 2800, 9], 'Abel Archer': [80, 2800, 9], 'Daria Perez': [190, 1600, 9] };
 
 // ---------------- matching ----------------
 await test('normalize: ids are unique, columns capped and defaulted, empty types dropped', () => {
@@ -55,19 +55,19 @@ await test('pick: the meeting\'s own choice beats matching; "" means none; an un
 // ---------------- the table ----------------
 await test('parse: a model table becomes rows with exactly the columns; header, separator and chatter are ignored', () => {
   const cols = ['Yesterday', 'Today', 'Blockers'];
-  const rows = T.parseUpdates('Here you go:\n| Person | Yesterday | Today | Blockers |\n|---|---|---|---|\n| Amal Samad | tested portal | continue testing | **none** |\n| Akhil Azad | created 4 users | No update stated |\n| Person | a | b | c |\nthanks', cols);
+  const rows = T.parseUpdates('Here you go:\n| Person | Yesterday | Today | Blockers |\n|---|---|---|---|\n| Jordan Lee | tested portal | continue testing | **none** |\n| Abel Archer | created 4 users | No update stated |\n| Person | a | b | c |\nthanks', cols);
   assert.equal(rows.length, 2);
-  assert.deepEqual(rows[0], { name: 'Amal Samad', cells: ['tested portal', 'continue testing', 'none'] });
+  assert.deepEqual(rows[0], { name: 'Jordan Lee', cells: ['tested portal', 'continue testing', 'none'] });
   assert.deepEqual(rows[1].cells, ['created 4 users', 'No update stated', 'No update stated']);
   assert.deepEqual(T.parseUpdates('no table here', cols), []);
 });
 
 await test('roster: everyone present gets a row in order, matched by name; extras the model found follow', () => {
   const cols = ['Yesterday', 'Today'];
-  const roster = T.rosterOf({ presence, attendees: ['Amal Samad', 'Unknown speaker', 'Me', 'Mahaveer Prajapati'] });
-  assert.deepEqual(roster, ['Amal Samad', 'Sam Sisodia', 'Akhil Azad', 'Darshika Patel', 'Mahaveer Prajapati']);
-  const rows = T.fillRoster([{ name: 'Akhil', cells: ['users', 'menus'] }, { name: 'Safeena Mol', cells: ['grafana', 'servers'] }, { name: 'Amal S.', cells: ['tests', 'tests'] }], roster, cols);
-  assert.deepEqual(rows.map((r) => r.name), ['Amal Samad', 'Sam Sisodia', 'Akhil Azad', 'Darshika Patel', 'Mahaveer Prajapati', 'Safeena Mol']);
+  const roster = T.rosterOf({ presence, attendees: ['Jordan Lee', 'Unknown speaker', 'Me', 'Marcus Pryor'] });
+  assert.deepEqual(roster, ['Jordan Lee', 'Sam Sisodia', 'Abel Archer', 'Daria Perez', 'Marcus Pryor']);
+  const rows = T.fillRoster([{ name: 'Abel', cells: ['users', 'menus'] }, { name: 'Sofia Moon', cells: ['grafana', 'servers'] }, { name: 'Jordan L.', cells: ['tests', 'tests'] }], roster, cols);
+  assert.deepEqual(rows.map((r) => r.name), ['Jordan Lee', 'Sam Sisodia', 'Abel Archer', 'Daria Perez', 'Marcus Pryor', 'Sofia Moon']);
   assert.deepEqual(rows[0].cells, ['tests', 'tests']);
   assert.deepEqual(rows[1].cells, [T.NO_UPDATE, T.NO_UPDATE]);
   assert.deepEqual(rows[2].cells, ['users', 'menus']);
@@ -82,7 +82,7 @@ await test('markdown: the block goes before Action Items, else before Risks, els
 });
 
 // ---------------- the pipeline ----------------
-const TABLE = '| Person | Yesterday | Today | Blockers |\n|---|---|---|---|\n| Amal Samad | portal testing | continue testing | No update stated |\n| Sam Sisodia | bulk upload tests | close bugs | No update stated |\n| Akhil Azad | created 4 users | No update stated | No update stated |';
+const TABLE = '| Person | Yesterday | Today | Blockers |\n|---|---|---|---|\n| Jordan Lee | portal testing | continue testing | No update stated |\n| Sam Sisodia | bulk upload tests | close bugs | No update stated |\n| Abel Archer | created 4 users | No update stated | No update stated |';
 const STANDARD = '# KERALA UR - Cadence Call\n\n## Overview\nx\n\n## Discussion\n### Scheme\n- done\n\n## Action Items\n| # | Action | Owner | Due | Source |\n|---|---|---|---|---|\n| 1 | a | b | c | d |\n';
 const TEMPLATE_REPLY = `## Agenda
 - Status
@@ -117,15 +117,15 @@ const type = T.normalizeTypes([{ name: 'Cadence', match: 'cadence call', extra: 
 
 await test('standard minutes: the updates table is added before Action Items, extra instructions reach the writer, one extra call', async () => {
   const log = [];
-  const r = await writeMinutes({ meeting: { ...meeting, presence }, settings: { ...DEFAULTS, minutesFormat: 'standard' }, notes: '', gen: makeGen(log), ctx: { meetingType: type, extraInstructions: type.extra, attendees: ['Amal Samad'] } });
+  const r = await writeMinutes({ meeting: { ...meeting, presence }, settings: { ...DEFAULTS, minutesFormat: 'standard' }, notes: '', gen: makeGen(log), ctx: { meetingType: type, extraInstructions: type.extra, attendees: ['Jordan Lee'] } });
   assert.match(r.mom, /## Updates by person\n\| Person \| Yesterday \| Today \| Blockers \|/);
   assert.ok(r.mom.indexOf('## Updates by person') < r.mom.indexOf('## Action Items'));
-  assert.match(r.mom, /\| Darshika Patel \| No update stated \| No update stated \| No update stated \|/);
-  assert.match(r.mom, /\| Akhil Azad \| created 4 users \|/);
+  assert.match(r.mom, /\| Daria Perez \| No update stated \| No update stated \| No update stated \|/);
+  assert.match(r.mom, /\| Abel Archer \| created 4 users \|/);
   assert.ok(log.some((c) => /Extra instructions for this kind of meeting/.test(c.user) && /Always write names in English/.test(c.user)));
   assert.equal(log.filter((c) => /record what they said under these columns/.test(c.system)).length, 1);
   const upd = log.find((c) => /record what they said/.test(c.system));
-  assert.match(upd.user, /Roster \(people present, in this order\): Amal Samad; Sam Sisodia; Akhil Azad; Darshika Patel/);
+  assert.match(upd.user, /Roster \(people present, in this order\): Jordan Lee; Sam Sisodia; Abel Archer; Daria Perez/);
 });
 
 await test('a meeting with no type gets no table and no extra call', async () => {
@@ -152,7 +152,7 @@ await test('official format: the table is stored, parsed back and rendered in th
   const doc = A.parseTemplateMarkdown(r.mom);
   assert.deepEqual(doc.updates.columns, ['Yesterday', 'Today', 'Blockers']);
   assert.equal(doc.updates.rows.length, 4);
-  assert.deepEqual(doc.updates.rows[0], { name: 'Amal Samad', cells: ['portal testing', 'continue testing', 'No update stated'] });
+  assert.deepEqual(doc.updates.rows[0], { name: 'Jordan Lee', cells: ['portal testing', 'continue testing', 'No update stated'] });
   const html = A.renderDocBody(doc);
   assert.match(html, /Yesterday/);
   assert.match(html, /created 4 users/);

@@ -139,8 +139,8 @@ await test('minutes: the model is told when each person was in the call', async 
     seen.push(user);
     return system.includes('extract facts') ? 'NONE' : '# Title\n\n## Action Items\n| 1 | x |';
   };
-  await writeMinutes({ meeting: { ...long, presence: { 'Akash Jain': [128, 619] } }, settings: { ...DEFAULTS, momLanguage: 'English', minutesMode: 'quick' }, notes: '', gen, ctx: {} });
-  assert.ok(seen.some((u) => /Akash Jain 02:08–10:19/.test(u)));
+  await writeMinutes({ meeting: { ...long, presence: { 'Alex Jones': [128, 619] } }, settings: { ...DEFAULTS, momLanguage: 'English', minutesMode: 'quick' }, notes: '', gen, ctx: {} });
+  assert.ok(seen.some((u) => /Alex Jones 02:08–10:19/.test(u)));
 });
 
 await test('minutes: writing again reuses the items found the first time, so the count cannot jump; re-read forces a fresh read', async () => {

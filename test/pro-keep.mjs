@@ -166,6 +166,36 @@ await test('keeper: restarts every segment so each blob is complete, with times 
   assert.ok(put.every((s) => s.blob.size === 1000 && s.meetingId === 'k1'));
 });
 
+await test('keeper: a segment whose sample clock never advances but whose wall clock does is kept with a positive dur', async () => {
+  recorders.length = 0;
+  const c = manual();
+  const put = [];
+  const k = await K.startKeeping({ stream: {}, meetingId: 'k1w', put: async (s) => put.push(s), now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer });
+  await new Promise((r) => setTimeout(r, 300)); // c.now stays frozen (a suspended context); Date.now moves
+  await k.stop();
+  assert.equal(put.length, 1);
+  assert.ok(put[0].dur > 0, `dur ${put[0].dur}`);
+});
+
+await test('keeper: a sample clock under half the wall time falls back to the wall clock; a normal one is left alone', async () => {
+  recorders.length = 0;
+  const c = manual();
+  const put = [];
+  const k = await K.startKeeping({ stream: {}, meetingId: 'k1h', put: async (s) => put.push(s), now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer });
+  c.advance(0.1); // 0.1 s of samples ...
+  await new Promise((r) => setTimeout(r, 500)); // ... in 0.5 s of wall time
+  await k.stop();
+  assert.equal(put.length, 1);
+  assert.ok(put[0].dur >= 0.4 && put[0].dur < 1, `dur ${put[0].dur}`);
+  recorders.length = 0;
+  const c2 = manual();
+  const put2 = [];
+  const k2 = await K.startKeeping({ stream: {}, meetingId: 'k1n', put: async (s) => put2.push(s), now: c2.now, setTimer: c2.setTimer, clearTimer: c2.clearTimer });
+  c2.advance(30); // plenty more samples than wall time (the test runs instantly): kept as is
+  await k2.stop();
+  assert.equal(put2[0].dur, 30);
+});
+
 await test('keeper: a paused stretch keeps nothing (the recorder is stopped), the next segment starts at the resume', async () => {
   recorders.length = 0;
   const c = manual();
@@ -418,6 +448,15 @@ const feed = (node, sec, amp) => {
     node.port.onmessage({ data: b });
   }
 };
+// kept audio is stamped on the transcript clock (samples heard), so tests move time by feeding samples (silence), not by moving Date.now
+const BLK = 2048;
+const clockTo = (node, fedRef, sec) => {
+  const want = Math.round((sec * SR) / BLK);
+  while (fedRef.n < want) {
+    node.port.onmessage({ data: new Float32Array(BLK) });
+    fedRef.n++;
+  }
+};
 const base = { ...DEFAULTS, sttProvider: 'gemini', geminiKey: 'k', sttGeminiModel: 'gemini-3.8-flash', geminiModel: 'gemini-3.8-flash', captureMic: false };
 
 async function recordWith(settings, meetingId, play) {
@@ -453,24 +492,29 @@ await test('keepAudio off (the default): no MediaRecorder, no second graph', asy
 await test('keepAudio on: segments restart every 30 s and are stored for the meeting', async () => {
   const r = await recordWith({ ...base, keepAudio: true }, 'o2', async (n) => {
     feed(n, 5, 0.1);
+    const fed = { n: Math.ceil((5 * SR) / BLK) };
     fakeNow += 30000;
+    clockTo(n, fed, 30);
     fireSegTimer();
     await tick();
     fakeNow += 30000;
+    clockTo(n, fed, 60);
     fireSegTimer();
     await tick();
     fakeNow += 8000;
+    clockTo(n, fed, 68);
   });
   assert.equal(dests, 1);
   assert.deepEqual(recorders[0].opts, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 24000 });
   const list = await K.listSegs('o2');
-  assert.deepEqual(list.map((s) => [s.seq, s.t0, s.dur]), [[0, 0, 30], [1, 30, 30], [2, 60, 8]]);
+  assert.deepEqual(list.map((s) => [s.seq, s.t0, s.dur]), [[0, 0, 30], [1, 30, 30.1], [2, 60, 7.9]]); // whole 2048-sample blocks, so edges land within a block (0.13 s) of 30/60/68
   assert.ok(r.segments.length >= 1); // transcription went on as usual
 });
 
 await test('keepAudio on, paused: gains drop to 0 and nothing is kept from the paused stretch; the mic gain follows the mic switch', async () => {
   await recordWith({ ...base, keepAudio: true, captureMic: true }, 'o3', async (n) => {
     feed(n, 3, 0.1);
+    const fed = { n: Math.ceil((3 * SR) / BLK) };
     const [tabGain, micGain] = gains;
     assert.ok(tabGain.gain.value > 0 && micGain.gain.value > 0);
     await rpc({ type: 'mic', on: false });
@@ -478,16 +522,20 @@ await test('keepAudio on, paused: gains drop to 0 and nothing is kept from the p
     await rpc({ type: 'mic', on: true });
     assert.ok(micGain.gain.value > 0);
     fakeNow += 10000;
+    clockTo(n, fed, 10);
     await rpc({ type: 'pause', on: true });
     assert.equal(tabGain.gain.value, 0);
     assert.equal(micGain.gain.value, 0);
     fakeNow += 40000;
+    clockTo(n, fed, 50);
     fireSegTimer(); // no recorder while paused
     await tick();
     fakeNow += 20000;
+    clockTo(n, fed, 70);
     await rpc({ type: 'pause', on: false });
     assert.ok(tabGain.gain.value > 0 && micGain.gain.value > 0);
     fakeNow += 6000;
+    clockTo(n, fed, 76);
   });
   const list = await K.listSegs('o3');
   assert.deepEqual(list.map((s) => [s.seq, s.t0, s.dur]), [[0, 0, 10], [1, 70, 6]]);

@@ -277,7 +277,7 @@ export async function saveBlockedVoices(list) {
   await chrome.storage.local.set({ voiceBlock: list.slice(-100) });
 }
 
-// Which e-mail address belongs to which name (learned from meetings, or set by hand): { "deep5@amnex.com": "Deep Patel" }.
+// Which e-mail address belongs to which name (learned from meetings, or set by hand): { "drew5@amnex.com": "Drew Kumar" }.
 export async function getEmailNames() {
   const { emailNames } = await chrome.storage.local.get('emailNames');
   return emailNames || {};

@@ -16,35 +16,35 @@ async function test(name, fn) {
 }
 
 const invited = [
-  { email: 'nileshg@amnex.com', status: 'invited' },
-  { email: 'rkatare7005@gmail.com', status: 'yes' },
-  { email: 'ravi7@amnex.com', status: 'invited' },
-  { email: 'neha3@amnex.com', status: 'invited' },
-  { email: 'tushar@amnex.com', status: 'invited', name: 'Tushar Galiya' },
+  { email: 'nolang@amnex.com', status: 'invited' },
+  { email: 'rmarsh7005@example.com', status: 'yes' },
+  { email: 'rory7@amnex.com', status: 'invited' },
+  { email: 'nora3@amnex.com', status: 'invited' },
+  { email: 'tim@amnex.com', status: 'invited', name: 'Tim Garcia' },
 ];
-const presence = { 'Nilesh Gaurda': [113, 1597, 20], 'Nilesh Gauda': [0, 1615, 3], 'Rohit Katare': [73, 1579, 15], 'Tushar Galiya': [99, 190, 4], 'Safeena Mol': [291, 2456, 8] };
+const presence = { 'Nolan Gorden': [113, 1597, 20], 'Nolan Goden': [0, 1615, 3], 'Robin Marsh': [73, 1579, 15], 'Tim Garcia': [99, 190, 4], 'Sofia Moon': [291, 2456, 8] };
 
-await test('nileshg@ is Nilesh Gaurda and rkatare@ is Rohit Katare: both are present, not absent', () => {
+await test('nolang@ is Nolan Gorden and rmarsh@ is Robin Marsh: both are present, not absent', () => {
   const { rows } = matchPeople(invited, presence);
   const by = (e) => rows.find((r) => r.email === e);
-  assert.equal(by('nileshg@amnex.com').present?.name, 'Nilesh Gaurda');
-  assert.equal(by('rkatare7005@gmail.com').present?.name, 'Rohit Katare');
-  assert.equal(by('tushar@amnex.com').present?.name, 'Tushar Galiya');
-  assert.equal(by('ravi7@amnex.com').present, null);
-  assert.equal(by('neha3@amnex.com').present, null);
+  assert.equal(by('nolang@amnex.com').present?.name, 'Nolan Gorden');
+  assert.equal(by('rmarsh7005@example.com').present?.name, 'Robin Marsh');
+  assert.equal(by('tim@amnex.com').present?.name, 'Tim Garcia');
+  assert.equal(by('rory7@amnex.com').present, null);
+  assert.equal(by('nora3@amnex.com').present, null);
 });
 
 await test('one person under two spellings is counted once, with the span of both', () => {
   const { rows, uninvited } = matchPeople(invited, presence);
-  assert.deepEqual(uninvited.map((u) => u.name), ['Safeena Mol']);
-  const n = rows.find((r) => r.email === 'nileshg@amnex.com').present;
+  assert.deepEqual(uninvited.map((u) => u.name), ['Sofia Moon']);
+  const n = rows.find((r) => r.email === 'nolang@amnex.com').present;
   assert.equal(n.first, 0);
   assert.equal(n.last, 1615);
 });
 
 await test('different people are not merged: another surname, or another first name', () => {
-  const { uninvited } = matchPeople([], { 'Akash Jain': [0, 100, 5], 'Akash Behera': [0, 100, 5], 'Amal Samad': [0, 100, 5], 'Amal Samat': [0, 100, 5], 'Ravi Kumar': [0, 100, 5], 'Ravi Kumari': [0, 100, 5] });
-  assert.deepEqual(uninvited.map((u) => u.name).sort(), ['Akash Behera', 'Akash Jain', 'Amal Samad', 'Ravi Kumar'].sort());
+  const { uninvited } = matchPeople([], { 'Alex Jones': [0, 100, 5], 'Alex Brown': [0, 100, 5], 'Jordan Reyes': [0, 100, 5], 'Jordan Reyez': [0, 100, 5], 'Ravi Kumar': [0, 100, 5], 'Ravi Kumari': [0, 100, 5] });
+  assert.deepEqual(uninvited.map((u) => u.name).sort(), ['Alex Brown', 'Alex Jones', 'Jordan Reyes', 'Ravi Kumar'].sort());
 });
 
 await test('a short address that only looks like a name is not matched to a stranger', () => {

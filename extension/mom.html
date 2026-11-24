@@ -19,7 +19,7 @@
 <nav class="crumbs" aria-label="Breadcrumb"><span class="sep" aria-hidden="true">/</span><a href="ask.html" class="muted" style="text-decoration:none">Meetings</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Minutes</span></nav>
 <div class="topbar-actions">
 <a class="btn sm plain" href="actions.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6h9M11 12h9M11 18h9"/><path d="M3.5 6l1.5 1.5L8 4.5M3.5 12l1.5 1.5L8 10.5"/><circle cx="5.5" cy="18" r="1.5"/></svg><span class="hide-sm">Actions</span></a>
-<a class="btn sm plain" href="ask.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="hide-sm">Ask</span></a>
+<a class="btn sm plain" id="askLink" aria-label="Ask about this meeting" aria-controls="askRail" href="ask.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="hide-sm">Ask</span></a>
 <a class="btn icon sm plain" href="options.html" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></a>
 </div></div></header>
 <main class="page"><div class="with-rail"><div class="mom-col">
@@ -158,8 +158,8 @@
 
   </div>
 </div>
-<aside class="rail-stack no-print" aria-label="Meeting tools">
-  <section class="card"><div class="card-head"><h2>Ask about this meeting</h2></div><div class="card-body"><div id="askBox" aria-label="Ask about this meeting"></div></div></section>
+<aside class="rail-stack no-print" id="askRail" aria-label="Meeting tools">
+  <section class="card"><div class="card-head"><h2>Ask about this meeting</h2><button type="button" class="rail-close" id="askRailClose" aria-label="Close the Ask panel" aria-controls="askRail"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="card-body"><div id="askBox" aria-label="Ask about this meeting"></div></div></section>
 </aside></div></main>
 <script src="dist/mom.js"></script>
 </body>

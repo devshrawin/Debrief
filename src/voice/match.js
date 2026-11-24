@@ -197,7 +197,12 @@ export function labelTranscript(meeting, people, { captions, th = THRESHOLDS, my
   for (const p of passages.sort((a, b) => a.t - b.t)) {
     const src = p.src;
     // Meet's captions describe the people on the call, not the room, so they are only merged into the tab's lines.
-    const merged = mergeWithCaptions(alignPassage({ t: p.t, dur: p.dur, text: p.text }, src === 'me' ? mic : tab, th), src === 'me' ? [] : captions);
+    // Every segment of one piece carries the whole piece length; the passage ends where the next segment of the same piece starts.
+    const end = Math.min(
+      Number.isFinite(p.c) ? p.c + p.dur : p.t + p.dur,
+      ...(meeting.segments || []).filter((q) => q !== p && q.t > p.t && (p.k ? q.k === p.k : q.c === p.c && q.dur === p.dur)).map((q) => q.t),
+    );
+    const merged = mergeWithCaptions(alignPassage({ t: p.t, dur: Math.max(end - p.t, 0.5), text: p.text }, src === 'me' ? mic : tab, th), src === 'me' ? [] : captions);
     for (const m of merged) {
       const prev = lines.at(-1);
       const label = labelText(m);

@@ -175,10 +175,11 @@ try {
       const stopped = new Promise((r) => (rec.onstop = r)); rec.start(); await new Promise((r) => setTimeout(r, 1000)); rec.stop(); await stopped; osc.stop(); ac.close();
       return new Blob(chunks, { type: 'audio/webm' });
     };
+    const goodClip = async (freq) => { let b; for (let i = 0; i < 4; i++) { b = await clip(freq); if (b.size > 5000) break; } return b; }; // the first recorder of a fresh page sometimes yields only a header
     const db = await new Promise((res, rej) => { const r = indexedDB.open('debrief-audio', 1); r.onupgradeneeded = () => { const s = r.result.createObjectStore('seg', { keyPath: ['meetingId', 'seq'] }); s.createIndex('meetingId', 'meetingId'); s.createIndex('savedAt', 'savedAt'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
     const put = (seg) => new Promise((res, rej) => { const t = db.transaction('seg', 'readwrite'); t.objectStore('seg').put(seg); t.oncomplete = res; t.onerror = () => rej(t.error); });
     for (const [seq, t0, f] of [[0, 0, 330], [1, 1, 440], [2, 2, 550], [3, 60, 660]]) {
-      const blob = await clip(f);
+      const blob = await goodClip(f);
       await put({ meetingId: 'mn1', seq, t0, dur: 1, blob, savedAt: Date.now() });
     }
     db.close(); return 'ok';
@@ -318,7 +319,9 @@ try {
   // ----- read a stretch again -----
   if (haveAudio) {
     await p1.evaluate(`document.querySelectorAll('#transcript .seg-play')[2].click()`, true);
-    await p1.waitFor(`!document.querySelector('.pb-again').hidden`);
+    await p1.waitFor(`!document.querySelector('.pb-again').hidden && document.getElementById('momAudio').dataset.seq === '2' && !document.getElementById('momAudio').paused`); // playing, so the load is done and a pause now is not undone by its play()
+    await p1.evaluate(`document.getElementById('momAudio').pause()`); // the player would carry on to the next kept piece and move the marked line
+    await sleep(150);
     sttMode = '401';
     sttDelay = 900;
     await p1.evaluate(`document.querySelector('.pb-again').click()`, true);
@@ -392,6 +395,8 @@ try {
           check(`the player bar controls stay on one row at 360 px (${scheme})`, new Set(one.tops).size <= 2 && one.w <= 360, JSON.stringify(one));
         }
         if (haveAudio) {
+          await s.waitFor(`document.getElementById('momAudio').dataset.seq === '2' && !document.getElementById('momAudio').paused`);
+          await s.evaluate(`document.getElementById('momAudio').pause()`);
           await s.evaluate(`document.querySelector('.pb-again').click()`, true);
           await s.waitFor(`document.querySelectorAll('.rr-dialog .rr-text')[1]?.textContent.includes('Fresh')`, 6000);
           await s.shot(`minutes-reread-${scheme}-${w}`);

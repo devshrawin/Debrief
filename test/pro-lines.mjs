@@ -31,12 +31,12 @@ await test('set / change / remove a name on one line; the map given is never cha
   const m1 = L.setLineName(m0, a, '  Devashish   Banerjee ');
   assert.deepEqual(m0, {});
   assert.deepEqual(m1, { 'others@2180': 'Devashish Banerjee' });
-  const m2 = L.setLineName(m1, b, 'Akash Behera');
+  const m2 = L.setLineName(m1, b, 'Alex Brown');
   assert.equal(L.lineNameOf(m2, a), 'Devashish Banerjee');
-  assert.equal(L.lineNameOf(m2, b), 'Akash Behera');
+  assert.equal(L.lineNameOf(m2, b), 'Alex Brown');
   assert.equal(L.lineNameOf(m2, { src: 'others', t: 300 }), '');
-  assert.deepEqual(L.usedNames(m2), ['Devashish Banerjee', 'Akash Behera']);
-  assert.deepEqual(L.setLineName(m2, a, ''), { 'others@2250': 'Akash Behera' });
+  assert.deepEqual(L.usedNames(m2), ['Devashish Banerjee', 'Alex Brown']);
+  assert.deepEqual(L.setLineName(m2, a, ''), { 'others@2250': 'Alex Brown' });
   assert.deepEqual(L.cleanLineNames({ 'others@1': 'X', bad: 'Y', 'me@2': '  ', 'others@3': 5 }), { 'others@1': 'X', 'others@3': '5' });
   assert.deepEqual(L.cleanLineNames(null), {});
   assert.deepEqual(L.cleanLineNames([1, 2]), {});
@@ -62,21 +62,21 @@ await test('without voice recognition: the model reads the name on that line, th
 await test('with voice recognition: the name wins over the guess, a wrong guess can be corrected, other lines keep their label', () => {
   const labeled = [
     { t: 218, src: 'others', label: 'Unknown speaker', name: null, text: 'Actually today uh Satish sir uh leave pe hain.' },
-    { t: 224, src: 'others', label: 'Akash Behera', name: 'Akash Behera', text: 'Okay, okay, no issue.' },
+    { t: 224, src: 'others', label: 'Alex Brown', name: 'Alex Brown', text: 'Okay, okay, no issue.' },
     { t: 225, src: 'others', label: 'Unknown speaker', name: null, text: 'Uh nahi basically mere ko ye jaan na tha.' },
   ];
   let lineNames = L.setLineName({}, labeled[0], 'Devashish Banerjee');
-  lineNames = L.setLineName(lineNames, labeled[1], 'Ankur Desai');
+  lineNames = L.setLineName(lineNames, labeled[1], 'Aaron Dixon');
   const t = formatTranscript(meeting, '', { labeled, lineNames }).split('\n');
   assert.match(t[0], /^\[03:38\] Devashish Banerjee:/);
-  assert.match(t[1], /^\[03:44\] Ankur Desai:/);
+  assert.match(t[1], /^\[03:44\] Aaron Dixon:/);
   assert.match(t[2], /^\[03:45\] Unknown speaker:/);
 });
 
 await test('the people the minutes know about include the names given to lines, once each', () => {
-  const m = { ...meeting, attendees: ['Amal Samad'], lineNames: { 'others@100': 'Devashish Banerjee', 'others@400': 'Amal Samad', 'others@700': 'Safeena Mol' } };
+  const m = { ...meeting, attendees: ['Jordan Lee'], lineNames: { 'others@100': 'Devashish Banerjee', 'others@400': 'Jordan Lee', 'others@700': 'Sofia Moon' } };
   const ctx = nameCtxFor(m, { voices: [], voiceOn: false, dictionary: '' }, new Map());
-  assert.deepEqual(ctx.attendees, ['Amal Samad', 'Devashish Banerjee', 'Safeena Mol']);
+  assert.deepEqual(ctx.attendees, ['Jordan Lee', 'Devashish Banerjee', 'Sofia Moon']);
   assert.deepEqual(ctx.lineNames, m.lineNames);
   assert.deepEqual(nameCtxFor(meeting, { voices: [], dictionary: '' }, new Map()).lineNames, {});
 });
