@@ -16,7 +16,8 @@ const LEAK_START = [
 // The separate kinds of start, to count how many different ones one passage has.
 const LEAK_KINDS = [/The user (?:wants|is asking|asked|has provided)/i, /Rules:/i, /Audio breakdown/i, /Let'?s (?:double-?)?check/i, /Let'?s (?:re-?listen|hear)|Re-?listen\b/i, /Wait, (?:is|maybe|let|the)/i, /Is it ["“'][^"”']{1,40}["”'] or/i, /\b\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}\s*:/];
 // A model reading its instructions back: words people do not say about their own meeting.
-const LEAK_ECHO = /\b(?:transcribe|exact transcription|transcription of the (?:meeting )?audio|the audio\b|speaker labels?|as an AI|provided spellings|output ONLY)/i;
+// Only phrases from the instructions themselves: "transcribe" and "the audio" are ordinary words in a meeting about audio.
+const LEAK_ECHO = /\b(?:exact transcription|transcription of the (?:meeting )?audio|speaker labels?|as an AI|provided spellings|output ONLY)/i;
 // Where the thinking ends and the real answer follows.
 const LEAK_END = /(?:Looks (?:very )?(?:good|solid)!?|Final (?:answer|transcript|output):?|Here(?:'s| is) the (?:final )?transcript:?)\s*/gi;
 
@@ -37,15 +38,31 @@ export function stripThinking(text) {
   let m;
   LEAK_END.lastIndex = 0;
   while ((m = LEAK_END.exec(t))) if (m.index > first) endAt = m.index + m[0].length;
-  const kinds = LEAK_KINDS.filter((re) => re.test(t)).length;
   const echo = LEAK_ECHO.test(t);
-  const long = wordsIn(t) >= 25;
-  const proven = endAt >= 0 || echo || (long && kinds >= 2);
-  if (!proven || (!long && endAt < 0 && !echo)) return { text: t, leaked: false };
+  const total = wordsIn(t);
   const before = t.slice(0, first).trim().replace(/["“”]+$/, '').trim();
+  // The thinking of a model is the first thing it writes: the leak starts in the first sentence of the piece. A conversation
+  // opener before it ("Okay team. Let's check the dashboard first.") means the "marker" is a person speaking.
+  const atStart = !/[.!?।]\s/.test(before) && wordsIn(before) <= 6;
+  // Kinds of marker packed close together (within ~300 characters of each other), counted from the first start.
+  const hits = LEAK_KINDS.map((re) => {
+    const g = new RegExp(re.source, re.flags.replace('g', '') + 'g');
+    const at = [];
+    for (let k; (k = g.exec(t)); ) if (k.index >= first) at.push(k.index);
+    return at;
+  });
+  let dense = 0;
+  for (const at of hits.flat()) dense = Math.max(dense, hits.filter((a) => a.some((i) => i >= at && i <= at + 300)).length);
+  // An end marker proves the cut only when a real stretch of thinking sits between the start and it ("Looks good!" is also speech).
+  const spanWords = endAt >= 0 ? wordsIn(t.slice(first, endAt)) : 0;
+  const ended = endAt >= 0 && spanWords >= 12 && (atStart || dense >= 2 || echo);
+  const proven = ended || (atStart && echo) || (total >= 25 && dense >= 3);
+  if (!proven) return { text: t, leaked: false };
   const after = endAt >= 0 ? t.slice(endAt).trim() : '';
   const out = [before, after].filter(Boolean).join(' ').trim();
-  if (!out && !long) return { text: t, leaked: false }; // one short sentence is never wiped out whole
+  // Without an explicit end marker the cut may not take away most of the piece: that is real speech, not a leak.
+  // (a piece that opens with three or more different kinds of marker packed together is wholly the model's thinking)
+  if (endAt < 0 && wordsIn(out) * 2 < total && !(atStart && dense >= 3)) return { text: t, leaked: false };
   return { text: out, leaked: true };
 }
 
@@ -144,8 +161,11 @@ export function stripStamps(text) {
 // "Okay. Suppose VAPT part is not uh there."), so a sentence of six words or more that shares 85% of its words with a
 // recent one goes too.
 // Words that change what is said, however short: a number, a negation. Two sentences that differ in one of them are two sentences.
-const MATTERS = new Set('zero one two three four five six seven eight nine ten first second third fourth fifth no not never none nothing without cannot dont didnt wont isnt cant hundred lakh crore thousand million half'.split(' '));
-const minor = (w) => w.length <= 4 && !/\d/.test(w) && !MATTERS.has(w); // uh, um, the, and, ma, am ... never a date, a name or a number
+// Hindi and Malayalam negations and number words count too (a short Devanagari or Malayalam word is not a filler by length).
+const MATTERS = new Set(('zero one two three four five six seven eight nine ten first second third fourth fifth no not never none nothing without cannot dont didnt wont isnt cant hundred lakh crore thousand million half ' +
+  'नहीं नही नहि न मत बिना कभी नहिं शून्य एक दो तीन चार पांच पाँच छह छः छे सात आठ नौ दस सौ हज़ार हजार लाख करोड़ करोड पहला दूसरा तीसरा चौथा आधा ' +
+  'ഇല്ല അല്ല വേണ്ട ഇല്ലാതെ ഒരിക്കലും ഒന്ന് ഒന്നു രണ്ട് രണ്ടു മൂന്ന് മൂന്നു നാല് നാലു അഞ്ച് ആറ് ഏഴ് എട്ട് ഒമ്പത് ഒൻപത് പത്ത് നൂറ് ആയിരം ലക്ഷം കോടി പൂജ്യം').split(' '));
+const minor = (w) => w.length <= 4 && !/\p{N}/u.test(w) && !MATTERS.has(w); // uh, um, the, and, ma, am ... never a date, a name or a number
 const wordSet = (k) => new Set(k.split(' ').filter(Boolean));
 const alike = (a, b) => {
   let both = 0;

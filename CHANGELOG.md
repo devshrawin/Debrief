@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.1 — 2026-11-25
+- Fix: kept audio now lines up with the transcript (audio is stamped on the same sample clock as the text), and the play button works across paused gaps in a recording.
+- New: the Ask panel can be closed and reopened.
+- New: a Page size setting (Auto, Smaller, Larger) in Appearance. It applies to the settings, tour, Ask and live pages, not the minutes page.
+- Looks: page scrollbars are hidden (inner scroll areas keep thin scrollbars), favicons and the brand logo appear on every page, segmented controls have equal-width buttons, and settings widen and scale on big screens. The floating panel tint follows the system light or dark preference instead of the app theme.
+- Safety: API keys can be read only by trusted extension pages. Secrets are removed from stored error text. Per-key quota cooldowns and request counting keep one exhausted key from blocking the others.
+- Recordings: a failed start now deletes the meeting it created instead of leaving an empty one. Discarding a recording deletes its kept audio, and leftover audio of deleted meetings is cleared out. Stopping a recording is no longer mistaken for an orphaned recorder when the service worker wakes.
+- Names: Devanagari and Malayalam names now match invitees. The placeholder example on the minutes page was corrected.
+- Fixes from an end-to-end audit: the capture clock no longer slows down after about 30 seconds; a suspended audio context resumes properly; Hindi and Malayalam repeated lines are removed correctly; the thinking cleaner is much less likely to delete real speech; a 400 response is no longer retried over and over; usage is counted correctly; prompt tags in meeting text are sanitised; attendance names are escaped; placeholder names are handled; settings search and rail scrolling work. The preset button on the minutes template card is now labelled "Use the Amnex preset".
+- Developers: `npm run test:chrome` builds and runs every real-Chrome suite. `npm run pack`, `pack-lite` and `share` now refuse to write a zip when that version number already exists in another dated folder with different contents (1.4.0 had four different builds under one number): bump the version first. Zips that are not this version's are skipped, and an unreadable one only warns. The store zip includes NOTICE.md, and the source zip leaves out archive, notes and local-only folders. The minutes page was checked: it does not load the speaker model unless voices are used (test/chrome-lazymodel.mjs).
+
 ## 1.4.0 — 2026-11-16
 - New look: the Harbor design on every screen (popup, in-call pill, minutes, live, actions, ask, settings, tour). Solid surfaces and one blue; the old glass, moving background, orbs, beams and liquid controls are gone. Settings are now eleven pages in four groups with a search box and a setup card; the minutes page has an Export menu, a Share button and a Speakers tab (with a banner while voices are unnamed). The pill has a cross that hides it for one recording. Appearance keeps the colour theme and the floating-panel switch; the glass and motion switches are removed.
 Nothing in this release has been tried on a live call or against a real provider yet: it is covered by automated tests on made-up data and by headless Chrome. See "Needs a live test" in docs/AUDIT.md.

@@ -103,7 +103,7 @@ body.welcome { display: block; }
 .shell { display: block; max-width: 652px; margin: 0 auto; padding: 0 16px; }
 .rail { display: flex; flex-direction: column; gap: 14px; padding: 24px 0 8px; }
 .rail .brand { display: flex; align-items: center; gap: 10px; padding: 0; font-size: 15px; }
-.rail .brand img { width: 28px; height: 28px; border-radius: 7px; }
+.rail .brand img, .rail .brand svg.mark { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 .rail .brand .tag { display: block; font-size: 12px; color: var(--text-2); font-weight: 400; }
 .tprog { padding: 0; }
 .bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }

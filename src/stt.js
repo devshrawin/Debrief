@@ -9,7 +9,7 @@ class SttError extends Error {
 
 import { geminiFetch, modelChain, usable, allExhausted, isCooling } from './gemini.js';
 import { cleanTranscript, cleanTerms, latinShare, looksTransliterated } from './sttclean.js';
-import { isLoopNoise } from './noise.js';
+import { isLoopNoise, cutLoops } from './noise.js';
 import { errorDetail, DEFAULTS } from './store.js';
 import { record } from './usage.js';
 import { parseDictionary, hintTerms } from './dictionary.js';
@@ -17,11 +17,14 @@ import { chosenLanguages, languagesOf, languageHint, geminiCodes, singleLanguage
 
 const DEFAULT_STT_PROMPT = DEFAULTS.sttPrompt;
 
-async function check(res, provider) {
+// every key the settings hold: they are blanked out of error text before it is stored
+const secretsOf = (s) => [s?.sttKey, s?.sarvamKey, s?.deepgramKey, s?.geminiKey, s?.geminiKey2, ...(s?.geminiBackups || [])].filter(Boolean);
+
+async function check(res, provider, s) {
   if (res.ok) return res.json();
   let detail = '';
   try {
-    detail = errorDetail(await res.text()).slice(0, 300);
+    detail = errorDetail(await res.text(), secretsOf(s)).slice(0, 300);
   } catch {}
   throw new SttError(`${provider} HTTP ${res.status}: ${detail}`, res.status);
 }
@@ -45,7 +48,7 @@ async function sarvam(wav, s) {
     headers: { 'api-subscription-key': s.sarvamKey },
     body: fd,
   });
-  const j = await check(res, 'Sarvam');
+  const j = await check(res, 'Sarvam', s);
   return j.transcript || '';
 }
 
@@ -66,7 +69,7 @@ async function deepgram(wav, s) {
       headers: { Authorization: `Token ${s.deepgramKey}`, 'Content-Type': 'audio/wav' },
       body: wav,
     });
-    return check(res, 'Deepgram');
+    return check(res, 'Deepgram', s);
   };
   let j;
   try {
@@ -103,7 +106,7 @@ async function openaiCompat(wav, s) {
     if (only) fd.append('language', only.code);
     if (prompt) fd.append('prompt', prompt);
     const res = await fetch(`${base}/audio/transcriptions`, { method: 'POST', headers: s.sttKey ? { Authorization: `Bearer ${s.sttKey}` } : {}, body: fd });
-    return check(res, 'Transcription');
+    return check(res, 'Transcription', s);
   };
   let refused = null;
   if (!(NO_VERBOSE.get(base) > Date.now())) {
@@ -144,7 +147,7 @@ async function geminiCall(wav, s, model) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }, s);
-    return check(res, 'Gemini');
+    return check(res, 'Gemini', s);
   };
   let j;
   if (/transcribe/.test(model)) {
@@ -177,7 +180,7 @@ async function geminiCall(wav, s, model) {
         GENERAL_STEP.set(model, step);
         break;
       } catch (e) {
-        if (e.status !== 400 || step >= ladder.length - 1) throw e;
+        if (e.status !== 400 || step >= ladder.length - 1 || /API_KEY_INVALID|API key not valid/i.test(e.message)) throw e; // a bad key is the same on every step
         step++;
       }
     }
@@ -221,6 +224,10 @@ async function gemini(wav, s) {
   } catch (e) {
     err = e;
   }
+  // A refused key (401/403) or a used-up budget is the same for every model: no other model is asked. geminiFetch answers 401/403
+  // only when EVERY key was refused (a quota answer from any key wins over a refusal from another), so a bad backup key
+  // next to a main key that is merely out of quota does not stop the general models from being tried.
+  if (err && (err.noRetry || err.status === 401 || err.status === 403)) throw err;
   if (first.trim() || !/transcribe/.test(s.sttGeminiModel)) {
     if (err) throw err;
     return /transcribe/.test(s.sttGeminiModel) ? preferEnglishLetters(first, wav, s) : first;
@@ -234,11 +241,16 @@ async function gemini(wav, s) {
       return await geminiCall(wav, s, m);
     } catch (e) {
       lastErr = e;
+      // A bad request (400), a refused key (401/403) or a used-up budget is the same for every model: stop here.
+      if (e.noRetry || e.name === 'AbortError' || e.status === 400 || e.status === 401 || e.status === 403) break;
     }
   }
   if (lastErr) throw lastErr;
   return '';
 }
+
+// One try of a piece may send at most this many Gemini requests, however many keys, models and request shapes there are.
+const GEMINI_REQUESTS_PER_TRY = 12;
 
 const PROVIDERS = { gemini, sarvam, deepgram, openai: openaiCompat };
 
@@ -259,8 +271,9 @@ function tidyUtterances(list, text, dur, terms) {
   const clamp = (x) => Math.min(dur, Math.max(0, Number(x) || 0));
   const out = [];
   for (const u of list) {
-    const t = cleanTranscript(stripTimestamps(u?.text), terms, null, { thinking: false }).text.trim(); // Deepgram and Whisper never think aloud
-    if (!t || isLoopNoise(t)) continue;
+    let t = cleanTranscript(stripTimestamps(u?.text), terms, null, { thinking: false }).text.trim(); // Deepgram and Whisper never think aloud
+    if (t && isLoopNoise(t)) t = cutLoops(t);
+    if (!t) continue;
     const t0 = clamp(u.t0);
     const o = { t0, t1: Math.max(t0, clamp(u.t1)), text: t };
     if (Number.isInteger(u.spk)) o.spk = u.spk;
@@ -277,15 +290,20 @@ export async function transcribeDetailed(wav, settings) {
   let delay = 1500;
   for (let attempt = 0; ; attempt++) {
     try {
-      const got = await fn(wav, settings);
+      const got = await fn(wav, settings.sttProvider === 'gemini' ? { ...settings, _attempts: { left: GEMINI_REQUESTS_PER_TRY } } : settings);
       if (settings.sttProvider !== 'gemini') record({ provider: settings.sttProvider, model: sttModelName(settings), kind: 'stt', req: 1, audioSec: audioSeconds(wav) });
       const raw = typeof got === 'string' ? got : got?.text;
-      const text = stripTimestamps(raw).trim();
-      if (isLoopNoise(text)) return { text: '', utterances: null };
+      let text = stripTimestamps(raw).trim();
+      if (isLoopNoise(text)) {
+        text = cutLoops(text); // the real words in front of a loop are kept
+        if (!text) return { text: '', utterances: null };
+      }
       return { text, utterances: typeof got === 'string' ? null : tidyUtterances(got?.utterances, text, audioSeconds(wav), sttTerms(settings)) };
     } catch (e) {
       if (settings.sttProvider !== 'gemini') record({ provider: settings.sttProvider, model: sttModelName(settings), kind: 'stt', req: 1, fail: true, rl: e.status === 429 });
-      const retryable = !(e instanceof SttError) || e.status === 429 || e.status >= 500;
+      // A cancelled request (AbortError) or a used-up request budget is final. Other errors that are not an HTTP answer (the
+      // network dropped) are tried again, an HTTP answer only when it is a rate limit or a server fault.
+      const retryable = e?.name !== 'AbortError' && !e?.noRetry && (!(e instanceof SttError) || e.status === 429 || e.status >= 500);
       if (!retryable || attempt >= 3) throw e;
       // Every model is over its daily limit: do not sit through minutes of backoff, keep the audio for later.
       if (settings.sttProvider === 'gemini' && e.status === 429 && (await allExhausted([settings.sttGeminiModel, ...modelChain(settings.geminiModel)]))) throw e;

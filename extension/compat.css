@@ -260,16 +260,28 @@ html.in-panel body.popup { width: 100%; min-width: 0; max-width: none; }
 /* a long button label wraps inside its row instead of running past the card */
 .btnrow .btn, .btnrow > button { white-space: normal; max-width: 100%; height: auto; min-height: var(--control-h); text-align: center; }
 
-/* Big screens: widen the settings column and scale the whole page up in steps, so 13-15px text does not look tiny at
-   100% browser zoom on a high-resolution display. Full-tab pages only (body.ui-scale); the popup and the side panel keep
-   their fixed size. */
+/* Big screens: widen the settings column and scale the whole page up, so 13-15px text does not look tiny on a large display.
+   Full-tab pages only (body.ui-scale); the popup and the side panel keep their fixed size.
+   What the scale keys on, and why: the first version keyed on the viewport width, which fights the browser zoom (Chrome at 80% on a
+   1920 px screen reports a 2400 px viewport, so the page grew and undid the zoom-out; a maximised window on a plain 1080p screen grew too).
+   Now Auto needs ALL of: devicePixelRatio 1 (min/max-resolution .99-1.01dppx: no browser zoom and no OS display scaling, so the user
+   has not already chosen a size; any zoom or an OS scale of 125%+ turns Auto off), a big physical screen (min-device-width, which is
+   screen.width in CSS px and equals the real pixel count at ratio 1) and a window wide enough to hold the scaled page (>= 1200 px after
+   the zoom). A plain 1080p screen therefore stays at 100%.
+   The Appearance setting "Page size" (uiscale.js sets html[data-ui-size]) overrides it: Smaller = no scaling, Larger = one
+   step above Auto at any ratio (still held back when the window is too narrow). */
 body.ui-scale { --ui-zoom: 1; zoom: var(--ui-zoom); }
 html.in-panel body.ui-scale { --ui-zoom: 1; }
 @media (min-width: 1400px) { .settings-main > .settings-page { max-width: 880px; } }
-@media (min-width: 1700px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.1; } .settings-main > .settings-page { max-width: 960px; } }
-@media (min-width: 1900px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.2; } }
-@media (min-width: 2400px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.4; } }
-@media (min-width: 3000px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.7; } }
+@media (min-width: 1700px) { .settings-main > .settings-page { max-width: 960px; } }
+@media (min-resolution: .99dppx) and (max-resolution: 1.01dppx) and (min-device-width: 2400px) and (min-width: 1400px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.15; } }
+@media (min-resolution: .99dppx) and (max-resolution: 1.01dppx) and (min-device-width: 3000px) and (min-width: 1700px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.4; } }
+@media (min-resolution: .99dppx) and (max-resolution: 1.01dppx) and (min-device-width: 3600px) and (min-width: 1950px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.6; } }
+@media (min-width: 1500px) { html[data-ui-size="larger"]:not(.in-panel) body.ui-scale { --ui-zoom: 1.25; } }
+@media (min-width: 1700px) and (min-device-width: 2400px) { html[data-ui-size="larger"]:not(.in-panel) body.ui-scale { --ui-zoom: 1.4; } }
+@media (min-width: 2000px) and (min-device-width: 3000px) { html[data-ui-size="larger"]:not(.in-panel) body.ui-scale { --ui-zoom: 1.7; } }
+@media (min-width: 2300px) and (min-device-width: 3600px) { html[data-ui-size="larger"]:not(.in-panel) body.ui-scale { --ui-zoom: 1.9; } }
+html[data-ui-size="smaller"]:not(.in-panel) body.ui-scale { --ui-zoom: 1; }
 /* vh is measured on the screen, not inside the zoomed page: divide it back down so the rail and shell still fit exactly */
 body.ui-scale .settings { min-height: calc(100vh / var(--ui-zoom)); }
 body.ui-scale .settings-rail { height: calc(100vh / var(--ui-zoom)); }

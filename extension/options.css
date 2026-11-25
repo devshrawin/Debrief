@@ -312,3 +312,7 @@ details.guide .steps li { margin: 10px 0; }
 .settings-page .card, .settings-page .fld { min-width: 0; }
 .btnrow { flex-wrap: wrap; }
 .settings-page .btnrow > .status { flex: 1 1 100%; min-width: 0; white-space: normal; }
+
+/* settings search: the matching settings on the open page, and the "No matches" line */
+.search-hit { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.search-status { margin: -8px 8px 0; font-size: 13px; }

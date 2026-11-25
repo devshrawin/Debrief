@@ -7,6 +7,76 @@ import { cleanPresence } from './iconText.js';
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const tokens = (s) => norm(s).split(' ').filter(Boolean);
 
+// ---- names in another script ------------------------------------------------------------------------------------------
+// Meet shows a display name in Devanagari or Malayalam ("अमित कुमार") for someone the invite lists as "Amit Kumar". A rough
+// romanisation (good enough for common names, not a transliteration standard) plus a sound-alike key lets the two meet.
+const INDIC = /[\u0900-\u097F\u0D00-\u0D7F]/;
+export const hasIndic = (s) => INDIC.test(String(s || ''));
+const DEV_V = { 'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o' };
+const DEV_M = { 'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e' };
+const DEV_C = { 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h' };
+const MAL_V = { 'അ': 'a', 'ആ': 'a', 'ഇ': 'i', 'ഈ': 'i', 'ഉ': 'u', 'ഊ': 'u', 'ഋ': 'ru', 'എ': 'e', 'ഏ': 'e', 'ഐ': 'ai', 'ഒ': 'o', 'ഓ': 'o', 'ഔ': 'au' };
+const MAL_M = { 'ാ': 'a', 'ി': 'i', 'ീ': 'i', 'ു': 'u', 'ൂ': 'u', 'ൃ': 'ru', 'െ': 'e', 'േ': 'e', 'ൈ': 'ai', 'ൊ': 'o', 'ോ': 'o', 'ൌ': 'au', 'ൗ': 'au' };
+const MAL_C = { 'ക': 'k', 'ഖ': 'kh', 'ഗ': 'g', 'ഘ': 'gh', 'ങ': 'ng', 'ച': 'ch', 'ഛ': 'chh', 'ജ': 'j', 'ഝ': 'jh', 'ഞ': 'nj', 'ട': 't', 'ഠ': 'th', 'ഡ': 'd', 'ഢ': 'dh', 'ണ': 'n', 'ത': 'th', 'ഥ': 'th', 'ദ': 'd', 'ധ': 'dh', 'ന': 'n', 'പ': 'p', 'ഫ': 'ph', 'ബ': 'b', 'ഭ': 'bh', 'മ': 'm', 'യ': 'y', 'ര': 'r', 'ല': 'l', 'വ': 'v', 'ശ': 'sh', 'ഷ': 'sh', 'സ': 's', 'ഹ': 'h', 'ള': 'l', 'ഴ': 'zh', 'റ': 'r' };
+const MAL_CHILLU = { 'ൺ': 'n', 'ൻ': 'n', 'ർ': 'r', 'ൽ': 'l', 'ൾ': 'l', 'ൿ': 'k' };
+const NUKTA = { 'ड': 'r', 'ढ': 'rh', 'ज': 'z', 'फ': 'f', 'क': 'k', 'ख': 'kh', 'ग': 'g' };
+
+export function romanise(text) {
+  const out = [];
+  for (const word of String(text || '').normalize('NFC').split(/\s+/)) {
+    const cs = [...word];
+    let r = '';
+    for (let i = 0; i < cs.length; i++) {
+      const c = cs[i];
+      const dev = DEV_C[c];
+      const mal = MAL_C[c];
+      const base = dev ?? mal;
+      if (base !== undefined) {
+        const isDev = dev !== undefined;
+        const next = cs[i + 1];
+        let b = base;
+        if (isDev && next === '़') {
+          b = NUKTA[c] || base;
+          i++;
+        } else if (isDev && c === 'ज' && next === '्' && cs[i + 2] === 'ञ') {
+          b = 'gy'; // ज्ञ
+          i += 2;
+        }
+        const after = cs[i + 1];
+        const mat = isDev ? DEV_M[after] : MAL_M[after];
+        if (mat !== undefined) {
+          r += b + mat;
+          i++;
+        } else if (after === '्' || after === '്') {
+          r += b; // virama: no vowel after this consonant
+          i++;
+        } else {
+          const atEnd = i + 1 >= cs.length;
+          r += isDev && atEnd ? b : b + 'a'; // Hindi drops the last inherent "a" (kumaar), Malayalam says it (Dhanya)
+        }
+      } else if (DEV_V[c] ?? MAL_V[c]) r += DEV_V[c] ?? MAL_V[c];
+      else if (MAL_CHILLU[c]) r += MAL_CHILLU[c];
+      else if (c === 'ं' || c === 'ँ' || c === 'ം') r += c === 'ം' ? 'm' : 'n';
+      else if (c === 'ः' || c === 'ഃ') r += 'h';
+      else if (/[A-Za-z0-9]/.test(c)) r += c;
+      else if (/\p{L}/u.test(c)) r += ''; // a letter of another script: nothing to say
+    }
+    if (r) out.push(r);
+  }
+  return out.join(' ');
+}
+
+// A sound-alike spelling: aspirates, doubled letters and the usual Hindi/Malayalam/English spelling variants fold together
+// (Sreejith / Shreejit, Amith / Amit, Vijay / Wijay).
+export const phonKey = (s) => String(s || '').toLowerCase()
+  .replace(/ee/g, 'i').replace(/oo/g, 'u').replace(/ph/g, 'p').replace(/f/g, 'p').replace(/w/g, 'v').replace(/z/g, 'j').replace(/q/g, 'k').replace(/x/g, 'ks')
+  .replace(/ch+/g, 'c').replace(/([kgjtdpb])h/g, '$1').replace(/sh/g, 's').replace(/y(?=[^aeiou])/g, 'i').replace(/(.)\1+/g, '$1').replace(/h\b/g, '');
+const phonTokens = (id) => id.split(' ').map(phonKey).join(' ');
+
+// Names go into Markdown (tables, lists, the e-mail): a name that is "Eve | x | y" must not split a row and "[a](https://...)" must not
+// become a link. Line breaks become spaces; brackets, angle brackets, pipes, backticks and backslashes are escaped.
+export const mdText = (s) => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').replace(/[\\`\[\]<>|]/g, (m) => '\\' + m).replace(/:\/\//g, '\\://').trim();
+
 function lev1(a, b) {
   if (a === b) return true;
   if (Math.abs(a.length - b.length) > 1 || a.length < 4) return false;
@@ -49,6 +119,10 @@ function identities(p, entries = []) {
   const add = (v) => {
     const t = tokens(v);
     if (t.length) ids.add(t.join(' '));
+    if (hasIndic(v)) {
+      const r = tokens(romanise(v));
+      if (r.length) ids.add(r.join(' '));
+    }
   };
   add(p.name);
   if (p.email && knownName(p.email)) add(knownName(p.email));
@@ -123,10 +197,14 @@ export function matchPeople(invited, presenceIn, { entries = [], myName = '' } =
   rows.forEach((r, ri) => here.forEach((h, hi) => {
     const hid = identities({ name: h.name }, entries);
     let best = Math.max(0, ...r.ids.flatMap((a) => hid.map((b) => score(a, b))));
+    // One side in Devanagari or Malayalam: compare the romanised names by how they sound ("amit kumar" / "amit kumar").
+    const cross = hasIndic(h.name) || hasIndic(r.name);
+    const key = (id) => (cross ? phonTokens(id) : id);
+    if (cross) best = Math.max(best, ...r.ids.flatMap((a) => hid.map((b) => score(phonTokens(a), phonTokens(b)))));
     // A bare first name is only evidence if no other invitee shares that first name.
     if (best > 0 && best < 0.9) {
-      const first = hid[0]?.split(' ')[0];
-      const sharing = rows.filter((x) => x.ids.some((id) => id.split(' ')[0] === first)).length;
+      const first = key(cross ? hid[hid.length - 1] : hid[0])?.split(' ')[0];
+      const sharing = rows.filter((x) => x.ids.some((id) => key(id).split(' ')[0] === first)).length;
       if (sharing > 1) best = 0;
     }
     if (best >= 0.55) pairs.push({ ri, hi, best });
@@ -161,7 +239,7 @@ export function matchPeople(invited, presenceIn, { entries = [], myName = '' } =
 
 // "Drew Kumar (drew5@amnex.com)": the name when it is known, always with the address, so rows read the same way.
 export const withAddress = (r) => (r.email && r.name && !String(r.name).toLowerCase().includes(String(r.email).toLowerCase()) ? `${r.name} (${r.email})` : String(r.name || r.email || ''));
-const cell = (s) => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').replace(/\|/g, '\\|'); // a pipe or line break in a name must not split the table row
+const cell = mdText; // a pipe or line break in a name must not split the table row, nor a [link](url) become a link
 
 // Mailboxes that are a team or a robot, not a person: their "name" in a call is a label, never worth remembering.
 const ROLE_LOCAL = /^(support|info|hr|admin|team|sales|accounts?|helpdesk|hello|contact|office|noreply|no-reply|all|dev|it|ops|billing|careers|jobs|mail|service|group|everyone|notetaker)\d*$/i;
@@ -211,16 +289,16 @@ export function attendanceMarkdown({ invited, presence: presenceIn, durationSec,
     lines.push('| Person | Invite | In the meeting | Joined | Left | Note |', '|---|---|---|---|---|---|');
     for (const r of rows) {
       const p = r.present;
-      lines.push(`| ${cell(withAddress(r))} | ${RSVP[r.status] || r.status || '—'} | ${p ? 'Yes' : '**Absent**'} | ${p ? mmss(p.first) : '—'} | ${p ? mmss(p.last) : '—'} | ${p ? when(p) : r.mayBe ? `may be ${r.mayBe.join(' or ')}` : ''} |`);
+      lines.push(`| ${cell(withAddress(r))} | ${RSVP[r.status] || r.status || '—'} | ${p ? 'Yes' : '**Absent**'} | ${p ? mmss(p.first) : '—'} | ${p ? mmss(p.last) : '—'} | ${p ? when(p) : r.mayBe ? `may be ${r.mayBe.map(mdText).join(' or ')}` : ''} |`);
     }
-    for (const p of uninvited) lines.push(`| ${cell(p.name)} | ${p.couldBe ? 'Not matched' : 'Not invited'} | Yes | ${mmss(p.first)} | ${mmss(p.last)} | ${[when(p), p.couldBe ? `could be ${p.couldBe.join(' or ')}` : ''].filter(Boolean).join(', ')} |`);
-    const absent = rows.filter((r) => !r.present).map((r) => withAddress(r));
+    for (const p of uninvited) lines.push(`| ${cell(p.name)} | ${p.couldBe ? 'Not matched' : 'Not invited'} | Yes | ${mmss(p.first)} | ${mmss(p.last)} | ${[when(p), p.couldBe ? `could be ${p.couldBe.map(mdText).join(' or ')}` : ''].filter(Boolean).join(', ')} |`);
+    const absent = rows.filter((r) => !r.present).map((r) => mdText(withAddress(r)));
     if (absent.length) lines.push('', `Not seen in the meeting: ${absent.join(', ')}. Action items for them need to be passed on.`);
   } else if (hasPresence) {
     lines.push(`People seen in the meeting. Nobody can be listed as absent because ${whyNoInvite || 'no calendar invite was found to compare with'}.`, '', '| Person | Joined | Left | Note |', '|---|---|---|---|');
-    for (const [name, v] of Object.entries(presence)) lines.push(`| ${/^you$/i.test(name) && myName ? myName : name} | ${mmss(v[0])} | ${mmss(v[1])} | ${when({ first: v[0], last: v[1] })} |`);
+    for (const [name, v] of Object.entries(presence)) lines.push(`| ${cell(/^you$/i.test(name) && myName ? myName : name)} | ${mmss(v[0])} | ${mmss(v[1])} | ${when({ first: v[0], last: v[1] })} |`);
   } else {
-    lines.push('Invited:', '', ...rows.map((r) => `- ${withAddress(r)} (${RSVP[r.status] || r.status || 'invited'})`), '', '_Who actually attended could not be read from the meeting page._');
+    lines.push('Invited:', '', ...rows.map((r) => `- ${mdText(withAddress(r))} (${RSVP[r.status] || r.status || 'invited'})`), '', '_Who actually attended could not be read from the meeting page._');
   }
   lines.push('', hasInvited && hasPresence ? '_"Absent" means not seen: attendance is read from the call page (video tiles), and from speech and captions when those are on, so someone who joined without being on screen may be listed as absent. Check before acting._' : '_Who was in the call is read from the call page and may miss people whose video tile was not on screen._');
   return lines.join('\n');

@@ -1,6 +1,5 @@
 // fetch() for the Gemini API that falls back to the backup key when the main key is
 // rate-limited, out of quota, rejected, or the server errors.
-const FALLBACK_STATUS = (s) => s === 400 || s === 401 || s === 403 || s === 429 || s >= 500;
 
 import { record, learnLimit, nextQuotaReset } from './usage.js';
 
@@ -47,6 +46,8 @@ export const coolingNow = (model, now = Date.now()) => (cool.get(model) || 0) > 
 export function resetCooldowns() {
   cool.clear();
   coolLoaded = 0;
+  keyCool.clear();
+  keyCount.clear();
 }
 
 // The models to try, leaving out any that are cooling. If all are cooling the list is returned as it is.
@@ -62,29 +63,54 @@ export async function allExhausted(models, now = Date.now()) {
   return models.length > 0 && models.every((m) => (cool.get(m) || 0) > now + 5 * 60000);
 }
 
-function note(url, res, meta) {
-  const model = (url.match(/models\/([^:/?]+)/) || [])[1] || '-';
-  const e = { provider: 'gemini', model, kind: meta.kind || (/stream/i.test(url) ? 'llm' : 'stt'), req: 1 };
-  if (res && res.ok) return record(e);
-  e.fail = true;
-  e.rl = res?.status === 429;
-  if (!res) return record(e);
-  res.clone().text().then((t) => {
-    if (e.rl && model !== '-') coolDown(model, cooldownFor(t));
-    record({ ...e, learned: /PerDay|per day|daily/i.test(t) ? learnLimit(t) : null }); // a per-minute limit is not a daily one
-  }, () => record(e));
+const modelOf = (url) => (String(url).match(/models\/([^:/?]+)/) || [])[1] || '-';
+const isDaily = (t) => /PerDay|per day|daily/i.test(t);
+
+// ---- per key: a key whose daily quota for a model is gone is skipped for that model until the quota resets ----
+const keyCool = new Map(); // "model|key position" -> until
+const keyCount = new Map(); // "model|key position" -> requests made with that key (this session)
+const keyId = (model, pos) => `${model}|${pos}`;
+export const keyCoolingNow = (model, pos, now = Date.now()) => (keyCool.get(keyId(model, pos)) || 0) > now;
+export const keyUsage = () => Object.fromEntries(keyCount);
+export const resetKeyState = () => {
+  keyCool.clear();
+  keyCount.clear();
+};
+
+// A piece may spend only so many requests (keys x models x request-shape steps would otherwise multiply into dozens of
+// full-audio uploads). The budget is an { left } object the caller puts on settings._attempts.
+export class AttemptCapError extends Error {
+  constructor() {
+    super('Gemini request budget for this piece is used up');
+    this.name = 'AttemptCapError';
+    this.noRetry = true;
+  }
 }
 
-export async function geminiFetch(url, init, settings, meta = {}) {
-  let res;
-  try {
-    res = await geminiFetchInner(url, init, settings);
-  } catch (e) {
-    note(url, null, meta);
-    throw e;
+// One request was made with the key at position `pos`: it is recorded, whichever key and however many were tried.
+// Returns the error text of a failed answer (the body is read from a clone, so the caller still has the response).
+async function note(url, res, meta, pos) {
+  const model = modelOf(url);
+  const ck = keyId(model, pos);
+  keyCount.set(ck, (keyCount.get(ck) || 0) + 1);
+  const e = { provider: 'gemini', model, kind: meta.kind || (/stream/i.test(url) ? 'llm' : 'stt'), req: 1, keyPos: pos };
+  if (res && res.ok) {
+    record(e);
+    return '';
   }
-  note(url, res, meta);
-  return res;
+  e.fail = true;
+  e.rl = res?.status === 429;
+  if (!res) {
+    record(e);
+    return '';
+  }
+  let t = '';
+  try {
+    t = await res.clone().text();
+  } catch {}
+  if (e.rl && isDaily(t) && model !== '-') keyCool.set(ck, untilPacificMidnight(Date.now()));
+  record({ ...e, learned: isDaily(t) ? learnLimit(t) : null }); // a per-minute limit is not a daily one
+  return t;
 }
 
 // The main key first, then each backup key in order (the first backup, then the list), while a key is out of quota,
@@ -92,19 +118,49 @@ export async function geminiFetch(url, init, settings, meta = {}) {
 // geminiKey2 was a separate second key before the backup list took its place; an old value still counts, right after the main key.
 export const keyOrder = (settings) => [settings.geminiKey, settings.geminiKey2, ...(settings.geminiBackups || [])].filter(Boolean);
 
-async function geminiFetchInner(url, init, settings) {
+// Another key can only help when the answer is about the key (or about quota, or a server fault). A 400 is the request itself
+// ("invalid argument"), the same on every key, unless the body says the key is invalid.
+const switchKey = (status, text) => (status === 400 ? /API_KEY_INVALID|API key not valid/i.test(text) : status === 401 || status === 403 || status === 429 || status >= 500);
+
+export async function geminiFetch(url, init, settings, meta = {}) {
   const keys = keyOrder(settings);
-  const call = (key) => fetch(url, { ...init, headers: { ...init.headers, 'x-goog-api-key': key } });
-  let res = null;
-  for (let i = 0; i < keys.length; i++) {
-    const last = i === keys.length - 1;
-    res = await call(keys[i]).catch((e) => {
-      if (last || e.name === 'AbortError') throw e;
-      return null; // network error: try the next key
-    });
-    if (last || (res && (res.ok || !FALLBACK_STATUS(res.status)))) return res;
+  const model = modelOf(url);
+  const all = keys.map((_, i) => i);
+  const live = all.filter((i) => !keyCoolingNow(model, i));
+  const order = live.length ? live : all; // every key spent: try them anyway
+  // The most useful failed answer across the keys: a quota answer (429, which names the model's limit) beats a server fault,
+  // which beats a refused key (401/403/invalid): a bad backup key must not hide that the main key is only out of quota.
+  const rank = (st, text) => (st === 429 ? 3 : st >= 500 ? 2 : st === 401 || st === 403 || st === 400 ? (st === 400 && !switchKey(400, text) ? 4 : 1) : 4);
+  let best = null; // { res, text, r }
+  let quota = null; // the 429 text (when any key hit a limit)
+  const finish = () => {
+    if (quota !== null && model !== '-') coolDown(model, cooldownFor(quota)); // a key hit the model's limit and none succeeded: the model is over its limit
+    return best.res;
+  };
+  for (let n = 0; n < order.length; n++) {
+    const pos = order[n];
+    const last = n === order.length - 1;
+    if (settings?._attempts && settings._attempts.left-- <= 0) throw new AttemptCapError();
+    let res;
+    try {
+      res = await fetch(url, { ...init, headers: { ...init.headers, 'x-goog-api-key': keys[pos] } });
+    } catch (e) {
+      await note(url, null, meta, pos);
+      if (e.name === 'AbortError') throw e;
+      if (last) {
+        if (best) return finish();
+        throw e;
+      }
+      continue; // network error: try the next key
+    }
+    const text = await note(url, res, meta, pos);
+    if (res.ok) return res;
+    if (res.status === 429 && (quota === null || isDaily(text))) quota = text;
+    const r = rank(res.status, text);
+    if (!best || r > best.r || (r === best.r && res.status === 429 && isDaily(text) && !isDaily(best.text))) best = { res, text, r };
+    if (last || !switchKey(res.status, text)) return finish();
   }
-  return res;
+  return best ? finish() : null;
 }
 
 // Free-tier quotas are per model per project, so a second key in the same project does not help
@@ -124,7 +180,7 @@ export async function geminiChainFetch(models, urlFor, init, settings, meta = {}
       if (res.ok || !MODEL_STATUS(res.status)) return { res, model: m };
       last = { res, model: m };
     } catch (e) {
-      if (e.name === 'AbortError') throw e;
+      if (e.name === 'AbortError' || e.noRetry) throw e;
       lastErr = e;
     }
   }

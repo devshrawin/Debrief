@@ -1,6 +1,6 @@
 # Debrief privacy policy
 
-_Last updated 2026-11-16 (version 1.4.0)._
+_Last updated 2026-11-16 (version 1.4.1)._
 
 Debrief is a Chrome extension that records the audio of a meeting tab you choose and turns it into a transcript and minutes of meeting.
 

@@ -13,6 +13,12 @@ import { purgePendingOld } from './audiostore.js';
 import { keepStatuses, tickItems, reviewItems } from './actions.js';
 import { SCHEMA, getSettings, setSetting, sttReady, getMeeting, getMeetingMeta, listMeetingMetas, saveMeeting, patchMeeting, updateMeetingMeta, appendMeeting, editMeetingTail, CAPS, deleteMeeting, addMeetingId, getState, setState, saveVoices, plain, findTyped, getBlockedVoices, getEmailNames, mergeEmailNames } from './store.js';
 
+// API keys live in chrome.storage.local, and content scripts run on the meeting sites: only Debrief's own pages (popup, options,
+// minutes, offscreen document, this worker) may read it. Content scripts reach the worker with messages instead. Older Chrome: no call.
+try {
+  Promise.resolve(chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })).catch(() => {});
+} catch {}
+
 // First install: show the guided tour. (Updates stay quiet; the popup has a Take the tour link.)
 chrome.runtime.onInstalled.addListener((d) => {
   if (d.reason === 'install') chrome.storage.local.set({ schema: SCHEMA }); // a new install starts generic: nothing to migrate
@@ -254,14 +260,48 @@ async function clearAlert() {
   if (had) setAttention(false);
 }
 
-async function ensureOffscreen() {
-  const ctxs = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
-  if (ctxs.length) return;
-  await chrome.offscreen.createDocument({
-    url: 'offscreen.html',
-    reasons: ['USER_MEDIA'],
-    justification: 'Record meeting tab audio and microphone for transcription',
-  });
+// One shared in-flight creation: a job run (resumeJobs on wake) and a recording start can both ask at once, and a second
+// createDocument while the first is pending fails ("only a single offscreen document").
+let creating = null;
+const hasOffscreen = async () => (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0;
+export function ensureOffscreen() {
+  creating ||= (async () => {
+    if (await hasOffscreen()) return;
+    try {
+      await chrome.offscreen.createDocument({
+        url: 'offscreen.html',
+        reasons: ['USER_MEDIA'],
+        justification: 'Record meeting tab audio and microphone for transcription',
+      });
+    } catch (e) {
+      if (!(await hasOffscreen().catch(() => false))) throw e; // someone else's document came up meanwhile: that is what was wanted
+    }
+  })().finally(() => (creating = null));
+  return creating;
+}
+
+// The offscreen document can hold a recording the service worker knows nothing about (the worker died while a start was in
+// progress, or the state was lost). That recording would block every next start ("Already recording") and keep the document
+// from closing. It is stopped here, and its meeting, if it has one, is ended so its minutes are written from what was heard.
+export async function reconcileOffscreen({ fromStart = false } = {}) {
+  if (stopping || (starting && !fromStart)) return false; // a stop is being handled here, or a start is in flight: not an orphan
+  if (!(await hasOffscreen())) return false;
+  const q = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'job-count' }).catch(() => null);
+  if (!q?.recording) return false;
+  const st = await getState();
+  if (stopping || (st.recording && !st.stopping) || (starting && !fromStart)) return false; // known, or being started/stopped right now
+  await chrome.runtime.sendMessage({ target: 'offscreen', type: 'stop' }).catch(() => {});
+  const id = q.meetingId;
+  if (id) {
+    const m = await getMeetingMeta(id, { counts: [] }).catch(() => null);
+    if (m && !m.endedAt) {
+      await patchMeeting(id, { endedAt: Date.now() }).catch(() => {});
+      await note(id, 'recording was found running without a service worker state (the worker restarted while it started): stopped, writing the minutes from what was heard').catch(() => {});
+      await startJob(id).catch(() => {});
+    }
+  }
+  if (!fromStart) await closeOffscreen().catch(() => {});
+  return true;
 }
 
 // failedStart: the recorder that was starting did not come up, so there is nothing left to protect.
@@ -309,7 +349,18 @@ export async function purgeKeptAudio(now = Date.now(), { force = false } = {}) {
   const { keptPurgedAt = 0 } = await chrome.storage.session.get('keptPurgedAt');
   if (!force && now - keptPurgedAt < PURGE_EVERY_MS) return null;
   const { keepAudioDays } = await getSettings();
-  const n = await purgeOld(keepAudioDays, now);
+  // Segments of a meeting that no longer exists go too (a discard or delete can race the recorder's last write), whatever the days say.
+  // A recording in progress is always counted as existing. If the meeting list cannot be read, nothing is judged an orphan.
+  let liveIds;
+  try {
+    const { meetingIds } = await chrome.storage.local.get('meetingIds');
+    if (Array.isArray(meetingIds)) {
+      liveIds = new Set(meetingIds);
+      const st = await getState();
+      if (st.meetingId) liveIds.add(st.meetingId);
+    }
+  } catch {}
+  const n = await purgeOld(keepAudioDays, now, liveIds ? { liveIds } : undefined);
   await purgePendingOld(PENDING_KEEP_DAYS, now).catch(() => {});
   await chrome.storage.session.set({ keptPurgedAt: now }); // only after the purge worked: a failed one is tried again at the next wake
   return n;
@@ -323,6 +374,8 @@ try {
 purgeKeptAudio().catch(() => {});
 
 let starting = false;
+// When the worker wakes: a recorder left running without a state is stopped (a little later, so a start that woke the worker is not mistaken for one).
+setTimeout(() => reconcileOffscreen().catch(() => {}), 3000)?.unref?.();
 async function start(msg) {
   // The popup button and the keyboard shortcut can both fire while the microphone prompt is open.
   if (starting) return { ok: false, error: 'A recording is already starting.' };
@@ -337,6 +390,7 @@ async function start(msg) {
 async function startInner(msg) {
   const st = await getState();
   if (st.recording) return { ok: false, error: 'Already recording another tab.' };
+  await reconcileOffscreen({ fromStart: true }).catch(() => {}); // a recorder left running by a service worker that died: stopped, so this start does not meet "Already recording"
   const settings = await getSettings();
   // Online meeting or a room: the user's choice in the popup, else decided by the link of the tab.
   const room = roomFor(msg.url, msg.room);
@@ -355,21 +409,29 @@ async function startInner(msg) {
     stt: settings.sttProvider,
   });
 
-  await ensureOffscreen();
-  const r = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId: msg.streamId, settings: { ...settings, roomMode: room, captureMic: settings.captureMic || room }, meetingId: id }).catch((e) => ({ ok: false, error: e.message }));
+  let r;
+  try {
+    await ensureOffscreen();
+    r = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId: msg.streamId, settings: { ...settings, roomMode: room, captureMic: settings.captureMic || room }, meetingId: id }).catch((e) => ({ ok: false, error: e.message }));
+  } catch (e) {
+    r = { ok: false, error: e.message };
+  }
   if (!r?.ok) {
-    await closeOffscreen({ failedStart: true });
-    await patchMeeting(id, { endedAt: Date.now() });
-    await appendMeeting(id, 'errors', [`Start failed: ${r?.error}`]);
+    await closeOffscreen({ failedStart: true }).catch(() => {});
+    await deleteMeeting(id).catch(() => {}); // the meeting was written before the recorder started: a start that failed leaves no empty meeting behind
     return { ok: false, error: r?.error || 'Recorder did not start.' };
   }
-  await mutateState(() => ({ recording: true, room, meetingId: id, tabId: msg.tabId, startedAt: Date.now(), micOn: r.mic, micWanted: r.mic, meetMuted: null, mic: r.mic, micError: r.micError || null, meetCode: (msg.url || '').match(MEET_CODE)?.[0] || null }));
+  // One start time for everything: the moment the recorder's sample clock began (offscreen returns it), not when this reply came
+  // back after the voice model had loaded. Falls back to now for a recorder that does not say.
+  const t0 = Number.isFinite(r.t0) && r.t0 > 0 && r.t0 <= Date.now() ? r.t0 : Date.now();
+  await patchMeeting(id, { startedAt: t0 }).catch(() => {});
+  await mutateState(() => ({ recording: true, room, meetingId: id, tabId: msg.tabId, startedAt: t0, micOn: r.mic, micWanted: r.mic, meetMuted: null, mic: r.mic, micError: r.micError || null, meetCode: (msg.url || '').match(MEET_CODE)?.[0] || null }));
   // The silence timer only starts once sound has been heard, so a quiet lobby never ends the recording.
   await chrome.storage.session.set({ quietSince: null, heard: false });
   // The pill is a content script; inject it now so it appears without reloading the Meet tab.
   chrome.scripting.executeScript({ target: { tabId: msg.tabId }, files: ['dist/pill.js'] }).catch(() => {});
   // A tab-specific badge (the Meet reminder) would hide the global one on that tab, so showRec sets both.
-  showRec(msg.tabId, Date.now());
+  showRec(msg.tabId, t0);
   broadcast(id, 'state', liveState({ recording: true, startedAt: rec.startedAt }));
   return { ok: true };
 }
@@ -476,7 +538,7 @@ function stop(opts = {}) {
     });
     if (!st?.recording) return { ok: true };
     try {
-      await chrome.runtime.sendMessage({ target: 'offscreen', type: 'stop' });
+      await chrome.runtime.sendMessage({ target: 'offscreen', type: 'stop', discard: !!opts.discard }); // discard: the recorder drops its kept audio and queued pieces at once instead of finishing them
     } catch {}
     if (opts.discard) {
       // an accidental recording: nothing is kept, nothing is transcribed, no minutes, no email
@@ -494,7 +556,7 @@ function stop(opts = {}) {
     await updateMeetingMeta(st.meetingId, (m) => {
       m.endedAt = Date.now();
       const open = (m.pauses || []).at(-1); // stopped while paused: the pause ends with the meeting
-      if (open && open.to == null) open.to = Math.round((m.endedAt - m.startedAt) / 1000);
+      if (open && open.to == null) open.to = Math.round((m.endedAt - st.startedAt) / 1000); // the same origin setPaused used (the recorder's clock)
     });
     await learnVoices(st.meetingId).catch(() => {});
     // the minutes (and the automatic email) are written in the background; the offscreen document closes itself when done
@@ -949,11 +1011,22 @@ async function openPlainPopup(tabId, windowId) {
 chrome.action.onClicked.addListener(async (tab) => {
   if (!canPanel(tab.url)) return openPlainPopup(tab.id, tab.windowId);
   try {
+    panelAsked.set(tab.id, Date.now());
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['dist/panel.js'] });
   } catch {
+    panelAsked.delete(tab.id);
     await openPlainPopup(tab.id, tab.windowId);
   }
 });
+// The panel (a content script) says its frame was blocked. Same sender checks as the main listener, and it is believed only for a tab
+// where this worker injected the panel a moment ago: a page script on a meeting site cannot make the popup open at will.
+export const PANEL_WAIT_MS = 10000;
+export const panelAsked = new Map(); // tabId -> when the panel was injected
 chrome.runtime.onMessage.addListener((msg, sender) => {
-  if (msg?.target === 'bg' && msg.type === 'panel-failed' && sender.tab) openPlainPopup(sender.tab.id, sender.tab.windowId);
+  if (msg?.target !== 'bg' || msg.type !== 'panel-failed') return;
+  if (sender?.id !== chrome.runtime.id || !sender.tab) return;
+  const at = panelAsked.get(sender.tab.id);
+  panelAsked.delete(sender.tab.id);
+  if (!(Date.now() - at < PANEL_WAIT_MS)) return;
+  openPlainPopup(sender.tab.id, sender.tab.windowId);
 });

@@ -20,6 +20,7 @@ import { TRANSCRIPT_NOTES, INJECTION_GUARD, NAMES_RULES, COMPLETENESS_RULES, OWN
 import { nameMatch, splitRow, TBD, PH } from './orgtemplate.js';
 import { carryText, reviewSection } from './actions.js';
 import { foldToken } from './ask.js';
+import { mdText } from './attendance.js';
 
 const LISTS = ['decisions', 'actions', 'risks', 'questions', 'next'];
 const MAX_TEXT = 600;
@@ -34,7 +35,7 @@ const EXAMPLE = {
   summary: ['Migration is on track', 'Load test still pending'],
   topics: [{ title: 'Payment API migration', status: 'in progress', points: ['Staging is migrated', 'Production cut-over planned for Friday'] }],
   decisions: [{ text: 'Ship the migration on Friday if the load test passes', at: '12:40' }],
-  actions: [{ text: 'Run the load test on staging', owner: 'Amal Raj', due: 'Thursday', at: '13:05', quote: 'Amal, please run the load test' }],
+  actions: [{ text: 'Run the load test on staging', owner: 'Alex Kumar', due: 'Thursday', at: '13:05', quote: 'Alex, please run the load test' }],
   risks: [{ text: 'The load test environment is shared with QA', at: '14:10' }],
   questions: [{ text: 'Who approves the cut-over?', at: '15:00' }],
   next: [{ text: 'Review again on Monday 10:00', at: '' }],
@@ -728,7 +729,7 @@ export function renderMinutes(items, { meeting = {}, attendees = [], evidence = 
   const head = [];
   if (Number.isFinite(meeting.startedAt)) head.push(`**Date:** ${new Date(meeting.startedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`);
   if (Number.isFinite(meeting.startedAt) && Number.isFinite(meeting.endedAt)) head.push(`**Duration:** ${Math.round((meeting.endedAt - meeting.startedAt) / 60000)} min`);
-  if (attendees.length) head.push(`**Participants (as identified):** ${attendees.join(', ')}`);
+  if (attendees.length) head.push(`**Participants (as identified):** ${attendees.map(mdText).join(', ')}`);
   if (head.length) L.push(head.join(' · '));
   if (items.overview) L.push('', '## Overview', line(items.overview));
   if (items.summary?.length) L.push('', '## Summary', ...items.summary.map((s) => `- ${line(s)}`));

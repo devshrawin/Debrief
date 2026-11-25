@@ -39,7 +39,9 @@
   };
   paint({});
   try {
-    chrome.storage.local.get(['uiTheme', 'uiSolid']).then(paint);
+    // Content scripts cannot read storage.local any more (the worker sets TRUSTED_CONTEXTS), so this fails by design and the
+    // panel follows the page's own light/dark preference; the framed popup page paints its own real theme inside.
+    chrome.storage.local.get(['uiTheme', 'uiSolid']).then(paint, () => {});
   } catch {}
 
   let done = false;

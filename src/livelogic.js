@@ -136,7 +136,7 @@ const rough = (sec) => {
 export function latencyNote(settings = {}) {
   const { minSec, maxSec } = chunkSecs(settings);
   const text = `Text arrives in pieces of about ${rough((minSec + maxSec) / 2)}.`;
-  const hint = settings.sttProvider === 'gemini' && settings.sttGeminiChunk !== 'short' ? 'For a faster live view choose short pieces in Settings → Recording (uses more of the free daily allowance).' : '';
+  const hint = settings.sttProvider === 'gemini' && settings.sttGeminiChunk !== 'short' ? 'For a faster live view choose short pieces in Settings → Speech to text (uses more of the free daily allowance).' : '';
   return { text, hint };
 }
 

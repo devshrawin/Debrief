@@ -3,7 +3,7 @@
 // npm run share    -> release/<date>/Debrief-v<version>.zip   (the file to hand to someone: extension + INSTALL.txt, nothing else)
 // npm run pack     -> release/<date>/Debrief-store-v<version>.zip   (the extension folder, built first, manifest at the root,
 //                     with the dev-only "key" field removed: the Web Store assigns the extension its own ID)
-// npm run src-zip  -> release/Debrief-Pro-v<version>-source.zip   (the source, without node_modules, release, .git, extension/dist)
+// npm run src-zip  -> release/Debrief-Pro-v<version>-source.zip   (the source, without node_modules, release, .git, extension/dist, _archive, brag-output, .claude, local, session notes)
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +64,56 @@ function zip(out, cwd, excludes = []) {
   fs.writeFileSync(out, Buffer.concat([...chunks, cenBuf, end]));
 }
 
+// Content fingerprints, so two zips of one version number can be compared by what is inside (zip bytes differ by timestamp).
+import crypto from 'node:crypto';
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+function zipFingerprint(f) {
+  const b = fs.readFileSync(f);
+  let at = b.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (at < 0) throw new Error('no end-of-central-directory record');
+  const n = b.readUInt16LE(at + 10);
+  at = b.readUInt32LE(at + 16);
+  const map = [];
+  for (let i = 0; i < n; i++) {
+    const method = b.readUInt16LE(at + 10), csize = b.readUInt32LE(at + 20), nl = b.readUInt16LE(at + 28), el = b.readUInt16LE(at + 30), cl = b.readUInt16LE(at + 32), off = b.readUInt32LE(at + 42);
+    const name = b.toString('utf8', at + 46, at + 46 + nl);
+    const start = off + 30 + b.readUInt16LE(off + 26) + b.readUInt16LE(off + 28);
+    const raw = b.subarray(start, start + csize);
+    map.push(`${name}:${sha(method === 8 ? zlib.inflateRawSync(raw) : raw)}`);
+    at += 46 + nl + el + cl;
+  }
+  return sha(map.sort().join(';'));
+}
+function dirFingerprint(dir) {
+  return sha(walk(dir).map(({ full, rel }) => `${rel}:${sha(fs.readFileSync(full))}`).sort().join(';'));
+}
+// One version number must mean one set of contents: refuse to write a store zip whose version already shipped (in another
+// day's folder) with different contents. Rebuilding the same day's zip is fine.
+function refuseReusedVersion(stage, fileName) {
+  // only this build's own versioned file name is compared (Debrief-*-v<version>.zip or Debrief-v<version>.zip); never other zips
+  if (!/^Debrief-(?:[\w-]+-)?v[\w.]+\.zip$/.test(fileName) || !fileName.endsWith(`v${version}.zip`)) return;
+  const mine = dirFingerprint(stage);
+  const rel = path.join(root, 'release');
+  for (const d of fs.readdirSync(rel, { withFileTypes: true })) {
+    if (!d.isDirectory() || d.name === stamp || d.name.startsWith('.')) continue;
+    const other = path.join(rel, d.name, fileName);
+    if (!fs.existsSync(other)) continue;
+    let theirs;
+    try {
+      theirs = zipFingerprint(other);
+    } catch (e) {
+      console.warn(`warning: could not read release/${d.name}/${fileName} (${e.message}); skipped in the version check`);
+      continue;
+    }
+    if (theirs !== mine) {
+      console.error(`FAIL ${fileName} already exists in release/${d.name}/ with the same version (${version}) but different contents.
+One version number must mean one build. Bump the version in package.json and extension/manifest.json (and add a CHANGELOG entry), then run again.`);
+      fs.rmSync(stage, { recursive: true, force: true });
+      process.exit(1);
+    }
+  }
+}
+
 if (mode === 'pack' || mode === 'share' || mode === 'pack-lite') {
   execFileSync(process.execPath, [path.join(root, 'build.mjs')], { cwd: root, stdio: 'inherit' });
   execFileSync(process.execPath, [path.join(root, 'scripts', 'store-check.mjs')], { cwd: root, stdio: 'inherit' }); // stops here if anything would get the package flagged
@@ -73,13 +123,18 @@ if (mode === 'pack' || mode === 'pack-lite') {
   const out = path.join(outDir, `Debrief-store${lite ? '-lite' : ''}-v${version}.zip`);
   const stage = path.join(root, 'release', '.stage-store');
   fs.rmSync(stage, { recursive: true, force: true });
-  fs.cpSync(path.join(root, 'extension'), stage, { recursive: true });
-  // The speaker model is data and can come from elsewhere; the WebAssembly runtime (vendor/ort) is code and always stays.
-  if (lite) for (const f of fs.readdirSync(path.join(stage, 'models'))) if (f.endsWith('.onnx')) fs.rmSync(path.join(stage, 'models', f));
-  const { key, ...manifest } = JSON.parse(fs.readFileSync(path.join(stage, 'manifest.json'), 'utf8'));
-  fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  zip(out, stage);
-  fs.rmSync(stage, { recursive: true, force: true });
+  try {
+    fs.cpSync(path.join(root, 'extension'), stage, { recursive: true });
+    // The speaker model is data and can come from elsewhere; the WebAssembly runtime (vendor/ort) is code and always stays.
+    if (lite) for (const f of fs.readdirSync(path.join(stage, 'models'))) if (f.endsWith('.onnx')) fs.rmSync(path.join(stage, 'models', f));
+    const { key, ...manifest } = JSON.parse(fs.readFileSync(path.join(stage, 'manifest.json'), 'utf8'));
+    fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+    fs.copyFileSync(path.join(root, 'NOTICE.md'), path.join(stage, 'NOTICE.md')); // licences for onnxruntime-web and marked
+    refuseReusedVersion(stage, path.basename(out));
+    zip(out, stage);
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true });
+  }
   console.log(`wrote ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB)`);
   if (lite) {
     const full = path.join(outDir, `Debrief-store-v${version}.zip`);
@@ -91,16 +146,20 @@ if (mode === 'pack' || mode === 'pack-lite') {
   const out = path.join(outDir, `Debrief-v${version}.zip`);
   const stage = path.join(root, 'release', '.stage-share');
   fs.rmSync(stage, { recursive: true, force: true });
-  fs.mkdirSync(path.join(stage, 'Debrief'), { recursive: true });
-  fs.cpSync(path.join(root, 'extension'), path.join(stage, 'Debrief', 'extension'), { recursive: true });
-  fs.copyFileSync(path.join(root, 'NOTICE.md'), path.join(stage, 'Debrief', 'NOTICE.md'));
-  fs.copyFileSync(path.join(root, 'docs', 'INSTALL-SHARE.txt'), path.join(stage, 'Debrief', 'INSTALL.txt'));
-  zip(out, stage);
-  fs.rmSync(stage, { recursive: true, force: true });
+  try {
+    fs.mkdirSync(path.join(stage, 'Debrief'), { recursive: true });
+    fs.cpSync(path.join(root, 'extension'), path.join(stage, 'Debrief', 'extension'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'NOTICE.md'), path.join(stage, 'Debrief', 'NOTICE.md'));
+    fs.copyFileSync(path.join(root, 'docs', 'INSTALL-SHARE.txt'), path.join(stage, 'Debrief', 'INSTALL.txt'));
+    refuseReusedVersion(stage, path.basename(out));
+    zip(out, stage);
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true });
+  }
   console.log(`wrote ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB)`);
 } else if (mode === 'src') {
   const out = path.join(outDir, `Debrief-Pro-v${version}-source.zip`);
-  zip(out, root, ['node_modules', 'release', '.git', 'extension/dist']);
+  zip(out, root, ['node_modules', 'release', '.git', 'extension/dist', '_archive', 'brag-output', '.claude', 'local', 'DEBRIEF-SESSION-NOTES.md']);
   console.log(`wrote ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB)`);
 } else {
   console.error('usage: node scripts/zip.mjs share|pack|pack-lite|src');

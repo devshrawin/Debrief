@@ -115,9 +115,9 @@ function ensureBar() {
   audio.addEventListener('pause', paintPlay);
   audio.addEventListener('timeupdate', () => {
     if (!cur) return;
-    absNow = cur.t0 + audio.currentTime;
+    absNow = L.toClockSec(cur, audio.currentTime);
     time.textContent = fmtTime(absNow);
-    fill.style.width = `${Math.max(0, Math.min(100, (audio.currentTime / (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : cur.dur || 1)) * 100))}%`;
+    fill.style.width = `${Math.max(0, Math.min(100, (audio.currentTime / (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : cur.wall || cur.dur || 1)) * 100))}%`;
     markRow(absNow, true);
   });
   audio.addEventListener('ended', () => audio.dataset.tok === String(token) && advance()); // a click that is still loading has a newer token: the old piece ending must not cancel it
@@ -183,7 +183,7 @@ async function start(sec) {
     say(MISSING);
     return;
   }
-  load(seg, Math.max(0, sec - seg.t0));
+  load(seg, L.toAudioSec(seg, sec));
 }
 
 function stopAudio() {
@@ -198,7 +198,7 @@ function stopAudio() {
 function load(seg, offset) {
   if (objUrl) URL.revokeObjectURL(objUrl);
   objUrl = URL.createObjectURL(seg.blob);
-  cur = { seq: seg.seq, t0: seg.t0, dur: seg.dur };
+  cur = { seq: seg.seq, t0: seg.t0, dur: seg.dur, wall: seg.wall };
   Object.assign(audio.dataset, { seq: seg.seq, t0: seg.t0, offset });
   say('');
   bar.querySelector('.pb-fill').style.width = '0';
@@ -234,7 +234,7 @@ async function advance() {
   } catch {}
   if (mine !== token) return;
   if (!seg) return say(MISSING);
-  load(seg, next.offset);
+  load(seg, next.offset * L.clockScale(seg)); // next.offset is on the transcript clock; load takes seconds inside the audio
   if (next.gap) say('Skipped the paused part.'); // nothing was kept while paused: carry on after it
 }
 

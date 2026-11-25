@@ -205,15 +205,28 @@ export function fmtTime(sec) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+// An error body can echo part of the key that was sent ("Incorrect API key provided: sk-proj-****abcd"), and the message is
+// stored with the meeting and exported. Key-shaped text and the configured keys (`secrets`, or parts of them) are blanked.
+const KEY_LIKE = /\b(?:sk|gsk|pk|rk|xai|hf|r8)[-_][A-Za-z0-9*._-]{6,}|\bAIza[A-Za-z0-9_-]{10,}|\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/g;
+export function redactSecrets(text, secrets = []) {
+  let t = String(text ?? '').replace(KEY_LIKE, '[redacted]');
+  for (const raw of secrets || []) {
+    const k = String(raw || '').trim();
+    if (k.length < 8) continue;
+    for (const part of new Set([k, k.slice(0, 8), k.slice(-8)])) t = t.split(part).join('[redacted]');
+  }
+  return t;
+}
+
 // Pulls the human-readable message out of a provider's JSON error body.
-export function errorDetail(text) {
+export function errorDetail(text, secrets = []) {
+  let out = text;
   try {
     const j = JSON.parse(text);
     const e = Array.isArray(j) ? j[0]?.error : j.error;
-    return (typeof e === 'string' ? e : e?.message) || j.err_msg || j.message || j.detail || text;
-  } catch {
-    return text;
-  }
+    out = (typeof e === 'string' ? e : e?.message) || j.err_msg || j.message || j.detail || text;
+  } catch {}
+  return redactSecrets(out, secrets);
 }
 
 // Writes only the given keys into the stored settings. Pages that hold an old copy of the settings

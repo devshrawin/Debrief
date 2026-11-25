@@ -251,15 +251,15 @@ const ALL = [
     id: 'names',
     label: 'Names and terms',
     title: 'Teach Debrief your names',
-    lede: 'Speech recognition guesses unusual names and local terms: "Amal" often comes out as "Aman". A short dictionary fixes this for good.',
+    lede: 'Speech recognition guesses unusual names and local terms: "Alex" often comes out as "Alix". A short dictionary fixes this for good.',
     optional: true,
     nodes: () => [
       card('',
-        field('Names and words Debrief should spell right', 't-dict', S.dictionary, { area: true, placeholder: 'Amal | Aman, Amaal\nPriya Nair\nUnified Registry\nDSM',
+        field('Names and words Debrief should spell right', 't-dict', S.dictionary, { area: true, placeholder: 'Alex | Alix, Aleks\nAlex Kumar\nAcme Metro\nDSM',
           hint: 'One entry per line. Write the correct spelling, then a bar, then the wrong versions Debrief tends to produce. A line with only a name or term is just a spelling hint. Used as a hint to the speech model, as an automatic correction of the transcript, and by the minutes writer.' })),
       card('Two more tools you will meet later',
         steps(
-          h('span', {}, h('b', {}, 'Who was in the meeting'), ': on each minutes page you can list the attendees. Then "Aman" is corrected to "Amal" only if Amal is there and Aman is not.'),
+          h('span', {}, h('b', {}, 'Who was in the meeting'), ': on each minutes page you can list the attendees. Then "Alix" is corrected to "Alex" only if Alex is there and Alix is not.'),
           h('span', {}, h('b', {}, 'Fix a name everywhere'), ': spot a wrong name in the minutes, type the wrong and right spelling once, and it is corrected in the transcript and minutes and remembered for next time.'))),
     ],
     save: async () => patch({ dictionary: $('t-dict').value }),
@@ -276,7 +276,7 @@ const ALL = [
           h('span', {}, 'Click the Debrief icon in the toolbar and press ', h('b', {}, 'Start recording this tab'), ', or just press ', kbd(shortcuts['toggle-recording'] || 'Alt+Shift+M'), '. The icon shows a red REC badge.'),
           h('span', {}, 'Open the popup any time to see two level bars: ', h('b', {}, 'Meeting audio'), ' should move when others speak, and ', h('b', {}, 'Your mic'), ' when you do. If they say "silent", fix the sound before you have lost minutes.'),
           h('span', {}, 'To leave your own voice out for a while, use the switch in the popup or press ', kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), '.'),
-          h('span', {}, 'When the meeting ends, Debrief stops by itself, opens the minutes in a background tab, and writes them. This takes a minute or two. You can also press ', h('b', {}, 'Stop & write MOM'), ' yourself.'),
+          h('span', {}, 'When the meeting ends, Debrief stops by itself, opens the minutes in a background tab, and writes them. This takes a minute or two. You can also press ', h('b', {}, 'Stop and write minutes'), ' yourself.'),
           h('span', {}, 'On the minutes page, check names and numbers, list the attendees if you like, then copy, download or share them. Keep the tab open until it says "Emailed ✓" if email is on.'))),
       tight(
         toggle('autoStop', 'Stop when the meeting ends', 'Notices the "you left" or "meeting ended" screen, or you leaving the call page.'),
@@ -296,7 +296,7 @@ const ALL = [
     id: 'voices',
     label: 'Who is speaking',
     title: 'Put names to voices',
-    lede: 'Optional. Debrief can guess who is speaking from the sound of their voice, so the transcript and minutes can say "Priya" instead of "Others". It is a best guess and says "Unknown speaker" when unsure.',
+    lede: 'Optional. Debrief can guess who is speaking from the sound of their voice, so the transcript and minutes can say "Alex" instead of "Others". It is a best guess and says "Unknown speaker" when unsure.',
     optional: true,
     nodes: () => [
       card('What to expect',

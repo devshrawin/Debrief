@@ -229,7 +229,7 @@ function focusDetails(name) {
 function detailInputs(idPrefix) {
   const mk = (k, label, ph) => el('label', { className: 'dt-f' }, el('span', { textContent: label }), el('input', { id: `${idPrefix}-${k}`, placeholder: ph, autocomplete: 'off', type: k === 'email' ? 'email' : 'text', maxLength: 80 }));
   const box = el('details', { className: 'more-details' }, el('summary', { textContent: 'Their details for the minutes (optional)' }),
-    el('div', { className: 'detail-row' }, mk('title', 'Title', 'Sri.'), mk('desig', 'Designation', 'Joint Secretary'), mk('dept', 'Department', 'Transport'), mk('org', 'Organisation', 'Kochi Metro'), mk('email', 'Email', 'name@company.com')));
+    el('div', { className: 'detail-row' }, mk('title', 'Title', 'Sri.'), mk('desig', 'Designation', 'Director'), mk('dept', 'Department', 'Transport'), mk('org', 'Organisation', 'Acme Metro'), mk('email', 'Email', 'name@company.com')));
   const read = () => Object.fromEntries(['title', 'desig', 'dept', 'org', 'email'].map((k) => [k, box.querySelector(`#${idPrefix}-${k}`).value.trim()]));
   return { box, read };
 }

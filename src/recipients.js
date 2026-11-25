@@ -59,7 +59,7 @@ export function mountRecipients(host, listTa, groupsTa) {
     const head = make('div', { class: `rec-row rec-head${groupsTa ? '' : ' one'}`, role: 'row', 'aria-hidden': 'true' }, make('span', { role: 'columnheader' }, 'Email'), groupsTa ? make('span', { role: 'columnheader' }, 'Only for meetings titled…') : null, make('span'));
     const body = make('div', { class: 'rec-body', role: 'rowgroup' });
     rows.forEach((r, ri) => {
-      const email = make('input', { class: 'rec-in', type: 'text', inputmode: 'email', value: r.email, placeholder: ri === 0 ? 'priya@company.com' : '', 'aria-label': `Email, person ${ri + 1}`, autocomplete: 'off', spellcheck: 'false' });
+      const email = make('input', { class: 'rec-in', type: 'text', inputmode: 'email', value: r.email, placeholder: ri === 0 ? 'alex@example.com' : '', 'aria-label': `Email, person ${ri + 1}`, autocomplete: 'off', spellcheck: 'false' });
       const mark = () => email.setAttribute('aria-invalid', String(!!email.value.trim() && !looksValid(email.value)));
       mark();
       email.addEventListener('input', () => {

@@ -404,8 +404,8 @@ await test('a content script cannot message the offscreen document; the service 
   });
   assert.equal(await send({ type: 'job-count' }, { tab: { id: 3 }, url: 'https://meet.google.com/abc-defg-hij' }), 'ignored');
   assert.equal(await send({ type: 'stop' }, { tab: { id: 3 }, url: 'https://evil.example/' }), 'ignored');
-  assert.deepEqual(await send({ type: 'job-count' }, {}), { ok: true, count: 0, recording: false });
-  assert.deepEqual(await send({ type: 'job-count' }, { tab: { id: 4 }, url: 'chrome-extension://debrief/minutes.html' }), { ok: true, count: 0, recording: false });
+  assert.deepEqual(await send({ type: 'job-count' }, {}), { ok: true, count: 0, recording: false, meetingId: null });
+  assert.deepEqual(await send({ type: 'job-count' }, { tab: { id: 4 }, url: 'chrome-extension://debrief/minutes.html' }), { ok: true, count: 0, recording: false, meetingId: null });
 });
 
 await test('resuming after a pause when the kept recorder cannot restart: the handler still answers, the failure is reported once, keeping stops, the recording goes on', async () => {
@@ -428,4 +428,93 @@ await test('resuming after a pause when the kept recorder cannot restart: the ha
 });
 
 settings = gemini;
+
+// ---- audit fixes: clock origin, resume retries, discard ----
+const { ResumeWatch } = await import('../src/chunker.js');
+
+await test('ResumeWatch: a try on the first suspended tick, growing waits, a reset after recovery so a second suspend is tried again, one alert when stuck', () => {
+  const w = new ResumeWatch({ alertAfterMs: 20000, backoffMs: [0, 1000, 2000, 5000] });
+  let t = 0;
+  const tick = (s) => w.tick(s, t);
+  assert.deepEqual(tick(false), { resume: false, alert: false, recovered: null, tries: 0 });
+  assert.equal(tick(true).resume, true); // first try at once
+  t += 500;
+  assert.equal(tick(true).resume, false, 'too soon: the wait is 1 s');
+  t += 600;
+  assert.equal(tick(true).resume, true, 'second try');
+  t += 1900;
+  assert.equal(tick(true).resume, false);
+  t += 200;
+  assert.equal(tick(true).resume, true, 'third try after 2 s');
+  const rec = tick(false);
+  assert.equal(rec.resume, false);
+  assert.equal(rec.recovered.tries, 3);
+  assert.ok(rec.recovered.afterMs > 3000);
+  t += 5000;
+  const again = tick(true);
+  assert.equal(again.resume, true, 'a context suspended a second time is resumed again (the flag used to stay set for ever)');
+  assert.equal(again.tries, 1);
+  let alerts = 0;
+  for (let i = 0; i < 40; i++) {
+    t += 1000;
+    if (tick(true).alert) alerts++;
+  }
+  assert.equal(alerts, 1, 'the user is told once');
+});
+
+await test('start answers with t0, the wall time its sample clock began at (between the request and the answer)', async () => {
+  settings = gemini;
+  sent = [];
+  nodes = [];
+  const before = Date.now();
+  const r = await rpc({ type: 'start', streamId: 's', settings, meetingId: 'mt0' });
+  const after = Date.now();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(Number.isFinite(r.t0) && r.t0 >= before && r.t0 <= after, `${r.t0} not in ${before}..${after}`);
+  assert.equal((await rpc({ type: 'job-count' })).meetingId, 'mt0', 'the document says which meeting it records');
+  await rpc({ type: 'stop' });
+  assert.equal((await rpc({ type: 'job-count' })).meetingId, null);
+});
+
+await test('a context Chrome suspends is resumed again and again, also after it came back and was suspended a second time', async () => {
+  settings = gemini;
+  sent = [];
+  nodes = [];
+  ctxs = [];
+  const r = await rpc({ type: 'start', streamId: 's', settings, meetingId: 'mr1' });
+  assert.equal(r.ok, true);
+  let calls = 0;
+  for (const c of ctxs) c.resume = () => (calls++, Promise.resolve()); // resume() "works" but the state stays suspended
+  const suspend = () => ctxs.forEach((c) => (c.state = 'suspended'));
+  suspend();
+  await new Promise((res) => setTimeout(res, 3700));
+  const first = calls;
+  assert.ok(first >= 4, `resume called ${first} times in ~3.7 s (2 contexts per try)`); // tries at ~0, 1, 3 s: both contexts each
+  ctxs.forEach((c) => (c.state = 'running'));
+  await new Promise((res) => setTimeout(res, 1200));
+  assert.ok(sent.some((m) => m.type === 'dbg' && /audio is running again/.test(m.note)), JSON.stringify(sent.filter((m) => m.type === 'dbg').map((m) => m.note)));
+  suspend();
+  await new Promise((res) => setTimeout(res, 1500));
+  assert.ok(calls > first, 'the second suspend is resumed too');
+  await rpc({ type: 'stop' });
+});
+
+await test('stop with discard: the pending audio is dropped, nothing is transcribed or sent', async () => {
+  settings = gemini;
+  answer = () => words(100);
+  const kept = await record('md0', (n) => feed(n, 20, 0.1)); // a normal stop: the last piece is read and sent
+  assert.equal(requests.length, 1);
+  assert.equal(kept.segments.length, 1);
+  sent = [];
+  requests = [];
+  nodes = [];
+  const s = await rpc({ type: 'start', streamId: 's', settings, meetingId: 'md1' });
+  assert.equal(s.ok, true);
+  feed(nodes[0], 20, 0.1);
+  assert.deepEqual(await rpc({ type: 'stop', discard: true }), { ok: true });
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal(requests.length, 0, 'nothing was sent to the speech service');
+  assert.equal(sent.filter((m) => m.type === 'segment' || m.type === 'stt-error').length, 0);
+});
+
 console.log(`\n${passed} passed`);

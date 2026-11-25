@@ -128,6 +128,11 @@ html { -webkit-text-size-adjust: 100%; }
 /* scrollbars are hidden everywhere (they clipped the popup's right edge); scrolling itself still works */
 *, html { scrollbar-width: none; }
 ::-webkit-scrollbar { width: 0; height: 0; display: none; }
+/* ...except the inner scroll areas (settings rail, the popup, pick lists, long text boxes): a thin, quiet bar so a cut-off list shows that it scrolls.
+   A standard scrollbar-width beats the ::-webkit-scrollbar rule above in current Chrome. */
+.settings-rail, .pick-list, textarea, .code pre, pre#script, .lv-log, html:has(> body.popup):not(.in-panel) {
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-2) 45%, transparent) transparent;
+}
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 400 14px/21px var(--font-sans);
@@ -435,8 +440,10 @@ body.popup { width: 380px; min-width: 360px; max-width: 400px; min-height: 520px
 }
 .settings-rail .rail-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; }
 .settings-rail .rail-brand small { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; font-weight: 400; }
-/* The nav takes every pixel between search and the setup card: groups spread evenly. */
-.settings-rail .nav { flex: 1 1 auto; justify-content: space-between; gap: 14px; min-height: min-content; }
+/* The nav keeps its natural height (groups were spread with space-between, which cut the foot off at 800 px and gaped at 3200 px);
+   the foot sits at the bottom when there is room and scrolls into view when there is not. */
+.settings-rail .nav { flex: 0 0 auto; gap: 14px; }
+.settings-rail .rail-foot { margin-top: auto; }
 .settings-rail .rail-foot { display: flex; flex-direction: column; gap: 10px; }
 .setup-card { padding: 14px; border-radius: var(--radius-md); background: var(--accent-soft); display: grid; gap: 8px; }
 .setup-card .row-x { font-size: 13px; }

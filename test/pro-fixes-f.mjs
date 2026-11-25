@@ -350,7 +350,7 @@ await test('C14 the old recording\'s audio callback never feeds a recording that
   assert.equal(segs.length, 0, `the new recording heard ${segs.length} piece(s) of the old one's audio`);
 });
 
-await test('C14 a context that Chrome suspended mid-meeting is resumed once, and the debug list says what came of it', async () => {
+await test('C14 a context that Chrome suspended mid-meeting is resumed with a growing wait (not every tick, not only once), and the debug list says what came of it', async () => {
   sent = [];
   nodes = [];
   ctxs = [];
@@ -359,7 +359,11 @@ await test('C14 a context that Chrome suspended mid-meeting is resumed once, and
   const resumedAtStart = ctx.resumed;
   ctx.state = 'suspended';
   await wait(2300);
-  assert.equal(ctx.resumed - resumedAtStart, 1, 'resume() tried exactly once');
+  const tries = ctx.resumed - resumedAtStart;
+  assert.ok(tries >= 1 && tries <= 3, `resume() tried ${tries} times in 2.3 s (a first try at once, then 1 s, then 2 s apart)`);
+  ctx.state = 'running';
+  await wait(1300);
+  assert.equal(ctx.resumed - resumedAtStart, tries, 'no more tries once it runs again');
   const notes = sent.filter((m) => m.type === 'dbg').map((m) => m.note);
   assert.ok(notes.some((n) => /suspended mid-meeting/.test(n) && /resume\(\)/.test(n)), JSON.stringify(notes));
   await rpc({ type: 'stop' });

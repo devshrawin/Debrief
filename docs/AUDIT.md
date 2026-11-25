@@ -142,3 +142,8 @@ Test status: `npm test` 45 suites, 713 checks, all pass. Real Chrome: chrome-job
 8. Structured against Classic on the same real transcript (Settings → Minutes), and `npm run eval -- --live` on your own reference meetings.
 9. Back up, restore on another Chrome profile, confirm nothing changes where data goes unless ticked.
 10. Webhook to a real Slack or Teams address, allowing and then refusing the permission.
+
+
+## Known limits
+
+- Transcripts and minutes are kept on this computer until the user deletes them (no automatic retention limit).

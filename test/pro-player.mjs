@@ -88,4 +88,34 @@ await test('startKeeping with origin/now: t0 and dur follow the supplied clock, 
   assert.deepEqual(saved.map((s) => [s.t0, s.dur]), [[0, 10], [25, 15]]);
 });
 
+// ---- a segment's audio length can differ from its stretch of the transcript clock (a drifted sample clock) ----
+await test('clockScale: wall/dur, 1 for old segments (no wall) and for nonsense', () => {
+  assert.equal(L.clockScale({ t0: 0, dur: 20, wall: 30 }), 1.5);
+  assert.equal(L.clockScale({ t0: 0, dur: 30 }), 1, 'a segment saved before wall existed');
+  assert.equal(L.clockScale({ t0: 0, dur: 0, wall: 30 }), 1);
+  assert.equal(L.clockScale({ t0: 0, dur: 30, wall: 0 }), 1);
+  assert.equal(L.clockScale(null), 1);
+  assert.equal(L.clockScale({ dur: 1, wall: 1000 }), 4, 'clamped');
+});
+
+await test('a seek in a drifted segment lands where the line is said, and the player clock maps back', () => {
+  const seg = { seq: 3, t0: 100, dur: 20, wall: 30 }; // 30 s of audio cover 20 s of transcript clock
+  assert.equal(L.toAudioSec(seg, 110), 15, 'halfway through the transcript stretch is halfway through the audio');
+  assert.equal(L.toAudioSec(seg, 100), 0);
+  assert.equal(L.toAudioSec(seg, 90), 0, 'before the segment: its start');
+  assert.equal(L.toClockSec(seg, 15), 110);
+  for (const t of [100, 103.3, 117, 120]) assert.ok(Math.abs(L.toClockSec(seg, L.toAudioSec(seg, t)) - t) < 1e-9);
+  const old = { seq: 1, t0: 30, dur: 30 };
+  assert.equal(L.toAudioSec(old, 42), 12, 'an old segment plays 1:1 as before');
+  assert.equal(L.toClockSec(old, 12), 42);
+});
+
+await test('nextSeg still works on the transcript clock when segments carry wall', () => {
+  const segs = [{ seq: 0, t0: 0, dur: 20, wall: 30 }, { seq: 1, t0: 20, dur: 20, wall: 31 }];
+  const n = L.nextSeg(segs, segs[0]);
+  assert.equal(n.seg.seq, 1);
+  assert.equal(n.offset, 0);
+  assert.equal(L.segFor(segs, 25).seq, 1);
+});
+
 console.log(`\n${passed} passed`);

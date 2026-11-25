@@ -304,23 +304,60 @@ $('settingsBack')?.addEventListener('click', (e) => {
   history.replaceState(null, '', location.pathname);
   window.scrollTo(0, 0);
 });
-// search: hides the pages (and groups) whose text has no match
-$('settingsSearch')?.addEventListener('input', (e) => {
-  const q = e.target.value.trim().toLowerCase();
+// search: hides the pages (and groups) with no match, jumps to the first page that has one, marks the matching settings and says
+// when nothing matches. Besides the visible text it reads data-keywords (aliases such as 'consent' or 'auto-stop'), on cards and rows.
+const norm = (t) => String(t || '').toLowerCase().replace(/[-_]+/g, ' ');
+const SEARCH_UNIT = '.trow, .fld, .card, .srow';
+function runSearch(jump) {
+  const input = $('settingsSearch');
+  const q = norm(input?.value).trim();
   const links = [...document.querySelectorAll('#nav a[data-tab]')];
+  document.querySelectorAll('.search-hit').forEach((el) => el.classList.remove('search-hit'));
+  const hits = [];
   for (const a of links) {
     const pg = document.getElementById(`page-${a.dataset.tab}`);
-    const hit = !q || `${a.textContent} ${pg?.textContent || ''}`.toLowerCase().includes(q);
+    const keys = [...(pg?.querySelectorAll('[data-keywords]') || [])].map((e) => e.dataset.keywords).join(' ');
+    const hit = !q || norm(`${a.textContent} ${pg?.textContent || ''} ${keys}`).includes(q);
     a.classList.toggle('hidden-by-search', !hit);
+    if (q && hit) hits.push(a.dataset.tab);
   }
   document.querySelectorAll('#nav .nav-group').forEach((g) => g.classList.toggle('hidden-by-search', ![...g.querySelectorAll('a')].some((a) => !a.classList.contains('hidden-by-search'))));
-});
+  let st = $('searchStatus');
+  if (!st) {
+    st = document.createElement('p');
+    st.id = 'searchStatus'; st.className = 'hint search-status'; st.setAttribute('role', 'status');
+    $('nav').before(st);
+  }
+  st.textContent = q && !hits.length ? 'No matches' : q ? `${hits.length} ${hits.length === 1 ? 'page' : 'pages'} match` : '';
+  st.hidden = !q;
+  if (!q || !hits.length) return;
+  const cur = document.querySelector('.page.active')?.dataset.page;
+  if (jump || !hits.includes(cur)) showTab(hits[0]);
+  const page = document.getElementById(`page-${document.querySelector('.page.active')?.dataset.page}`);
+  // mark the smallest settings that match on the open page, and bring the first one into view
+  const marked = [];
+  for (const el of page?.querySelectorAll(SEARCH_UNIT) || []) {
+    if (!norm(`${el.textContent} ${el.dataset.keywords || ''}`).includes(q)) continue;
+    if ([...el.querySelectorAll(SEARCH_UNIT)].some((c) => norm(`${c.textContent} ${c.dataset.keywords || ''}`).includes(q))) continue;
+    el.classList.add('search-hit');
+    marked.push(el);
+  }
+  marked[0]?.scrollIntoView({ block: 'center', behavior: 'auto' });
+}
+$('settingsSearch')?.addEventListener('input', () => runSearch(false));
+$('settingsSearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runSearch(true); } });
 // Appearance: the colour theme and the floating panel are saved at once, in their own keys
 {
   const store = chrome.storage.local;
   const paintTheme = (v) => document.querySelectorAll('#uiTheme > button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
-  store.get(['uiTheme', 'uiPanel']).then((r) => {
+  const paintSize = (v) => document.querySelectorAll('#uiSize > button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
+  document.querySelectorAll('#uiSize > button').forEach((b) => b.addEventListener('click', () => {
+    paintSize(b.dataset.v);
+    store.set({ uiSize: b.dataset.v }); // read by extension/uiscale.js on every full-tab page
+  }));
+  store.get(['uiTheme', 'uiPanel', 'uiSize']).then((r) => {
     paintTheme(r.uiTheme || 'auto');
+    paintSize(r.uiSize || 'auto');
     if ($('uiPanel')) $('uiPanel').checked = r.uiPanel !== false;
   });
   document.querySelectorAll('#uiTheme > button').forEach((b) => b.addEventListener('click', () => {

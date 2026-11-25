@@ -261,6 +261,16 @@ export function segFor(segs, t) {
   return hit;
 }
 
+// A stored segment has two lengths: `dur`, on the transcript's clock (what t0 and every transcript time are measured in), and `wall`,
+// the real length of its audio. They agree unless the sample clock drifted (a throttled or suspended audio context). Segments saved
+// before `wall` existed have none, and play 1:1 as before. The player scales offsets between the two so a line plays where it is said.
+export const clockScale = (seg) => {
+  const k = Number(seg?.wall) / Number(seg?.dur);
+  return Number.isFinite(k) && k > 0 ? Math.min(4, Math.max(0.25, k)) : 1;
+};
+export const toAudioSec = (seg, tSec) => Math.max(0, (Number(tSec) - Number(seg?.t0 || 0)) * clockScale(seg)); // transcript second -> second inside the blob
+export const toClockSec = (seg, audioSec) => Number(seg?.t0 || 0) + Number(audioSec) / clockScale(seg); // second inside the blob -> transcript second
+
 export const SEAM = 1.5; // seconds: a hole longer than this between two segments is a stretch that was not kept (paused)
 // What comes after `cur`: { seg, offset } to carry on with ({ gap: true } too when nothing was kept for the stretch before it: it starts at 0), null at the end.
 export function nextSeg(segs, cur) {

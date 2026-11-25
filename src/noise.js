@@ -19,3 +19,30 @@ export function isLoopNoise(text) {
   }
   return false;
 }
+
+// A loop at the end of a real passage ("We agreed on the budget. Thank you. Thank you. ...") must not take the real words with
+// it: every run of one 1-6 word phrase repeated five times or more is cut out, and the rest is kept. Returns what is left,
+// or '' when the whole reply was the loop (or what is left is still noise).
+const wordOf = (t) => t.toLowerCase().replace(/[\s,.;:!?।|-]+/g, '');
+export function cutLoops(text) {
+  const tokens = String(text || '').match(/\S+/g) || [];
+  const w = tokens.map(wordOf);
+  const gone = new Array(tokens.length).fill(false);
+  for (let n = 1; n <= 6; n++) {
+    for (let i = 0; i + 2 * n <= w.length; ) {
+      if (gone[i] || !w[i]) {
+        i++;
+        continue;
+      }
+      const phrase = w.slice(i, i + n).join(' ');
+      let reps = 1;
+      while (i + (reps + 1) * n <= w.length && w.slice(i + reps * n, i + (reps + 1) * n).join(' ') === phrase) reps++;
+      if (reps >= 5) {
+        for (let k = i; k < i + reps * n; k++) gone[k] = true;
+        i += reps * n;
+      } else i++;
+    }
+  }
+  const kept = tokens.filter((_, i) => !gone[i]).join(' ').trim();
+  return kept.split(/\s+/).filter(Boolean).length >= 2 && !isLoopNoise(kept) ? kept : '';
+}

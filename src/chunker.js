@@ -83,3 +83,38 @@ export class Chunker {
   }
 }
 
+
+// A suspended audio context records nothing. Decides, each tick, whether to try resume() again (with a growing wait between tries,
+// and again after every later suspend), whether it has been stuck so long the user must be told, and when it came back.
+//   tick(suspended, now) -> { resume, alert, recovered: { afterMs, tries } | null, tries }
+export class ResumeWatch {
+  constructor({ alertAfterMs = 20000, backoffMs = [0, 1000, 2000, 5000, 10000, 20000] } = {}) {
+    this.alertAfterMs = alertAfterMs;
+    this.backoffMs = backoffMs;
+    this.reset();
+  }
+  reset() {
+    this.since = null;
+    this.tries = 0;
+    this.nextAt = 0;
+    this.alerted = false;
+  }
+  tick(suspended, now = Date.now()) {
+    if (!suspended) {
+      const was = this.since;
+      const tries = this.tries;
+      this.reset(); // a later suspend starts again from the first try
+      return { resume: false, alert: false, recovered: was == null ? null : { afterMs: now - was, tries }, tries: 0 };
+    }
+    this.since ??= now;
+    let resume = false;
+    if (now >= this.nextAt) {
+      resume = true;
+      this.nextAt = now + this.backoffMs[Math.min(this.tries + 1, this.backoffMs.length - 1)];
+      this.tries++;
+    }
+    const alert = !this.alerted && now - this.since >= this.alertAfterMs;
+    if (alert) this.alerted = true;
+    return { resume, alert, recovered: null, tries: this.tries };
+  }
+}

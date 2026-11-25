@@ -226,7 +226,7 @@ Safety: whatever a request says, the script only ever mails **your own address**
 <details>
 <summary><b>The organisation template</b></summary>
 
-**Settings → Minutes** has a **Minutes format and organisation template** card. The template is generic by default. Set your **organisation name**, **footer line**, **accent colour** and **email domains**, or press **Use Amnex preset** to fill the Amnex values in one click. Installs that existed before this option keep the Amnex look.
+**Settings → Minutes** has a **Minutes format and organisation template** card. The template is generic by default. Set your **organisation name**, **footer line**, **accent colour** and **email domains**, or press **Use the Amnex preset** to fill the Amnex values in one click. Installs that existed before this option keep the Amnex look.
 
 In the template format the minutes are a formal document: title, header block (Topic, Mode, Location, Date, Time, Chairperson), attendee tables split into **Client Side** and **System Integrator**, Agenda, a numbered Discussion table with Responsibility, numbered Action Items, and Next Meeting.
 
@@ -288,8 +288,9 @@ Model IDs follow each provider's naming; `gemini-3.5-transcribe` and `nova-3` ar
 ```bash
 npm run build        # bundle src/ into extension/dist/
 npm run watch        # rebuild on change
-npm test             # 17 suites (243 checks): chunker, mixer, providers on a mocked fetch,
+npm test             # 51 suites: chunker, mixer, providers on a mocked fetch,
                      # minutes pipeline, jobs, relay script, voices, org template, migration
+npm run test:chrome          # builds, then every real-Chrome suite in turn (non-zero exit on any failure)
 node test/chrome-smoke.mjs   # real headless Chrome drives every page
 node test/chrome-job.mjs     # real Chrome: minutes written with no tab, resumed after a restart
 

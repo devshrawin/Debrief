@@ -52,6 +52,6 @@ Regenerate the screenshots with `node scripts/screenshots.mjs`. The film's sourc
 
 ## Store package and the extension ID
 
-`npm run pack` writes `release/Debrief-Pro-v<version>.zip` from a copy of `extension/` whose manifest has **no `key` field** (the Web Store assigns the ID itself; the dev manifest keeps the key so the ID stays `nckojmcchehoejdfklcmllhpekagiddo` for local testing). I could not confirm from Google's current docs whether an uploaded `key` is rejected or ignored, so the store package leaves it out.
+`npm run pack` writes `release/<date>/Debrief-store-v<version>.zip` from a copy of `extension/` (plus NOTICE.md) whose manifest has **no `key` field** (the Web Store assigns the ID itself; the dev manifest keeps the key so the ID stays `nckojmcchehoejdfklcmllhpekagiddo` for local testing). Pack refuses to run when a zip with the same version number already exists in another date folder with different contents: bump the version first. Rebuilding the same day's zip is allowed. I could not confirm from Google's current docs whether an uploaded `key` is rejected or ignored, so the store package leaves it out.
 
 Consequence: the store-installed extension gets a different ID, and the local helpers only accept the dev ID (`local/whisper_server.py` CORS regex, `OLLAMA_ORIGINS` in `local/start-local.ps1`). Before publishing, either upload your public key in the Developer Dashboard (Package tab) so the ID stays the same, or update those two places to the store ID.

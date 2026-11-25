@@ -366,7 +366,7 @@ function paintMode() {
   $('modeOnline').setAttribute('aria-checked', String(!room));
   $('modeRoom').setAttribute('aria-checked', String(room));
   $('modeHint').textContent = modeHint(tabUrl, room, chosenRoom !== null && chosenRoom !== !isMeetingUrl(tabUrl));
-  if ($('start').dataset.notice !== '1') $('startLabel').textContent = room ? 'Start recording the room' : 'Start recording this tab';
+  if ($('start').dataset.notice !== '1') $('startLabel').textContent = blockedTab ? 'Recording not available here' : room ? 'Start recording the room' : 'Start recording this tab';
 }
 for (const [id, value] of [['modeOnline', false], ['modeRoom', true]]) {
   $(id).onclick = () => {

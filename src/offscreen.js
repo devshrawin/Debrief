@@ -2,7 +2,7 @@
 // transcribes each chunk, and sends segments to the service worker.
 import { transcribeDetailed, resetSttBudget } from './stt.js';
 import { encodeWav } from './wav.js';
-import { Chunker, SR, chunkSecs } from './chunker.js';
+import { Chunker, SR, chunkSecs, ResumeWatch } from './chunker.js';
 import { Mixer, Meter, timelineOf, attributeMixed } from './mixer.js';
 import { segmentsFromUtterances } from './utter.js';
 import { createJobRunner, useStore } from './jobs.js';
@@ -16,7 +16,7 @@ import { createVoiceClient } from './voice/client.js';
 import { MODEL_SHA256 } from './voice/modelstore.js';
 import { pack } from './voice/match.js';
 import { putPiece, pieceKey, toInt16, MAX_PIECES } from './voice/samples.js';
-import { startKeeping, purgeOld } from './audiokeep.js';
+import { startKeeping, purgeOld, deleteAudio } from './audiokeep.js';
 import { ScreenWatcher } from './screen.js';
 import { describeScreen, resetVision, visionUnavailable } from './vision.js';
 import { allExhausted, modelChain } from './gemini.js';
@@ -66,6 +66,20 @@ async function tap(ctx, stream, onBlock) {
   const mute = ctx.createGain();
   mute.gain.value = 0;
   src.connect(node).connect(mute).connect(ctx.destination);
+  keepClockAlive(ctx);
+}
+
+// A context whose output is only digital silence (the muted gain above) is throttled by Chrome after ~30 s and runs at about half
+// real time, so audio, transcript times and kept-audio stamps drift. A tiny non-zero source on the destination keeps it on the clock.
+function keepClockAlive(ctx) {
+  if (ctx.__keepAlive) return;
+  try {
+    const cs = ctx.createConstantSource();
+    cs.offset.value = 1e-6;
+    cs.connect(ctx.destination);
+    cs.start();
+    ctx.__keepAlive = cs;
+  } catch {}
 }
 
 async function startVoice(meetingId, keepAudio = false, room = false, modelDownloadUrl = '') {
@@ -205,13 +219,16 @@ function setupScreen({ videoStream, settings, meetingId, getRec, dbgNote }) {
 
 // Everything a recording holds, undone. Used by stop() and by a start() that failed or was stopped half-way, so it may meet a
 // recording with only some of its parts and runs twice without harm (each part is cleared as it goes).
-async function teardown(r) {
+async function teardown(r, { discard = false } = {}) {
   if (rec === r) rec = null;
+  if (discard) r.discarded = true;
   clearInterval(r.levelTimer);
   clearInterval(r.dbgTimer);
   try {
-    r.mixer?.drain();
-    Object.values(r.chunkers || {}).forEach((c) => c.flush());
+    if (!discard) {
+      r.mixer?.drain();
+      Object.values(r.chunkers || {}).forEach((c) => c.flush());
+    }
   } catch {}
   try {
     r.screen?.watcher.stop();
@@ -223,29 +240,33 @@ async function teardown(r) {
   r.screen = null;
   const keep = r.keep;
   r.keep = null;
-  await keep?.keeper.stop().catch(() => {}); // the last piece is written before the audio contexts close
+  if (discard) keep?.keeper.discard?.(); // a discarded meeting keeps nothing: no last piece, no waiting
+  else await keep?.keeper.stop().catch(() => {}); // the last piece is written before the audio contexts close
   [r.tabStream, r.micStream, r.videoStream].forEach((x) => x?.getTracks().forEach((t) => t.stop()));
   await Promise.allSettled([r.ctx?.close(), r.playCtx?.close()]);
-  await withTimeout(r.pool?.drain(), POOL_DRAIN_MS); // a stuck transcription call or a failed save cannot hold Stop for ever
+  if (!discard) await withTimeout(r.pool?.drain(), POOL_DRAIN_MS); // a stuck transcription call or a failed save cannot hold Stop for ever
   const voice = r.voice;
   r.voice = null;
   if (voice) {
     clearInterval(voice.timer);
-    try {
-      voice.tracker.flush();
-      voice.trackerMic?.flush();
-      await voice.client.drain(20000);
-    } catch {}
-    voice.flush();
+    if (!discard) {
+      try {
+        voice.tracker.flush();
+        voice.trackerMic?.flush();
+        await voice.client.drain(20000);
+      } catch {}
+      voice.flush();
+    }
     voice.client.close();
   }
+  if (discard && r.meetingId) await deleteAudio(r.meetingId).catch(() => {}); // after the keeper can no longer write
 }
 
 async function start({ streamId, settings, meetingId }) {
   if (rec) throw new Error('Already recording');
   // From here `rec` exists, so a stop() that arrives while we wait finds everything made so far and undoes it; after each wait
   // we look whether that happened (`gone()`) and undo what was just made too.
-  const r = { tabStream: null, micStream: null, videoStream: null, playCtx: null, ctx: null, pool: null, micOn: false, chunkers: {} };
+  const r = { tabStream: null, micStream: null, videoStream: null, playCtx: null, ctx: null, pool: null, micOn: false, chunkers: {}, meetingId };
   rec = r;
   const gone = async () => {
     if (rec === r) return;
@@ -328,6 +349,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   const rereads = { left: MAX_REREADS }; // a limit on the extra requests a recording may spend on doubtful pieces
   const onChunk = (src, t, pcm, metas, info) =>
     pool.add(async () => {
+      if (r.discarded) return; // the meeting was thrown away: nothing more is transcribed, kept or sent
       const wav = encodeWav(pcm, SR);
       const tl = metas ? timelineOf(metas) : null;
       const t0 = Date.now();
@@ -344,6 +366,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
           budget: rereads,
           note: (n) => dbgNote(`chunk ${src} @${Math.round(t)}s: ${n}`),
         });
+        if (r.discarded) return;
         dbgNote(`chunk ${src} @${Math.round(t)}s ${Math.round(pcm.length / SR)}s -> ${text.length} chars in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
         if (gap) chrome.runtime.sendMessage({ target: 'bg', type: 'gap', meetingId, gap: { t: Math.round(t), dur, src, voicedSec: Math.round(voicedSec), chars } }).catch(() => {});
         // one mixed stream: split the text into who-said-what; otherwise the chunk already has its speaker
@@ -351,6 +374,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
         const segs = !text ? [] : utterances ? segmentsFromUtterances(utterances, { t, src, timeline: tl }) : tl ? attributeMixed(text, t, tl) : [{ t, src, text }];
         for (const seg of segs) chrome.runtime.sendMessage({ target: 'bg', type: 'segment', meetingId, seg: { ...seg, dur, c: Math.round(t * 10) / 10, k: `${src}@${Math.round(t * 10) / 10}` } }); // c, dur: where the piece this text came from starts and how long it is
       } catch (e) {
+        if (r.discarded) return;
         // Keep the audio so the MOM page can retry it after the meeting.
         let saved = false;
         try {
@@ -386,6 +410,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   r.chunkers.others = mixed ? new Meter() : new Chunker('others', onChunk, chunkSize(settings, onSkip));
   // The callbacks hold THIS recording, not the global: a new recording that starts while this one is still being torn down
   // must not be fed this one's last blocks.
+  r.t0 = Date.now(); // wall time at which the sample clock (transcript times) begins; returned so the service worker uses the same origin
   await tap(ctx, tabStream, (b) => {
     if (rec !== r) return;
     // Paused: the clock keeps running (so times stay right) but only silence goes on, and silence is never sent anywhere.
@@ -445,16 +470,26 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   tabStream.getAudioTracks()[0].addEventListener('ended', () => chrome.runtime.sendMessage({ target: 'bg', type: 'stop' }));
 
   // Live input levels for the popup meter (0 = dead/silent source).
+  r.resumeWatch = new ResumeWatch();
   r.levelTimer = setInterval(() => {
     if (!rec) return;
-    // Chrome can suspend an audio context mid-meeting (it is reported): a suspended one records nothing. Try once, and say what came of it.
-    if (!rec.resumeTried && (rec.ctx.state === 'suspended' || rec.playCtx.state === 'suspended')) {
-      rec.resumeTried = true;
+    // Chrome can suspend an audio context mid-meeting (it is reported): a suspended one records nothing. Resume is tried on every
+    // tick it is still needed (with a growing wait), again after every later suspend, and the user is told if it stays stuck.
+    const stalled = (c) => c.state === 'suspended' || c.state === 'interrupted';
+    const d = r.resumeWatch.tick(stalled(rec.ctx) || stalled(rec.playCtx), Date.now());
+    if (d.resume) {
       const was = `ctx=${rec.ctx.state} play=${rec.playCtx.state}`;
+      const noisy = d.tries <= 3 || d.tries % 10 === 0; // a long outage must not fill the debug list
       Promise.all([rec.ctx.resume(), rec.playCtx.resume()]).then(
-        () => dbgNote(`audio was suspended mid-meeting (${was}); resume() -> ctx=${rec?.ctx.state} play=${rec?.playCtx.state}`),
-        (e) => dbgNote(`audio was suspended mid-meeting (${was}); resume() failed: ${e?.message || e}`)
+        () => noisy && dbgNote(`audio was suspended mid-meeting (${was}); resume() try ${d.tries} -> ctx=${rec?.ctx.state} play=${rec?.playCtx.state}`),
+        (e) => noisy && dbgNote(`audio was suspended mid-meeting (${was}); resume() try ${d.tries} failed: ${e?.message || e}`)
       );
+    }
+    if (d.recovered) dbgNote(`audio is running again after ${Math.round(d.recovered.afterMs / 1000)}s suspended (${d.recovered.tries} resume tries)`);
+    if (d.alert) {
+      dbgNote(`audio has been suspended for ${Math.round(r.resumeWatch.alertAfterMs / 1000)}s and resume() does not bring it back: nothing is being recorded`);
+      chrome.runtime.sendMessage({ target: 'bg', type: 'stt-error', meetingId, error: `Audio capture is suspended and could not be resumed: part of the meeting is not being recorded. Stop and start the recording if it does not come back.` }).catch(() => {});
+      chrome.runtime.sendMessage({ target: 'bg', type: 'notify', id: 'debrief-suspended', title: 'Debrief: recording paused by Chrome', message: 'Chrome suspended the audio and it did not resume. Part of the meeting is not being recorded.' }).catch(() => {});
     }
     chrome.runtime.sendMessage({
       target: 'bg',
@@ -484,12 +519,12 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
     if (n >= 24) clearInterval(r.dbgTimer);
   }, 5000);
 
-  return { mic: !!micStream, micError };
+  return { mic: !!micStream, micError, t0: r.t0 };
 }
 
-async function stop() {
+async function stop({ discard = false } = {}) {
   if (!rec) return;
-  await teardown(rec);
+  await teardown(rec, { discard });
 }
 
 // ---- minutes jobs (see jobs.js): this document has no chrome.storage, so reading and saving go through the service worker ----
@@ -526,7 +561,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'job-run') return sendResponse(jobs.run(msg.id, { force: !!msg.force, reread: !!msg.reread, resume: !!msg.resume }));
   if (msg.type === 'job-hold') return sendResponse(jobs.hold(msg.id));
   if (msg.type === 'job-abort') return sendResponse(jobs.abort(msg.id));
-  if (msg.type === 'job-count') return sendResponse({ ok: true, count: jobs.count(), recording: !!rec });
+  if (msg.type === 'job-count') return sendResponse({ ok: true, count: jobs.count(), recording: !!rec, meetingId: rec?.meetingId || null });
   if (msg.type === 'start') {
     start(msg).then(
       (r) => sendResponse({ ok: true, ...r }),
@@ -535,7 +570,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg.type === 'stop') {
-    stop().then(() => sendResponse({ ok: true }));
+    stop({ discard: !!msg.discard }).then(() => sendResponse({ ok: true }));
     return true;
   }
   if (msg.type === 'pause') {

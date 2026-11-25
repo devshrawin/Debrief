@@ -591,4 +591,82 @@ await test('purgeOld(keepAudioDays) runs at the start of a recording', async () 
   assert.equal((await K.listSegs('stale2')).length, 1);
 });
 
+// ---- audit fixes: both lengths per segment, orphans, discard ----
+await test('a kept segment stores its transcript-clock length (dur) and its real length (wall); a drifted one keeps both', async () => {
+  const realD = Date.now;
+  let wallNow = 1_000_000;
+  Date.now = () => wallNow;
+  const saved = [];
+  let clock = 0; // ms on the transcript clock
+  class Rec {
+    start() {}
+    stop() { setTimeout(() => { this.ondataavailable?.({ data: { size: 1 } }); this.onstop?.(); }, 0); }
+  }
+  try {
+    const k = await K.startKeeping({ stream: {}, meetingId: 'drift', Recorder: Rec, put: async (s) => void saved.push(s), now: () => clock, origin: 0, setTimer: () => 1, clearTimer: () => {} });
+    clock = 20000; wallNow += 30000; // the sample clock ran at 2/3 speed: 20 s on it, 30 s on the wall (not under half, so dur is not replaced)
+    await k.stop();
+    await new Promise((r) => setTimeout(r, 20));
+  } finally {
+    Date.now = realD;
+  }
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].dur, 20);
+  assert.equal(saved[0].wall, 30);
+  await K.putSeg(saved[0]);
+  const hit = await K.segAt('drift', 5);
+  assert.equal(hit.wall, 30);
+  assert.equal((await K.segRange('drift', 0, 100))[0].wall, 30);
+  assert.equal((await K.listSegs('drift'))[0].wall, 30);
+  await K.deleteAudio('drift');
+});
+
+await test('an old stored segment (no wall) still lists and is found', async () => {
+  await K.putSeg(seg('oldstyle', 0, 0, 30, 10));
+  const hit = await K.segAt('oldstyle', 4);
+  assert.equal(hit.dur, 30);
+  assert.equal(hit.wall, undefined);
+  await K.deleteAudio('oldstyle');
+});
+
+await test('fitToClock stretches a segment whose audio is longer than its clock stretch; no wall or a match: unchanged', () => {
+  const pcm = Float32Array.from({ length: 300 }, (_, i) => i / 300);
+  assert.equal(K.fitToClock(pcm, { dur: 10, wall: 15 }).length, 200);
+  assert.equal(K.fitToClock(pcm, { dur: 10, wall: 10.1 }), pcm);
+  assert.equal(K.fitToClock(pcm, { dur: 10 }), pcm);
+  const s = K.fitToClock(pcm, { dur: 10, wall: 15 });
+  assert.ok(Math.abs(s[0]) < 1e-6 && Math.abs(s[199] - 299 / 300) < 1e-3, 'ends are kept');
+});
+
+await test('purgeOld with liveIds removes segments of meetings that no longer exist, even with keepAudioDays 0', async () => {
+  const now = Date.now();
+  await K.putSeg(seg('alive', 0, 0, 30, 10));
+  await K.putSeg(seg('ghost', 0, 0, 30, 10));
+  await K.putSeg(seg('ghost', 1, 30, 30, 10));
+  assert.equal(await K.purgeOld(0, now), 0, 'without liveIds nothing changes when days is 0');
+  assert.ok((await K.purgeOld(0, now, { liveIds: new Set(['alive']) })) >= 2, 'the ghost segments (and any left by earlier tests) are dropped');
+  assert.equal((await K.listSegs('ghost')).length, 0);
+  assert.equal((await K.listSegs('alive')).length, 1);
+  const DAY = 86400000;
+  await K.putSeg(seg('alive', 1, 30, 30, 10, now - 20 * DAY));
+  assert.equal(await K.purgeOld(14, now, { liveIds: new Set(['alive']) }), 1, 'age still applies to a live meeting');
+  assert.equal((await K.listSegs('alive')).length, 1);
+  await K.deleteAudio('alive');
+});
+
+await test('keeper.discard(): nothing more is written, even what the recorder hands over afterwards', async () => {
+  const saved = [];
+  class Rec {
+    start() {}
+    stop() { setTimeout(() => { this.ondataavailable?.({ data: { size: 1 } }); this.onstop?.(); }, 5); }
+  }
+  let clock = 0;
+  const k = await K.startKeeping({ stream: {}, meetingId: 'disc', Recorder: Rec, put: async (s) => void saved.push(s), now: () => clock, origin: 0, setTimer: () => 1, clearTimer: () => {} });
+  clock = 12000;
+  k.discard();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(saved.length, 0);
+  assert.equal(k.failed, true);
+});
+
 console.log(`\n${passed} passed`);

@@ -103,7 +103,7 @@ await test('latency note for every provider and piece size', () => {
 
 await test('the faster-view hint shows only for Gemini standard or long', () => {
   const hint = (s) => L.latencyNote(s).hint;
-  assert.match(hint({ sttProvider: 'gemini', sttGeminiChunk: 'standard' }), /choose short pieces in Settings → Recording/);
+  assert.match(hint({ sttProvider: 'gemini', sttGeminiChunk: 'standard' }), /choose short pieces in Settings → Speech to text/);
   assert.match(hint({ sttProvider: 'gemini', sttGeminiChunk: 'long' }), /free daily allowance/);
   assert.equal(hint({ sttProvider: 'gemini', sttGeminiChunk: 'short' }), '');
   assert.equal(hint({ sttProvider: 'sarvam', sttGeminiChunk: 'standard' }), '');

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="compat.css">
   <link rel="stylesheet" href="options.css">
   <script src="theme.js"></script>
+  <script src="uiscale.js"></script>
 </head>
 <body class="ui-scale">
 <div class="settings" data-view="page">
@@ -102,7 +103,7 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="hRec">
+      <section class="card" aria-labelledby="hRec" data-keywords="auto-stop autostop auto stop silence quiet end of meeting">
         <h2 id="hRec" class="lbl">Recording</h2>
         <div class="rows">
           <div class="trow"><div class="tx"><label for="autoStop">Stop automatically when the meeting ends</label><p class="hint" id="autoStop-d">Detects Google Meet's "you left" and "meeting ended" screens, and leaving the call page. The minutes are then written (and emailed) without you doing anything.</p></div><input type="checkbox" class="sw" role="switch" id="autoStop" aria-describedby="autoStop-d"></div>
@@ -120,7 +121,7 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="hNudge">
+      <section class="card" aria-labelledby="hNudge" data-keywords="notification notifications reminder nudge prompt">
         <h2 id="hNudge" class="lbl">Record reminder</h2>
         <div class="rows">
           <div class="trow"><div class="tx"><label for="recordNudge">Remind me to record meetings that match my meeting types</label><p class="hint" id="recordNudge-d">A small card on the meeting page. Debrief cannot start recording by itself: Chrome needs you to click its button or press the shortcut.</p></div><input type="checkbox" class="sw" role="switch" id="recordNudge" aria-describedby="recordNudge-d"></div>
@@ -128,7 +129,7 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="hTell">
+      <section class="card" aria-labelledby="hTell" data-keywords="consent notice notification announce disclosure chat tell participants">
         <h2 id="hTell" class="lbl">Telling people</h2>
         <div class="rows">
           <div class="trow"><div class="tx"><label for="consentNotice">Post a notice in the meeting chat when recording starts</label><p class="hint" id="consentNotice-d">Google Meet only. If the chat is off or the notice cannot be posted, Debrief tells you so you can say it yourself.</p></div><input type="checkbox" class="sw" role="switch" id="consentNotice" aria-describedby="consentNotice-d"></div>
@@ -314,9 +315,9 @@
           <summary>Their details for the minutes (optional)</summary>
           <div class="fgrid detail-grid">
             <div class="fld"><label for="enrolTitleW">Title</label><input id="enrolTitleW" placeholder="Sri." autocomplete="off"></div>
-            <div class="fld"><label for="enrolDesig">Designation</label><input id="enrolDesig" placeholder="Joint Secretary" autocomplete="off"></div>
+            <div class="fld"><label for="enrolDesig">Designation</label><input id="enrolDesig" placeholder="Director" autocomplete="off"></div>
             <div class="fld"><label for="enrolDept">Department</label><input id="enrolDept" placeholder="Transport" autocomplete="off"></div>
-            <div class="fld"><label for="enrolOrg">Organisation</label><input id="enrolOrg" placeholder="Kochi Metro" autocomplete="off"></div>
+            <div class="fld"><label for="enrolOrg">Organisation</label><input id="enrolOrg" placeholder="Acme Metro" autocomplete="off"></div>
             <div class="fld"><label for="enrolEmail">Email</label><input id="enrolEmail" type="email" placeholder="name@company.com" autocomplete="off"></div>
           </div>
         </details>
@@ -358,8 +359,8 @@
         <h2 id="hDict" class="lbl">Names and terms</h2>
         <div class="fld">
           <label for="dictionary">Your dictionary</label>
-          <textarea id="dictionary" class="mono" placeholder="Amal | Aman, Amaal&#10;Unified Registry&#10;DSM" aria-describedby="dictionary-d"></textarea>
-          <p class="hint" id="dictionary-d">One per line. <code>Right spelling | misheard as, another</code> fixes recurring mistakes (Amal | Aman). A plain line is a term to spell exactly. Used as a hint to the speech model, as a find-and-replace on transcripts, and by the minutes writer. If you list who was in a meeting on the minutes page, an alias that is really one of those people is left alone.</p>
+          <textarea id="dictionary" class="mono" placeholder="Alex | Alix, Aleks&#10;Acme Metro&#10;DSM" aria-describedby="dictionary-d"></textarea>
+          <p class="hint" id="dictionary-d">One per line. <code>Right spelling | misheard as, another</code> fixes recurring mistakes (Alex | Alix). A plain line is a term to spell exactly. Used as a hint to the speech model, as a find-and-replace on transcripts, and by the minutes writer. If you list who was in a meeting on the minutes page, an alias that is really one of those people is left alone.</p>
           <p class="hint"><b>Debrief also learns on its own.</b> After each meeting it remembers the names it saw (people in the call, the invite, the attendee list) as spelling hints, and it notices likely mishearings (a word that keeps appearing one letter off a real attendee's name) and offers them below.</p>
         </div>
       </section>
@@ -491,7 +492,7 @@
           <div class="seg-ctl" id="minutesFormatSeg" role="group" aria-labelledby="minutesFormatLab"><button type="button" data-v="template">Organisation template</button><button type="button" data-v="standard">Debrief standard</button></div>
           <input type="hidden" id="minutesFormat">
           <p class="hint">The organisation template is a formal layout (header block, Client / System Integrator attendee tables, numbered discussion and action items, Next Meeting) for Print / PDF, Word and the email attachment, in your organisation's name and colour. Debrief standard is the plain layout. Per meeting you can switch on the minutes page.</p>
-          <div class="btnrow tight"><button type="button" class="btn" id="useAmnexPreset">Use Amnex preset</button><span class="hint" id="presetMsg" role="status"></span></div>
+          <div class="btnrow tight"><button type="button" class="btn" id="useAmnexPreset">Use the Amnex preset</button><span class="hint" id="presetMsg" role="status"></span></div>
         </div>
         <div class="fgrid">
           <div class="fld">
@@ -703,7 +704,7 @@
     <section class="settings-page page" id="page-appearance" data-page="appearance">
       <header><h1>Appearance</h1><p class="lede">How Debrief looks. These apply at once, on every Debrief page, and are kept on this computer.</p></header>
 
-      <section class="card" aria-labelledby="hTheme">
+      <section class="card" aria-labelledby="hTheme" data-keywords="theme dark light colour color mode">
         <h2 id="hTheme" class="lbl">Colour</h2>
         <div class="fld">
           <span class="lab" id="uiThemeLab">Theme</span>
@@ -716,12 +717,25 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="hPopup">
+      <section class="card" aria-labelledby="hSize" data-keywords="page size zoom scale text size bigger larger smaller display">
+        <h2 id="hSize" class="lbl">Page size</h2>
+        <div class="fld">
+          <span class="lab" id="uiSizeLab">Size of settings, tour, Ask and live pages</span>
+          <div class="seg-ctl" id="uiSize" role="radiogroup" aria-labelledby="uiSizeLab">
+            <button type="button" role="radio" data-v="auto" aria-checked="true">Auto</button>
+            <button type="button" role="radio" data-v="smaller" aria-checked="false">Smaller</button>
+            <button type="button" role="radio" data-v="larger" aria-checked="false">Larger</button>
+          </div>
+          <p class="hint">Auto enlarges the pages on a very large screen and leaves them alone otherwise or when you have zoomed the browser yourself. Smaller never enlarges them. Larger enlarges them a step more, when the window is wide enough. The popup is not affected.</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="hPopup" data-keywords="floating panel popup window">
         <h2 id="hPopup" class="lbl">Popup</h2>
         <div class="trow"><div class="tx"><label for="uiPanel">Open Debrief as a floating panel</label><p class="hint" id="uiPanel-d">The toolbar button opens Debrief on top of the page, so you stay on the page you are working on. Off uses Chrome's own popup window. Chrome's own pages always use that window.</p></div><input type="checkbox" class="sw" role="switch" id="uiPanel" aria-describedby="uiPanel-d" checked></div>
       </section>
 
-      <section class="card" aria-labelledby="hWhileRec">
+      <section class="card" aria-labelledby="hWhileRec" data-keywords="notification notifications alerts pill icon badge toolbar">
         <h2 id="hWhileRec" class="lbl">While recording</h2>
         <div class="trow"><div class="tx"><label for="pillOnPage">Show the recording pill on the Meet page</label><p class="hint" id="pillOnPage-d">A small draggable control with the timer, a mic switch and alerts. Off keeps the call page clear; recording still works.</p></div><input type="checkbox" class="sw" role="switch" id="pillOnPage" aria-describedby="pillOnPage-d"></div>
         <div class="trow"><div class="tx"><label for="hideRecIcon">Hide the recording icon on the toolbar</label><p class="hint" id="hideRecIcon-d">No glowing icon during a call and no REC badge while recording. Problems still show a "!" so you do not miss them.</p></div><input type="checkbox" class="sw" role="switch" id="hideRecIcon" aria-describedby="hideRecIcon-d"></div>

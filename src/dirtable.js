@@ -2,12 +2,12 @@
 // ("Name | Title | Department | Designation | Organisation | Chair"), because the minutes writer reads that; this editor shows it
 // as rows and writes the text back into the hidden textarea, so saving, Undo and the rest of Settings work unchanged.
 const COLS = [
-  { key: 'name', label: 'Name', ph: 'Suresh K.', cls: 'c-name' },
+  { key: 'name', label: 'Name', ph: 'Alex Kumar', cls: 'c-name' },
   { key: 'title', label: 'Title', ph: 'Sri.', cls: 'c-title' },
   { key: 'dept', label: 'Department', ph: 'Transport', cls: 'c-dept' },
   { key: 'desig', label: 'Designation', ph: 'Joint Secretary', cls: 'c-desig' },
   { key: 'org', label: 'Organisation', ph: 'Metro', cls: 'c-org' },
-  { key: 'email', label: 'Email', ph: 'suresh@metro.org', cls: 'c-email' },
+  { key: 'email', label: 'Email', ph: 'alex@example.com', cls: 'c-email' },
 ];
 
 export function parseRows(text) {

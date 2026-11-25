@@ -72,13 +72,13 @@ export async function segAt(meetingId, tSec, opts) {
   const all = pick(await run('readonly', byMeeting(meetingId)), opts).sort((a, b) => a.seq - b.seq);
   let hit = null;
   for (const s of all) if (s.t0 <= tSec && tSec < s.t0 + s.dur + 0.5) hit = s;
-  return hit ? { seq: hit.seq, t0: hit.t0, dur: hit.dur, blob: hit.blob } : null;
+  return hit ? { seq: hit.seq, t0: hit.t0, dur: hit.dur, wall: hit.wall, blob: hit.blob } : null; // wall: absent on segments saved before it existed
 }
 
 // the blobs (in order) that cover fromSec..toSec; each carries its own t0 so the caller can trim
 export async function segRange(meetingId, fromSec, toSec, opts) {
   const all = pick(await run('readonly', byMeeting(meetingId)), opts).sort((a, b) => a.seq - b.seq);
-  return all.filter((s) => s.t0 < toSec && s.t0 + s.dur > fromSec).map((s) => ({ seq: s.seq, t0: s.t0, dur: s.dur, blob: s.blob }));
+  return all.filter((s) => s.t0 < toSec && s.t0 + s.dur > fromSec).map((s) => ({ seq: s.seq, t0: s.t0, dur: s.dur, wall: s.wall, blob: s.blob }));
 }
 
 export async function keptInfo(meetingId) {
@@ -91,18 +91,24 @@ export async function deleteAudio(meetingId) {
 }
 
 // Deletes segments saved more than `days` days ago. 0 (or nothing) = keep until the meeting is deleted.
-export async function purgeOld(days, now = Date.now()) {
+// liveIds (a Set of the ids of the meetings that exist): segments of any other meeting are dropped as well, whatever the days
+// setting says (a discarded or deleted recording can leave pieces behind: the recorder can still be writing when the meeting goes).
+export async function purgeOld(days, now = Date.now(), { liveIds } = {}) {
   const d = Number(days);
-  if (!(d > 0)) return 0;
+  const aged = d > 0;
+  if (!aged && !liveIds) return 0;
   const cutoff = now - d * DAY;
   let n = 0;
   await run('readwrite', (s) => {
-    const r = s.index('savedAt').openCursor(IDBKeyRange.upperBound(cutoff, true));
+    const r = aged && !liveIds ? s.index('savedAt').openCursor(IDBKeyRange.upperBound(cutoff, true)) : s.openCursor();
     r.onsuccess = () => {
       const c = r.result;
       if (!c) return;
-      c.delete();
-      n++;
+      const v = c.value;
+      if (!liveIds || (aged && v.savedAt < cutoff) || !liveIds.has(v.meetingId)) {
+        c.delete();
+        n++;
+      }
       c.continue();
     };
   });
@@ -179,10 +185,11 @@ export async function startKeeping({ stream, meetingId, segMs = SEG_MS, Recorder
         // the sample clock can run slow when only the 16 kHz context was suspended: well under the wall time of this one recorder, the wall clock is the better length
         const wall = ((c.w1 ?? Date.now()) - c.w0) / 1000;
         let dur = Math.round((((c.t1 ?? now()) - c.t0) / 1000) * 10) / 10;
-        if (!(dur > 0) || dur < wall * 0.5) dur = Math.round(wall * 10) / 10;
+        const wallDur = Math.round(wall * 10) / 10; // the real length of the blob; the player scales offsets between `dur` (transcript clock) and this
+        if (!(dur > 0) || dur < wall * 0.5) dur = wallDur;
         if (c.chunks.length && dur > 0 && !failed) {
           const blob = new Blob(c.chunks, { type: 'audio/webm' });
-          resolve(save({ meetingId, seq: seq++, take, t0: Math.round(((c.t0 - startMs) / 1000) * 10) / 10, dur, blob }));
+          resolve(save({ meetingId, seq: seq++, take, t0: Math.round(((c.t0 - startMs) / 1000) * 10) / 10, dur, wall: wallDur > 0 ? wallDur : dur, blob }));
         } else resolve();
       };
       rec.onerror = () => resolve();
@@ -234,6 +241,14 @@ export async function startKeeping({ stream, meetingId, segMs = SEG_MS, Recorder
       await Promise.race([Promise.all([last?.done, queue]), new Promise((r) => (t = setTimeout(r, 4000)))]);
       clearTimeout(t);
     },
+    // The meeting is being thrown away: nothing more is written (what is queued or still being recorded is dropped), nothing is waited for.
+    // The caller then deletes what was already saved (deleteAudio), which cannot be overtaken by a late write.
+    discard() {
+      failed = true;
+      clearTimer(timer);
+      end(cur);
+      cur = null;
+    },
     get failed() {
       return failed || halted;
     },
@@ -261,7 +276,24 @@ export function layoutOnTimeline(segs, from, to, sr = 16000) {
 // Blobs (as from segRange, each with its t0) -> from..to on the timeline, 16 kHz mono. null as pcm16kFrom.
 export async function pcm16kRange(blobs, from, to, opts) {
   const decoded = await decode16k(blobs, opts);
-  return decoded ? layoutOnTimeline(decoded.map((d, i) => ({ t0: Number(blobs[i].t0) || 0, pcm: d })), from, to, 16000) : null;
+  return decoded ? layoutOnTimeline(decoded.map((d, i) => ({ t0: Number(blobs[i].t0) || 0, pcm: fitToClock(d, blobs[i]) })), from, to, 16000) : null;
+}
+
+// A segment whose audio is longer or shorter than its stretch of the transcript clock (`wall` vs `dur`: the sample clock drifted) is
+// stretched to that stretch, so a re-read of from..to lines up with the transcript. No `wall` (older segments) or a match: unchanged.
+export function fitToClock(pcm, seg) {
+  const k = Number(seg?.wall) / Number(seg?.dur);
+  if (!(k > 0) || !Number.isFinite(k) || Math.abs(k - 1) < 0.02 || !pcm?.length) return pcm;
+  const n = Math.max(1, Math.round(pcm.length / k));
+  const out = new Float32Array(n);
+  const step = (pcm.length - 1) / Math.max(1, n - 1);
+  for (let i = 0; i < n; i++) {
+    const x = i * step;
+    const j = Math.floor(x);
+    const f = x - j;
+    out[i] = pcm[j] * (1 - f) + (pcm[Math.min(j + 1, pcm.length - 1)] ?? 0) * f;
+  }
+  return out;
 }
 
 async function decode16k(blobs, { AudioContextCtor = globalThis.AudioContext, OfflineCtor = globalThis.OfflineAudioContext } = {}) {
