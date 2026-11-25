@@ -259,3 +259,19 @@ html.in-panel body.popup { width: 100%; min-width: 0; max-width: none; }
 }
 /* a long button label wraps inside its row instead of running past the card */
 .btnrow .btn, .btnrow > button { white-space: normal; max-width: 100%; height: auto; min-height: var(--control-h); text-align: center; }
+
+/* Big screens: widen the settings column and scale the whole page up in steps, so 13-15px text does not look tiny at
+   100% browser zoom on a high-resolution display. Full-tab pages only (body.ui-scale); the popup and the side panel keep
+   their fixed size. */
+body.ui-scale { --ui-zoom: 1; zoom: var(--ui-zoom); }
+html.in-panel body.ui-scale { --ui-zoom: 1; }
+@media (min-width: 1400px) { .settings-main > .settings-page { max-width: 880px; } }
+@media (min-width: 1700px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.1; } .settings-main > .settings-page { max-width: 960px; } }
+@media (min-width: 1900px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.2; } }
+@media (min-width: 2400px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.4; } }
+@media (min-width: 3000px) { html:not(.in-panel) body.ui-scale { --ui-zoom: 1.7; } }
+/* vh is measured on the screen, not inside the zoomed page: divide it back down so the rail and shell still fit exactly */
+body.ui-scale .settings { min-height: calc(100vh / var(--ui-zoom)); }
+body.ui-scale .settings-rail { height: calc(100vh / var(--ui-zoom)); }
+body.ui-scale.welcome { min-height: calc(100vh / var(--ui-zoom)); }
+body.ui-scale .shell { min-height: calc(100vh / var(--ui-zoom)); }
