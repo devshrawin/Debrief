@@ -1,5 +1,7 @@
 # Chrome Web Store listing
 
+Live page: https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg
+
 Source: the brand sheet (no longer kept in the repo).
 
 ## Short description (115 of 132 characters)

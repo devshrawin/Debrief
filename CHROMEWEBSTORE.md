@@ -1,5 +1,7 @@
 # Chrome Web Store listing: Debrief
 
+Live page: https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg
+
 ## Name
 Debrief – Meeting Minutes
 

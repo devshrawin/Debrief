@@ -9,11 +9,13 @@
 Records your Google Meet tab, transcribes it as people actually talk (Hindi, English, Malayalam and every mix in between), and writes clean minutes with owners and action items.<br>
 **No backend. No subscription.** It runs in your browser with your own API key.
 
-[![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-1F5FBF?logo=googlechrome&logoColor=white)](#quick-start)
+<a href="https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg"><img src="https://img.shields.io/badge/Add%20to%20Chrome-Chrome%20Web%20Store-1F5FBF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Add Debrief to Chrome from the Chrome Web Store"></a>
+
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-v1.4.1-1F5FBF?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg)
 [![Languages](https://img.shields.io/badge/20%20languages-Hinglish%20ready-C4271B)](#languages)
 [![No backend](https://img.shields.io/badge/backend-none-10B981)](#privacy)
 [![Voices](https://img.shields.io/badge/voice%20recognition-on--device-1F5FBF)](#who-said-what)
-[![Tests](https://img.shields.io/badge/tests-713%20passing-10B981)](#develop)
+[![Tests](https://img.shields.io/badge/tests-51%20suites%20%2B%20real%20Chrome-10B981)](#develop)
 
 <br>
 
@@ -114,24 +116,25 @@ Meeting notes in India are in Hinglish: Hindi sentences with English words in th
 
 ## Quick start
 
-You need Chrome 116+ and Node.js (only to build).
+**Install from the store (easiest).** [Debrief on the Chrome Web Store](https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg) (Chrome 116 or newer). Click **Add to Chrome**, then follow the tour below.
+
+**Or build it yourself.** You need Chrome 116+ and Node.js (only to build).
 
 ```bash
 git clone https://github.com/devshrawin/Debrief.git
 cd Debrief
-git checkout pro
 npm install
 npm run build
 ```
 
-1. Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the `extension/` folder.
+1. Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the `extension/` folder. (Skip this step if you installed from the store.)
 2. The tour opens by itself: paste a free Gemini key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (no card needed), allow the microphone, done. Everything else (name, voices, email, sharing, local models) is an optional "Set up more" list you can open any time from the popup (**Tour**).
 3. Join a Meet, click the Debrief icon, press **Start recording this tab**.
 4. Press **Stop**. The minutes page opens and, after a 10 second countdown, the minutes are written (and emailed, if you set that up).
 
 > Free-tier Gemini data may be used by Google and seen by reviewers. For confidential meetings, turn on billing for the key, use another provider, or run local models.
 
-More: [setup guide](docs/SETUP.md) · [local models](docs/LOCAL.md) · [store listing notes](docs/STORE.md) · [audit and status](docs/AUDIT.md)
+More: [Chrome Web Store page](https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg) · [setup guide](docs/SETUP.md) · [local models](docs/LOCAL.md) · [store listing notes](docs/STORE.md) · [audit and status](docs/AUDIT.md)
 
 ## How it works
 
@@ -294,7 +297,8 @@ npm run test:chrome          # builds, then every real-Chrome suite in turn (non
 node test/chrome-smoke.mjs   # real headless Chrome drives every page
 node test/chrome-job.mjs     # real Chrome: minutes written with no tab, resumed after a restart
 
-npm run pack         # release/Debrief-Pro-v<version>.zip for the Web Store (no dev key)
+npm run pack         # release/<date>/Debrief-store-v<version>.zip for the Web Store (no dev key)
+npm run share        # release/<date>/Debrief-v<version>.zip to hand out for sideloading
 npm run src-zip      # source zip without node_modules, release, .git, dist
 node scripts/screenshots.mjs # regenerate the screenshots in docs/img
 ```
