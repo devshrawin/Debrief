@@ -9,7 +9,7 @@
 Records your Google Meet tab, transcribes it as people actually talk (Hindi, English, Malayalam and every mix in between), and writes clean minutes with owners and action items.<br>
 **No backend. No subscription.** It runs in your browser with your own API key.
 
-<a href="https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg"><img src="https://img.shields.io/badge/Add%20to%20Chrome-Chrome%20Web%20Store-1F5FBF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Add Debrief to Chrome from the Chrome Web Store"></a>
+<a href="https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg"><img src="https://img.shields.io/badge/Add%20to%20Chrome-Chrome%20Web%20Store-1F5FBF?style=for-the-badge&logo=googlechrome&logoColor=white" width="380" alt="Add Debrief to Chrome from the Chrome Web Store"></a>
 
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-v1.4.1-1F5FBF?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg)
 [![Languages](https://img.shields.io/badge/20%20languages-Hinglish%20ready-C4271B)](#languages)
