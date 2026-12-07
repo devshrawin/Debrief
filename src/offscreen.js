@@ -317,7 +317,19 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   }
 
   // Capturing a tab mutes it for the user, so play it back at full quality.
-  const playCtx = (r.playCtx = new AudioContext());
+  // Crackle guard: the context runs at the rate the tab's audio really has (so the source node does not resample on the fly,
+  // which clicks when the two clocks drift), and with a middle-sized buffer so a busy moment in this page does not underrun.
+  let tabRate = 0;
+  try {
+    tabRate = Number(tabStream.getAudioTracks()[0]?.getSettings?.().sampleRate) || 0;
+  } catch {}
+  let playCtx;
+  try {
+    playCtx = new AudioContext({ latencyHint: 'balanced', ...(tabRate >= 8000 && tabRate <= 96000 ? { sampleRate: tabRate } : {}) });
+  } catch {
+    playCtx = new AudioContext(); // an engine that rejects those options: the plain context, as before
+  }
+  r.playCtx = playCtx;
   playCtx.createMediaStreamSource(tabStream).connect(playCtx.destination);
 
   let micStream = null;

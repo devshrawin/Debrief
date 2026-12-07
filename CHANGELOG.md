@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.2 — 2026-12-07
+- Fix: the meeting audio you hear while Debrief records could crackle. The playback path now runs at the tab audio's own sample rate with a middle-sized buffer, so it no longer resamples on the fly or underruns when the page is busy.
+
 ## 1.4.1 — 2026-11-25
 - Fix: kept audio now lines up with the transcript (audio is stamped on the same sample clock as the text), and the play button works across paused gaps in a recording.
 - New: the Ask panel can be closed and reopened.
