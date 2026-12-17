@@ -517,7 +517,13 @@ await test('actions: open actions, the carry block, the review table and applyRe
   assert.deepEqual(open.map((a) => a.id), ['a', 'c']);
   assert.match(X.carryText({ title: 'Sync', startedAt: at(2, 10, 0) }, open), /\(Sync, 2026-11-02\)[\s\S]*1\. \[id: a\] A \(owner: X; due: Fri\)\n2\. \[id: c\] C \| pipe/);
   const sec = X.reviewSection(open, [{ id: 'a', status: 'done' }]);
-  assert.match(sec, /^## Previous Action Items\n\| # \| Action \| Owner \| Due \| Status \|\n\|---\|--------\|-------\|-----\|--------\|\n\| 1 \| A \| X \| Fri \| Done \|\n\| 2 \| C \\\| pipe \| Z \| Not stated \| Not mentioned \|$/);
+  assert.match(sec, /^## Previous Action Items\n\| # \| Action \| Owner \| Due \| Status \|\n\|---\|--------\|-------\|-----\|--------\|\n\| 1 \| A \| X \| Fri \| Done \|\n\n_1 other open action from the earlier meeting was not mentioned\._$/);
+  // nothing came up: one sentence, no table; an item not mentioned is counted, never listed
+  assert.equal(X.reviewSection(open, []), '## Previous Action Items\nNone of the 2 open actions from the earlier meeting came up in this one.');
+  // "done" with no note on the JSON engine is a guess: it stays open; the classic table (no note column) is trusted
+  assert.deepEqual(X.normalizeReview([{ id: 'a', status: 'Done', note: '' }], open), [{ id: 'a', status: 'open', note: '' }]);
+  assert.equal(X.normalizeReview([{ id: 'a', status: 'Done' }], open)[0].status, 'done');
+  assert.equal(X.stripReview('# T\n## Summary\n- s\n## Previous Action Items\n| a |\n\n_x_\n## Discussion\n- d'), '# T\n## Summary\n- s\n## Discussion\n- d');
   assert.equal(X.reviewSection([], []), '');
   const next = X.applyReview(items, [{ id: 'a', status: 'done' }, { id: 'c', status: 'open' }], 77);
   assert.deepEqual([next.actions[0].status, next.actions[0].doneAt, next.actions[2].status], ['done', 77, undefined]);

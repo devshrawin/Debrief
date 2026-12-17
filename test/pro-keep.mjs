@@ -397,7 +397,7 @@ globalThis.AudioContext = class {
   }
   createGain() {
     const g = { gain: { value: 1 }, connect: (x) => x };
-    if (!this.opts) gains.push(g); // only the playback context's gains: the ones the kept recording uses
+    if (this.opts?.sampleRate !== 16000) gains.push(g); // only the playback context's gains: the ones the kept recording uses
     return g;
   }
   createMediaStreamDestination() {

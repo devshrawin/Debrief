@@ -6,6 +6,7 @@ import { fmtDay } from './datefmt.js';
 import { attributeMixed } from './mixer.js';
 import { mountEditor } from './mdedit.js';
 import { modal } from './modal.js';
+import { stripReview } from './actions.js';
 import { getSettings, setSetting, getVoices, saveVoices, llmReady, getEmailNames, getMeeting, getMeetingMeta, saveMeeting, patchMeeting as patchStored, deleteMeetingAndStop, fmtTime, normalizeFormat } from './store.js';
 import { createJobRunner, labeledLinesFor, nameCtxFor, wantTranscript as wantT, ensureInvited as ensureInvitedFor, rememberEmailNames as rememberNamesFor, ensureAttendees as ensureAttendeesFor, retryPendingAudio, emailMinutes, shareMinutes, shareFailureText, transcriptGaps } from './jobs.js';
 import { ACTIVE, isActive, STALE_MS } from './jobstate.js';
@@ -115,7 +116,19 @@ function renderMeta() {
   $('title').value = meeting.title;
   fitTitle();
   document.title = `${meeting.title} · Debrief`;
-  paintCarried(meeting);
+  paintCarried(meeting, { detach: detachCarry, attach: attachCarry });
+}
+
+// The earlier meeting's actions were pulled into these minutes by mistake (wrong series, or just noise): take the section
+// out, remember it for this meeting so a rewrite does not bring it back. The earlier meeting is not touched.
+async function detachCarry() {
+  await patchMeeting({ carryOff: true, carriedFrom: null, mom: stripReview(meeting.mom || '') });
+  renderMom();
+  renderMeta();
+}
+async function attachCarry() {
+  await patchMeeting({ carryOff: false });
+  renderMeta();
 }
 
 // Status chips under the title: emailed, the model that wrote the minutes, speech-to-text, completeness check.

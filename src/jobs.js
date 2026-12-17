@@ -260,7 +260,7 @@ const dateOf = (ms) => (Number.isFinite(ms) ? new Date(ms).toLocaleDateString('e
 // Best effort: anything missing or failing here means "no carry", never a failed job.
 // A rewrite of the same minutes still lists the actions this meeting closed earlier (doneBy), so its table does not shrink.
 async function prepareCarry(meeting, settings, io) {
-  if (settings.actionCarry === false || typeof io.listMeetingMetas !== 'function') return null;
+  if (settings.actionCarry === false || meeting.carryOff || typeof io.listMeetingMetas !== 'function') return null; // carryOff: the person stopped this meeting reviewing an earlier one's actions
   const typeOf = (m) => pickType(settings.meetingTypes, m);
   const metas = await io.listMeetingMetas({ counts: [] });
   const prev = previousInSeries(meeting, metas, typeOf);

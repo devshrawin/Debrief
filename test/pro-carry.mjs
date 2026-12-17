@@ -77,11 +77,11 @@ await test('carry: the open actions go to the model, the previous meeting is upd
 
 await test('carry: a rewrite does not double-apply, keeps the table, and never flips a done action back', async () => {
   seed();
-  await go(gen([{ id: 'a1x', status: 'done' }, { id: 'a2y', status: 'open' }]));
+  await go(gen([{ id: 'a1x', status: 'done', note: 'sent' }, { id: 'a2y', status: 'open' }]));
   const doneAt = (await getMeeting('p1')).items.actions[0].doneAt;
   asked.length = 0;
   // the second run says "open" for the action the first run closed
-  await go(gen([{ id: 'a1x', status: 'open', note: 'again?' }, { id: 'a2y', status: 'done' }]), { force: true, reread: true });
+  await go(gen([{ id: 'a1x', status: 'open', note: 'again?' }, { id: 'a2y', status: 'done', note: 'booked' }]), { force: true, reread: true });
   assert.match(asked[0], /\[id: a1x\]/, 'the action closed by this meeting is still listed on a rewrite');
   const p = await getMeeting('p1');
   assert.equal(statusOf(p, 'a1x'), 'done');
@@ -122,7 +122,7 @@ await test('carry: no open actions, no series, a newer meeting, or the setting o
 await test('carry: the same meeting type counts as a series even when the titles differ', async () => {
   seed({ settings: { meetingTypes: [{ id: 'cadence', name: 'Cadence', match: 'cadence' }] }, prev: { title: 'Cadence call A' }, cur: { title: 'Kerala cadence' } });
   asked.length = 0;
-  await go(gen([{ id: 'a1x', status: 'done' }]));
+  await go(gen([{ id: 'a1x', status: 'done', note: 'sent' }]));
   assert.match(asked[0], /Cadence call A/);
 });
 
@@ -131,7 +131,7 @@ await test('carry: a store that cannot list meetings (the offscreen document bef
     seed();
     asked.length = 0;
     useStore({ listMeetingMetas: broken });
-    await go(gen([{ id: 'a1x', status: 'done' }]));
+    await go(gen([{ id: 'a1x', status: 'done', note: 'sent' }]));
     const m = await getMeeting('m1');
     assert.equal(m.job.state, 'done');
     assert.match(m.mom, /Print the agenda/);
@@ -144,7 +144,7 @@ await test('carry: a failure while updating the earlier meeting does not fail th
   seed();
   const log = [];
   useStore({ appendMeeting: async (id, list, items) => { log.push([id, list, items]); return true; } });
-  const r = runner(gen([{ id: 'a1x', status: 'done' }]), { patchMeeting: async (id, f) => { if (id === 'p1') throw new Error('disk full'); return patchMeeting(id, f); } });
+  const r = runner(gen([{ id: 'a1x', status: 'done', note: 'sent' }]), { patchMeeting: async (id, f) => { if (id === 'p1') throw new Error('disk full'); return patchMeeting(id, f); } });
   r.run('m1', { force: true });
   await r.whenIdle();
   const m = await getMeeting('m1');
