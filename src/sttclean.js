@@ -222,7 +222,10 @@ export function latinShare(text) {
   return all ? latin / all : 0;
 }
 export const letterCount = (text) => [...String(text || '')].filter((ch) => LETTER.test(ch)).length;
-export const looksTransliterated = (text) => letterCount(text) >= 400 && latinShare(text) < 0.03;
+// Letters that are not Latin: Malayalam, Hindi and the rest. A re-read that has lost most of these has translated the speech.
+export const nonLatinCount = (text) => [...String(text || '')].filter((ch) => LETTER.test(ch) && !/[A-Za-z]/.test(ch)).length;
+export const keepsOtherScripts = (first, alt, floor = 0.3) => nonLatinCount(alt) >= nonLatinCount(first) * floor;
+export const looksTransliterated =(text) => letterCount(text) >= 400 && latinShare(text) < 0.03;
 
 // ---- spelling hints ----------------------------------------------------------------------------------
 const NOT_A_NAME = /^(?:open in new window|backgrounds? and effects|captions?|present now|chat with everyone|raise hand|leave call|turn (?:on|off) .*|more options.*|you can.*|pin|unpin|mute|unmute)$/i;

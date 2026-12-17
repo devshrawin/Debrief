@@ -622,16 +622,21 @@ export function afterMinutes(root) {
 
 // ---- 4. carried actions, 5. screen notes, 6. warnings ----------------------------------------------------------------
 
-export function paintCarried(meeting) {
+// `on` = { detach(), attach() } from the page: stop / start again reviewing the earlier meeting's actions for THIS meeting.
+export function paintCarried(meeting, on = {}) {
   const box = $('carried');
   if (!box) return;
   const from = meeting.carriedFrom;
   const ok = from && typeof from.id === 'string' && from.id;
-  box.classList.toggle('hidden', !ok);
-  if (!ok) return;
+  box.classList.toggle('hidden', !ok && !meeting.carryOff);
+  if (!ok && !meeting.carryOff) return;
+  if (!ok) {
+    box.replaceChildren('Not reviewing actions from an earlier meeting. ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Review them again', onclick: () => on.attach?.() }), ' (applies the next time the minutes are written)');
+    return;
+  }
   const when = Number.isFinite(from.at) ? fmtDay(from.at) : '';
   const a = el('a', { href: `mom.html?id=${encodeURIComponent(from.id)}`, textContent: [from.title || 'an earlier meeting', when].filter(Boolean).join(', ') });
-  box.replaceChildren('Reviews open actions from ', a);
+  box.replaceChildren('Reviews open actions from ', a, '. Not the right meeting? ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Stop reviewing them here', onclick: () => on.detach?.() }));
 }
 
 // A transcript row for a note about the shared screen: quieter than speech, and not nameable.

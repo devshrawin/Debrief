@@ -84,8 +84,8 @@ export function structuredUser(meeting, settings, notes, ctx = {}) {
 }
 
 const CARRY_ASK = {
-  structured: 'Add one more key to the JSON: "previous": [{ "id": "<the id given above>", "status": "done" | "open" | "not mentioned", "note": "what was said, in a few words" }], one entry for each item listed above. Use "done" only when the meeting reported it as finished.',
-  classic: 'Write a "## Previous Action Items" section right after the Summary, with the table | # | Action | Owner | Due | Status |. Use the item\'s number from the list above in the # column and exactly one of Done, Open or Not mentioned in Status. Use Done only when the meeting reported it as finished.',
+  structured: 'Add one more key to the JSON: "previous": [{ "id": "<the id given above>", "status": "done" | "open" | "not mentioned", "note": "what was said, in a few words" }], one entry for each item listed above. Use "done" only when the meeting reported it as finished, and always give the note. These items are background from an EARLIER meeting, not things said in this one: never put them in the summary, discussion, decisions or action items unless this meeting itself raised them again, and judge each only by what the transcript below says.',
+  classic: 'Write a "## Previous Action Items" section right after the Summary, with the table | # | Action | Owner | Due | Status |. Use the item\'s number from the list above in the # column and exactly one of Done, Open or Not mentioned in Status. Use Done only when the meeting reported it as finished. These items are background from an EARLIER meeting, not things said in this one: never put them in the summary, discussion, decisions or action items unless this meeting itself raised them again, and judge each only by what the transcript below says.',
 };
 
 export function carryPrompt(carry, engine = 'structured') {

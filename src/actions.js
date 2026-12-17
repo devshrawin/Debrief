@@ -93,9 +93,27 @@ export function normalizeReview(raw, open) {
     const id = byId.get(ref) || (/^\d+$/.test(ref) ? open?.[Number(ref) - 1]?.id : undefined);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, status: normStatus(r.status), note: oneLine(r.note ?? r.comment).slice(0, 300) });
+    const note = oneLine(r.note ?? r.comment).slice(0, 300);
+    let status = normStatus(r.status);
+    // The JSON engine asks for a note with every answer. "Done" with no word of what was said is a guess: an earlier meeting's
+    // action is never closed on a guess (the classic table has no note column, so it is not held to this).
+    if (status === 'done' && ('note' in r || 'comment' in r) && !note) status = 'open';
+    out.push({ id, status, note });
   }
   return out;
+}
+
+// The "## Previous Action Items" section cut out of minutes (up to the next heading), for a meeting that stops reviewing them.
+export function stripReview(md) {
+  const lines = String(md || '').split(/\r?\n/);
+  const out = [];
+  let skip = false;
+  for (const l of lines) {
+    if (/^##\s+Previous Action Items\s*$/i.test(l)) { skip = true; continue; }
+    if (skip && /^#{1,3}\s/.test(l)) skip = false;
+    if (!skip) out.push(l);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
@@ -105,7 +123,16 @@ export function reviewSection(prevOpen, statuses) {
   if (!prevOpen?.length) return '';
   const map = new Map((Array.isArray(statuses) ? statuses : Object.entries(statuses || {}).map(([id, status]) => ({ id, status }))).map((s) => [s.id, normStatus(s.status)]));
   const L = ['## Previous Action Items', '| # | Action | Owner | Due | Status |', '|---|--------|-------|-----|--------|'];
-  prevOpen.forEach((a, i) => L.push(`| ${i + 1} | ${cell(a.text)} | ${cell(a.owner) || 'Not stated'} | ${cell(a.due) || 'Not stated'} | ${LABEL[map.get(a.id) || 'not mentioned']} |`));
+  // Only the ones this meeting spoke about get a row. Listing every old action as "Not mentioned" buried the minutes in
+  // the earlier meeting's list; they are counted in one line instead, and stay open on the earlier meeting.
+  let quiet = 0;
+  prevOpen.forEach((a, i) => {
+    const st = map.get(a.id) || 'not mentioned';
+    if (st === 'not mentioned') { quiet++; return; }
+    L.push(`| ${i + 1} | ${cell(a.text)} | ${cell(a.owner) || 'Not stated'} | ${cell(a.due) || 'Not stated'} | ${LABEL[st]} |`);
+  });
+  if (quiet === prevOpen.length) return `## Previous Action Items\nNone of the ${quiet} open action${quiet === 1 ? '' : 's'} from the earlier meeting came up in this one.`;
+  if (quiet) L.push('', `_${quiet} other open action${quiet === 1 ? '' : 's'} from the earlier meeting ${quiet === 1 ? 'was' : 'were'} not mentioned._`);
   return L.join('\n');
 }
 

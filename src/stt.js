@@ -8,7 +8,7 @@ class SttError extends Error {
 }
 
 import { geminiFetch, modelChain, usable, allExhausted, isCooling } from './gemini.js';
-import { cleanTranscript, cleanTerms, latinShare, looksTransliterated } from './sttclean.js';
+import { cleanTranscript, cleanTerms, latinShare, looksTransliterated, keepsOtherScripts } from './sttclean.js';
 import { isLoopNoise, cutLoops } from './noise.js';
 import { errorDetail, DEFAULTS } from './store.js';
 import { record } from './usage.js';
@@ -165,7 +165,7 @@ async function geminiCall(wav, s, model) {
     const body = (generationConfig) => ({
       contents: [{
         role: 'user',
-        parts: [{ text: `Transcribe this meeting audio exactly as spoken. ${lang(s).hint} Write English words in English letters (never in Devanagari), Hindi in Devanagari, Malayalam in Malayalam script. ${terms.length ? `These names and terms may be spoken, spell them exactly like this: ${terms.join(', ')}. ` : ''}Output ONLY the words that were said, as plain running text. Do not explain, do not think out loud, do not list rules or timestamps, do not write speaker names or labels, do not repeat anything. If there is no intelligible speech, output nothing.` }, ...parts],
+        parts: [{ text: `Transcribe this meeting audio exactly as spoken. NEVER translate: every word stays in the language it was spoken in, so Malayalam speech is written in Malayalam script and Hindi speech in Devanagari, even when the rest of the meeting is in English. ${lang(s).hint} Write English words in English letters (never in Devanagari), Hindi in Devanagari, Malayalam in Malayalam script. ${terms.length ? `These names and terms may be spoken, spell them exactly like this: ${terms.join(', ')}. ` : ''}Output ONLY the words that were said, as plain running text. Do not explain, do not think out loud, do not list rules or timestamps, do not write speaker names or labels, do not repeat anything. If there is no intelligible speech, output nothing.` }, ...parts],
       }],
       ...(Object.keys(generationConfig).length ? { generationConfig } : {}),
     });
@@ -207,7 +207,9 @@ async function preferEnglishLetters(first, wav, s) {
   for (const m of await usable(modelChain(s.geminiModel))) {
     try {
       const alt = await geminiCall(wav, s, m);
-      return latinShare(alt) >= 0.12 && alt.length >= first.length * 0.5 ? alt : first;
+      // an English translation of the whole passage also has Latin letters and a fair length: it is taken only when most of the
+      // Malayalam / Hindi words are still in their own letters
+      return latinShare(alt) >= 0.12 && alt.length >= first.length * 0.5 && keepsOtherScripts(first, alt) ? alt : first;
     } catch {}
   }
   return first;

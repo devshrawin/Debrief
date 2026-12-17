@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3 — 2026-12-17
+- Fix: speech in Malayalam or Hindi could come out as an English translation in the transcript. The second read that fixes English words written in Malayalam letters is now used only if most of the Malayalam/Hindi stays in its own script, and the speech prompt says never to translate.
+- Fix: open actions from an earlier meeting no longer clutter new minutes. Only the actions the meeting spoke about get a row; the rest are counted in one line. An action is closed on the earlier meeting only when the model gives a note saying what was said, and the prompt says those items are background, not things said in this meeting.
+- New: on the minutes page, "Stop reviewing them here" removes the Previous Action Items section from that meeting and keeps it from coming back on a rewrite ("Review them again" undoes it). The earlier meeting is untouched.
+
 ## 1.4.2 — 2026-12-07
 - Fix: the meeting audio you hear while Debrief records could crackle. The playback path now runs at the tab audio's own sample rate with a middle-sized buffer, so it no longer resamples on the fly or underruns when the page is busy.
 
