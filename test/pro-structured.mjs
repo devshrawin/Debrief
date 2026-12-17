@@ -486,7 +486,7 @@ await test('carry (classic): the model is told to write the section, and its sta
 // ---------------- actions.js ----------------
 await test('actions: seriesKey prefers the type, then the Meet code, then the title without dates; generic titles have no series', () => {
   assert.equal(X.seriesKey({ title: 'x', url: 'https://meet.google.com/abc-defg-hij' }, { id: 'cadence' }), 'type:cadence');
-  assert.equal(X.seriesKey({ title: 'Anything', url: 'https://meet.google.com/abc-defg-hij?authuser=1' }), 'meet:abc-defg-hij');
+  assert.equal(X.seriesKey({ title: 'Anything', url: 'https://meet.google.com/abc-defg-hij?authuser=1' }), 'meet:abc-defg-hij:anything'); // a room counts together with its title: one personal link holds unrelated meetings
   assert.equal(X.seriesKey({ title: 'Kerala UR - Cadence Call 12 Oct' }), X.seriesKey({ title: 'kerala ur cadence call (3 Nov 2026)' }));
   assert.equal(X.seriesKey({ title: 'Weekly Sync #14' }), 'title:weekly sync');
   for (const t of ['', 'Untitled meeting', 'Meeting', 'Meeting 4', undefined, 'Google Meet']) assert.equal(X.seriesKey({ title: t }), null, String(t));

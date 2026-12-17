@@ -16,16 +16,17 @@ const GENERIC_TITLE = /^(untitled( meeting)?|meeting|new meeting|instant meeting
 export function seriesKey(meeting, meetingType) {
   if (meetingType?.id) return `type:${meetingType.id}`;
   const code = meetCodeOf(meeting?.url);
-  if (code) return `meet:${code}`;
   const title = String(meeting?.title || '')
     .toLowerCase()
-    .replace(new RegExp(`\\b(${MONTHS.join('|')})[a-z]*\\b`, 'g'), ' ')
+    .replace(new RegExp(`\\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\\b`, 'g'), ' ')
     .replace(/\d+/g, ' ')
     .replace(/[^\p{L}\p{M}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!title || GENERIC_TITLE.test(title)) return null;
-  return `title:${title}`;
+  const named = title && !GENERIC_TITLE.test(title);
+  // A reused room (a personal link) holds unrelated meetings: the room counts only together with the title.
+  if (code) return named ? `meet:${code}:${title}` : `meet:${code}`;
+  return named ? `title:${title}` : null;
 }
 
 // The newest earlier meeting of the same series, at most SERIES_WINDOW_DAYS before this one. typeOf(meeting) -> type or null.
@@ -39,7 +40,7 @@ export function previousInSeries(meeting, metas, typeOf = () => null) {
     if (meeting.startedAt - m.startedAt > SERIES_WINDOW_DAYS * DAY) continue;
     if (seriesKey(m, typeOf(m)) !== key) continue;
     if (!best || m.startedAt > best.startedAt) best = m;
-    if (m.items?.actions?.length && (!bestWithActions || m.startedAt > bestWithActions.startedAt)) bestWithActions = m;
+    if (openActions(m.items).length && (!bestWithActions || m.startedAt > bestWithActions.startedAt)) bestWithActions = m;
   }
   return bestWithActions || best;
 }

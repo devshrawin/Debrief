@@ -18,7 +18,7 @@ import { chosenLanguages, languagesOf, languageHint, geminiCodes, singleLanguage
 const DEFAULT_STT_PROMPT = DEFAULTS.sttPrompt;
 
 // every key the settings hold: they are blanked out of error text before it is stored
-const secretsOf = (s) => [s?.sttKey, s?.sarvamKey, s?.deepgramKey, s?.geminiKey, s?.geminiKey2, ...(s?.geminiBackups || [])].filter(Boolean);
+const secretsOf = (s) => [s?.sttKey, s?.sarvamKey, s?.deepgramKey, s?.geminiKey, s?.geminiKey2, s?.anthropicKey, s?.oaKey, ...(s?.geminiBackups || [])].filter(Boolean);
 
 async function check(res, provider, s) {
   if (res.ok) return res.json();
@@ -95,9 +95,12 @@ export const _resetVerbose = () => NO_VERBOSE.clear();
 async function openaiCompat(wav, s) {
   const base = s.sttBase.replace(/\/+$/, '');
   const chosen = chosenLanguages(s);
+  // The language sentence is always sent (also on automatic), and goes last: Whisper keeps the END of a long prompt, so a long
+  // name list must not push it out.
+  const langs = languagesOf(s);
   const only = singleLanguage(chosen || []);
-  const lead = chosen && s.sttPrompt === DEFAULT_STT_PROMPT ? `${joinNames(chosen)} office meeting. ${languageHint(chosen)}` : s.sttPrompt;
-  const prompt = [lead, sttTerms(s).length ? `Names: ${sttTerms(s).join(', ')}.` : ''].filter(Boolean).join(' ');
+  const lead = s.sttPrompt === DEFAULT_STT_PROMPT ? `${joinNames(langs)} office meeting. ${languageHint(langs)}` : `${s.sttPrompt} ${languageHint(langs)}`.trim();
+  const prompt = [sttTerms(s).length ? `Names: ${sttTerms(s).slice(0, 40).join(', ')}.` : '', lead].filter(Boolean).join(' ');
   const call = async (format) => {
     const fd = new FormData();
     fd.append('file', wav, 'chunk.wav');

@@ -636,7 +636,7 @@ export function paintCarried(meeting, on = {}) {
   }
   const when = Number.isFinite(from.at) ? fmtDay(from.at) : '';
   const a = el('a', { href: `mom.html?id=${encodeURIComponent(from.id)}`, textContent: [from.title || 'an earlier meeting', when].filter(Boolean).join(', ') });
-  box.replaceChildren('Reviews open actions from ', a, '. Not the right meeting? ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Stop reviewing them here', onclick: () => on.detach?.() }));
+  box.replaceChildren('Reviews open actions from ', a, on.off ? '. (Reviewing is off in Settings, so a rewrite will not do it again.) ' : '. Not the right meeting? ', el('button', { type: 'button', className: 'linkbtn', textContent: 'Stop reviewing them here', onclick: () => on.detach?.(), disabled: !!on.busy, title: on.busy ? 'Available when the minutes are written.' : '' }));
 }
 
 // A transcript row for a note about the shared screen: quieter than speech, and not nameable.
