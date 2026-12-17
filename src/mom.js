@@ -116,19 +116,33 @@ function renderMeta() {
   $('title').value = meeting.title;
   fitTitle();
   document.title = `${meeting.title} · Debrief`;
-  paintCarried(meeting, { detach: detachCarry, attach: attachCarry });
+  paintCarried(meeting, { detach: detachCarry, attach: attachCarry, off: settings?.actionCarry === false, busy: jobBusy });
 }
 
 // The earlier meeting's actions were pulled into these minutes by mistake (wrong series, or just noise): take the section
 // out, remember it for this meeting so a rewrite does not bring it back. The earlier meeting is not touched.
 async function detachCarry() {
-  await patchMeeting({ carryOff: true, carriedFrom: null, mom: stripReview(meeting.mom || '') });
+  if (jobBusy) return; // a rewrite in progress would write the section straight back
+  if (editing) setEditing(false); // saves what is typed first, so the editor never holds the old text
+  // actions this meeting closed on the earlier one (it was the wrong meeting) are opened again there
+  const from = meeting.carriedFrom?.id;
+  if (from) {
+    try {
+      const prev = await getMeetingMeta(from, { counts: [] });
+      for (const a of prev?.items?.actions || []) if (a.status === 'done' && a.doneBy === id) await setActionDone(from, a.id, false);
+    } catch {}
+  }
+  const mom = stripReview(meeting.mom || '');
+  const edited = mom !== (meeting.mom || '') ? { mom, editedAt: Date.now() } : {}; // it differs from what may have been emailed
+  await patchMeeting({ carryOff: true, carriedFrom: null, ...edited });
   renderMom();
   renderMeta();
+  paintMailButton();
 }
 async function attachCarry() {
   await patchMeeting({ carryOff: false });
   renderMeta();
+  $('mailStatus').textContent = 'Open actions from the earlier meeting will be reviewed the next time the minutes are written.';
 }
 
 // Status chips under the title: emailed, the model that wrote the minutes, speech-to-text, completeness check.
@@ -1165,6 +1179,7 @@ async function fixName(wrong, right, remember) {
     $('fixMsg').textContent = 'Enter both names.';
     return;
   }
+  if (editing) setEditing(false); // an open editor would keep the old text and refuse to save over the corrected one
   const latest = await getMeeting(id);
   if (!latest) return meetingGone(); // deleted in another tab: nothing to fix, and nothing is written back
   for (const seg of latest.segments) seg.text = replaceWord(seg.text, wrong, right);

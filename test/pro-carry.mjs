@@ -72,7 +72,7 @@ await test('carry: the open actions go to the model, the previous meeting is upd
   assert.equal(statusOf(p, 'a2y'), 'open');
   assert.ok(p.items.actions[0].doneAt);
   assert.equal(p.mom, '## old', 'nothing else on the previous meeting changed');
-  assert.equal(p.carriedFrom, undefined);
+  assert.ok(p.carriedFrom == null);
 });
 
 await test('carry: a rewrite does not double-apply, keeps the table, and never flips a done action back', async () => {
@@ -114,7 +114,7 @@ await test('carry: no open actions, no series, a newer meeting, or the setting o
     assert.equal(m.job.state, 'done', name);
     assert.match(m.mom, /Print the agenda/, name);
     assert.doesNotMatch(asked[0], /Open action items/, name);
-    assert.equal(m.carriedFrom, undefined, name);
+    assert.ok(m.carriedFrom == null, name);
     assert.doesNotMatch(m.mom, /Previous Action Items/, name);
   }
 });

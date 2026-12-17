@@ -59,7 +59,7 @@ const KEY_FOR = { sttBase: 'sttKey', oaBase: 'oaKey', emailWebhook: 'emailSecret
 // Keys that are only taken from a file when the person ticks 'apiKeys' (the ones tied to a server address included).
 const FILE_KEYS = ['geminiKey', 'geminiBackups', 'sarvamKey', 'deepgramKey', 'anthropicKey', 'oaKey', 'sttKey', 'emailSecret'];
 const URL_SETTINGS = ['sttBase', 'oaBase', 'webhookUrl', 'emailWebhook', 'voiceModelUrl'];
-export const UI_PREFS = ['uiTheme', 'uiMotion', 'uiSolid', 'uiEffects', 'uiPanel'];
+export const UI_PREFS = ['uiTheme', 'uiMotion', 'uiSolid', 'uiEffects', 'uiPanel', 'uiSize'];
 export const LIMITS = { meetings: 5000, string: 20 * 1024 * 1024, voices: 1000 };
 const ID = /^m\d{10,16}$/;
 

@@ -386,13 +386,20 @@ export async function writeAndStore({ id, meeting, settings, reread = false, sig
   // whatever else writeMinutes returns to keep with the minutes (the extracted facts, structured items) is saved with them;
   // only these names, so nothing unexpected (and never a transcript list) is written by accident
   const keep = Object.fromEntries(SAVED_WITH_MINUTES.filter((k) => written[k] !== undefined && written[k] !== null).map((k) => [k, written[k]]));
-  const carriedFrom = prep ? { carriedFrom: { id: prep.prev.id, title: prep.prev.title || '', at: prep.prev.startedAt } } : {};
+  // carryOff is read again from the store: the person may have pressed "Stop reviewing them here" while this was being written.
+  // The earlier meeting is named only when the review really ran (the organisation template does not carry), and cleared when nothing was carried.
+  let stopped = false;
+  try {
+    stopped = !!(await (io.getMeetingMeta ? io.getMeetingMeta(id, { counts: [] }) : io.getMeeting?.(id)))?.carryOff;
+  } catch {}
+  const carried = prep && !stopped && Array.isArray(written.review);
+  const carriedFrom = { carriedFrom: carried ? { id: prep.prev.id, title: prep.prev.title || '', at: prep.prev.startedAt } : null };
   const fields = { mom: text, editedAt: null, model: modelLabel(settings), ...keep, ...carriedFrom };
   // notes and attendees go back only if this job changed them: an edit made while the minutes were written is not overwritten with the copy read at the start
   if (JSON.stringify(meeting.notes ?? null) !== notes0) fields.notes = meeting.notes;
   if (JSON.stringify(meeting.attendees ?? null) !== attendees0) fields.attendees = meeting.attendees;
   if (!(await storeMinutes(id, meeting, fields, patch, io))) return { text, stats, deleted: true }; // deleted meanwhile: the earlier meeting is left alone too
-  if (prep && written.review?.length) {
+  if (prep && !stopped && written.review?.length) {
     try {
       await applyCarry(meeting, prep, written.review, io);
     } catch (e) {

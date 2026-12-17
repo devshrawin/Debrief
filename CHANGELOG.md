@@ -5,6 +5,8 @@
 - Fix: open actions from an earlier meeting no longer clutter new minutes. Only the actions the meeting spoke about get a row; the rest are counted in one line. An action is closed on the earlier meeting only when the model gives a note saying what was said, and the prompt says those items are background, not things said in this meeting.
 - New: on the minutes page, "Stop reviewing them here" removes the Previous Action Items section from that meeting and keeps it from coming back on a rewrite ("Review them again" undoes it). The earlier meeting is untouched.
 
+- Audit fixes: a reused Meet room only counts as a series together with the same title; meeting-type words match whole words; the earlier meeting with open actions is the one carried; the carried-from note clears when nothing is carried and is not shown when the template format does not review; "Stop reviewing" waits for a running rewrite, closes the editor first, and reopens actions that meeting closed on the earlier one; speech after a short opener ("Okay team. …") is no longer cut as model thinking; a time range at the start of speech is no longer dropped as a note; Whisper/Groq always get the language sentence (also on automatic), placed last; Stop during a slow start is no longer lost; a stop cut off by the worker restarting is finished instead of blocking every new start; backups keep the Page size choice; provider keys are redacted from more error text.
+
 ## 1.4.2 — 2026-12-07
 - Fix: the meeting audio you hear while Debrief records could crackle. The playback path now runs at the tab audio's own sample rate with a middle-sized buffer, so it no longer resamples on the fly or underruns when the page is busy.
 

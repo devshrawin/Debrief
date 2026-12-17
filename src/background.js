@@ -374,14 +374,25 @@ try {
 purgeKeptAudio().catch(() => {});
 
 let starting = false;
+let startDone = null; // settles when the start in progress has finished: a Stop pressed meanwhile waits for it
 // When the worker wakes: a recorder left running without a state is stopped (a little later, so a start that woke the worker is not mistaken for one).
-setTimeout(() => reconcileOffscreen().catch(() => {}), 3000)?.unref?.();
+setTimeout(() => {
+  reconcileOffscreen().catch(() => {});
+  // a stop that was cut off when the worker died: finished here, so it never blocks the next start
+  (async () => {
+    const st = await getState();
+    if (!st.recording || starting || stopping) return;
+    if (st.stopping) await stop({ background: true });
+  })().catch(() => {});
+}, 3000)?.unref?.();
 async function start(msg) {
   // The popup button and the keyboard shortcut can both fire while the microphone prompt is open.
   if (starting) return { ok: false, error: 'A recording is already starting.' };
   starting = true;
+  const run = startInner(msg);
+  startDone = run.catch(() => {});
   try {
-    return await startInner(msg);
+    return await run;
   } finally {
     starting = false;
   }
@@ -531,6 +542,7 @@ let stopping = null;
 function stop(opts = {}) {
   // Popup click, tab close, and track-ended can all fire; only stop once.
   stopping ||= (async () => {
+    if (starting && startDone) await startDone; // Stop during a start (the voice model loading, the mic prompt): it would find nothing recording yet and be dropped
     let st;
     await mutateState((cur) => {
       st = cur;

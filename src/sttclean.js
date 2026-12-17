@@ -43,7 +43,7 @@ export function stripThinking(text) {
   const before = t.slice(0, first).trim().replace(/["“”]+$/, '').trim();
   // The thinking of a model is the first thing it writes: the leak starts in the first sentence of the piece. A conversation
   // opener before it ("Okay team. Let's check the dashboard first.") means the "marker" is a person speaking.
-  const atStart = !/[.!?।]\s/.test(before) && wordsIn(before) <= 6;
+  const atStart = !/[.!?।]/.test(before) && wordsIn(before) <= 6;
   // Kinds of marker packed close together (within ~300 characters of each other), counted from the first start.
   const hits = LEAK_KINDS.map((re) => {
     const g = new RegExp(re.source, re.flags.replace('g', '') + 'g');
@@ -108,7 +108,7 @@ function balanceQuotes(text) {
 // These sit on lines of their own, sometimes with the real words glued to the end of the last one.
 const NOTE_LINE = [
   /^\s*(?:[-*•]\s+)?(?:Silent audio track|Output:|Analy[sz]e the audio|Keywords? to check|(?:Malayalam |Hindi )?transcription check|English context with|Audio (?:analysis|summary|breakdown))/i,
-  /^\s*(?:[-*•]\s+)?\d{1,2}:\d{2}(?::\d{2})?\s*[-–]\s*\d{1,2}:\d{2}/, // "00:48 - 01:00: ..." a breakdown by time
+  /^\s*(?:[-*•]\s+)?\d{1,2}:\d{2}(?::\d{2})?\s*[-–]\s*\d{1,2}:\d{2}(?::\d{2})?\s*:/, // "00:48 - 01:00: ..." a breakdown by time
   /^\s*[-*•]\s+["“]/, // a bullet that quotes speech (the same words follow as plain text)
   /^\s*(?:[-*•]\s+)?(?:Part of speech context|Ensure correct spelling)/i, // the model reading its own instructions back: "Part of speech context indicates:", "Ensure correct spelling and mixed-language separation as spoken:"
   /^\s*(?:[-*•]\s+)?(?:Speaker \d+|(?:Fe)?male(?: voice| speaker)?(?: \d)?)\s*(?:\([^)]*\))?\s*:\s*["“][^"”]*["”]\s*\([^)]*\)\s*$/i, // Female 1: "ധന്യ" (Dhanya?)  a quote with its romanised gloss
