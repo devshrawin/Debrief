@@ -87,10 +87,12 @@ function pump() {
 
 // fresh: [{ index, row }] from LiveStore.add. A line that belongs before what is already drawn is put in its place.
 function show(fresh) {
-  for (const { index, row } of fresh) {
-    if (index < next) {
+  // the last first, so the row each one goes before is already on the page
+  for (const { row } of [...fresh].sort((a, b) => store.rows.indexOf(b.row) - store.rows.indexOf(a.row))) {
+    const index = store.rows.indexOf(row);
+    const before = els.get(store.rows[index + 1]?.key);
+    if (before) {
       $('empty')?.remove();
-      const before = els.get(store.rows[index + 1].key);
       log.insertBefore(makeRow(row, store.rows[index - 1]), before);
       next++;
       const after = store.rows[index + 1];
