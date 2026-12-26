@@ -276,7 +276,7 @@ export function mountAsk(root, opts) {
         },
       });
       fill(aEl, r.answer, r.sources, r.searchWords);
-      const entry = { q: question, a: r.answer, sources: r.sources.slice(0, 8), searchWords: r.searchWords || '', at: Date.now() };
+      const entry = { q: question, a: r.answer, sources: r.sources, searchWords: r.searchWords || '', at: Date.now() };
       history.push(entry);
       opts.onEntry?.(entry);
       setBusy('');
