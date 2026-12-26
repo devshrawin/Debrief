@@ -9,6 +9,9 @@ export function fmtDay(ms) {
   return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+// The time of day, as the computer's own setting writes it: the same on every page.
+export const fmtClock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
 // A due date written the same way when it can be read as a date; anything else ("next sprint", "Not stated") as written.
 // Only when the WHOLE cell is a date ("By end of week, 5 Dec" and "6 marketing tasks" stay as written).
 const MONW = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';

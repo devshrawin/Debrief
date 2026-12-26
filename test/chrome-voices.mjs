@@ -82,6 +82,24 @@ try {
   const dlg = await pg.evaluate(`(() => { const d = document.querySelector('dialog.dbmodal'); if (!d) return null; const r = d.getBoundingClientRect(); const s = d.querySelector('select'); return { open: d.open, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, options: s ? [...s.options].map((o) => o.textContent) : [] }; })()`);
   check('the merge dialog opens, centred, with the other voices to pick from', dlg && dlg.open && dlg.w > 280 && dlg.options.length === 3 && dlg.x > 0 && dlg.y > 0, JSON.stringify(dlg));
   if (process.env.SHOT) { const r = await send('Page.captureScreenshot', { format: 'png' }, pg.sessionId); writeFileSync(process.env.SHOT, Buffer.from(r.data, 'base64')); }
+  // a dialog with no title is named by its question, and so is the list in it
+  const axName = async (selector) => {
+    const { result } = await send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})` }, pg.sessionId);
+    const { nodes } = await send('Accessibility.getPartialAXTree', { objectId: result.objectId, fetchRelatives: false }, pg.sessionId);
+    return nodes[0]?.name?.value || '';
+  };
+  const merge = [await axName('dialog.dbmodal'), await axName('dialog.dbmodal select')];
+  check('the merge dialog and its list are named by the question', merge.every((n) => /^Merge Unnamed voice 1 into which voice\?/.test(n)), JSON.stringify(merge));
+  await pg.evaluate(`[...document.querySelectorAll('dialog.dbmodal button')].find((b) => b.textContent === 'Cancel').click()`);
+  await pg.evaluate(`[...document.querySelectorAll('#voiceList .voice-row .vacts > button')].find((b) => b.textContent === 'Name this voice').click()`);
+  await sleep(300);
+  const rename = [await axName('dialog.dbmodal'), await axName('dialog.dbmodal input')];
+  check('the rename dialog and its text box are named by the question', rename.every((n) => /^New name for Unnamed voice 1/.test(n)), JSON.stringify(rename));
+  await pg.evaluate(`[...document.querySelectorAll('dialog.dbmodal button')].find((b) => b.textContent === 'Cancel').click()`);
+  await pg.evaluate(`document.querySelector('#voiceList .voice-row .vacts button[aria-haspopup="menu"]').click()`);
+  await sleep(300);
+  await pg.evaluate(`[...document.querySelectorAll('#voiceList .menu button')].find((b) => /Merge into/.test(b.textContent)).click()`);
+  await sleep(300);
   // pick Unnamed voice 2 and merge
   await pg.evaluate(`const s = document.querySelector('dialog.dbmodal select'); s.value = [...s.options].find((o) => /Unnamed voice 2/.test(o.textContent)).value; [...document.querySelectorAll('dialog.dbmodal button')].find((b) => /Merge/.test(b.textContent)).click()`);
   await sleep(900);
@@ -144,7 +162,14 @@ try {
   const n0 = await mp.evaluate(`document.querySelectorAll('#nameList .namerow').length`);
   check('the minutes page offers the unnamed voice to name', n0 === 1, String(n0));
   check('U10 a voice with no kept clip shows no Play button (and says nothing was long enough, instead of offering to play it)', await mp.evaluate(`(() => { const r = document.querySelector('#nameList .namerow'); const p = [...r.querySelectorAll('button')].find((b) => /Play/.test(b.textContent)); return !!p && p.hidden && p.getClientRects().length === 0; })()`));
-  await mp.evaluate(`(() => { const r = document.querySelector('#nameList .namerow'); const i = r.querySelector('input'); i.value = 'Priya Nair'; r.querySelector('button.tinted').click(); })()`);
+  await mp.evaluate(`document.getElementById('tabSp').click()`);
+  const look = await mp.evaluate(`(() => { const r = document.querySelector('#nameList .namerow'); const a = r.querySelector('button.btn:not(.plain)'); const b = [...r.querySelectorAll('button')].find((x) => x.textContent === 'Remove'); return { radius: getComputedStyle(a).borderTopLeftRadius, save: a.offsetHeight, remove: b.offsetHeight }; })()`);
+  check('"Save name" looks like the other buttons of its row', look.radius === '999px' && look.save === look.remove, JSON.stringify(look));
+  await mp.evaluate(`[...document.querySelectorAll('#nameList .namerow button')].find((x) => x.textContent === 'Remove').click()`);
+  await sleep(300);
+  check('"Remove this voice?" starts on the safe choice', (await mp.evaluate(`document.activeElement?.textContent`)) === 'Keep it');
+  await mp.evaluate(`document.activeElement.click()`);
+  await mp.evaluate(`(() => { const r = document.querySelector('#nameList .namerow'); const i = r.querySelector('input'); i.value = 'Priya Nair'; r.querySelector('button.btn:not(.plain)').click(); })()`);
   await sleep(700);
   const askShown = await mp.evaluate(`!!document.querySelector('dialog.dbmodal') && /already has a voice/.test(document.querySelector('dialog.dbmodal').textContent)`);
   check('a name that already has a voice asks whether it is the same person (it used to just refuse)', askShown);

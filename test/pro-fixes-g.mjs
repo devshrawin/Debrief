@@ -170,7 +170,7 @@ await test('E7 date, time and serial cells of the organisation template carry a 
   assert.match(html, /<td class="amx-nw"[^>]*>(?:<b>)?18-Nov-26/);
   assert.match(html, /<td class="amx-nw"[^>]*>(?:<b>)?10:00 AM/);
   assert.match(html, /<th class="amx-nw"[^>]*>(?:<b>)?<span[^>]*>Sr\./);
-  assert.match(ext('mom.css'), /@media screen \{ @container minutes \(max-width: 660px\) \{[^@]*#mom \.amx \.amx-nw \{ white-space: nowrap;/);
+  assert.match(ext('mom.css'), /@media screen \{ @container minutes \(max-width: 660px\) \{[^@]*:is\(#mom, #mdPreview\) \.amx \.amx-nw \{ white-space: nowrap;/);
 });
 
 // ---- F1 an unnamed voice can be removed; F2 the live page follows the shared page layout ----

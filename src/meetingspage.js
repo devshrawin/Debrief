@@ -4,10 +4,10 @@ import './topnav.js';
 import { listMeetingMetas, getState, getSettings, sttReady, llmReady, deleteMeetingAndStop } from './store.js';
 import { meetingStatus, matchesMeeting, groupMeetings, openCount } from './meetingslogic.js';
 import { make } from './dom.js';
+import { fmtClock } from './datefmt.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { all: [], rec: {}, filter: 'all', armed: null };
-const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const dayText = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const TRASH = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
@@ -26,7 +26,7 @@ function rowEl(m) {
   const title = m.title || 'Untitled meeting';
   const open = make('a', { class: 'mt-open', href: url },
     make('span', { class: 'mt-title' }, title),
-    make('span', { class: 'mt-meta' }, [dayText(m.startedAt), clock(m.startedAt), lengthOf(m), people ? `${people} ${people === 1 ? 'person' : 'people'}` : ''].filter(Boolean).join(' · ')));
+    make('span', { class: 'mt-meta' }, [dayText(m.startedAt), fmtClock(m.startedAt), lengthOf(m), people ? `${people} ${people === 1 ? 'person' : 'people'}` : ''].filter(Boolean).join(' · ')));
   const side = make('div', { class: 'mt-side' },
     n ? make('a', { class: 'mt-acts', href: `mom.html?id=${encodeURIComponent(m.id)}#actions` }, `${n} open action${n === 1 ? '' : 's'}`) : null,
     make('span', { class: `badge ${st.tone}` }, st.label));

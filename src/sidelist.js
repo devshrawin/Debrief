@@ -2,9 +2,10 @@
 import { listMeetingMetas, getState } from './store.js';
 import { meetingStatus, matchesMeeting } from './meetingslogic.js';
 import { make } from './dom.js';
+import { fmtClock } from './datefmt.js';
 
 const $ = (id) => document.getElementById(id);
-const when = (t) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (t) => `${new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtClock(t)}`;
 
 export async function mountSideList(id) {
   let all = [];

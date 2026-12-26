@@ -47,7 +47,7 @@
   --control-h: 40px; --control-h-sm: 32px; --control-h-lg: 50px;
   --ease: cubic-bezier(.2,.7,.2,1); --dur: 160ms;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #0a0f16;
@@ -89,6 +89,8 @@
     --dye-a: #0e4a8a; --dye-b: #0f505c; --dye-c: #362f7a;
   }
 }
+/* The dark tokens are for the screen only: paper is white, so print keeps the light ones. */
+@media screen {
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0a0f16;
@@ -128,6 +130,7 @@
   --shadow-2: var(--rim), 0 12px 36px rgba(0, 0, 0, 0.42);
   --shadow-3: var(--rim), 0 24px 64px rgba(0, 0, 0, 0.6);
   --dye-a: #0e4a8a; --dye-b: #0f505c; --dye-c: #362f7a;
+}
 }
 
 /* ==========================================================================
@@ -215,7 +218,7 @@ a:hover { text-decoration-thickness: 2px; }
 .menu { position: relative; }
 .menu > summary { list-style: none; }
 .menu > summary::-webkit-details-marker { display: none; }
-.menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 220px; padding: 8px; background: var(--solid); border: 0; border-radius: 22px; box-shadow: var(--shadow-2); display: grid; gap: 1px; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 220px; max-width: calc(100vw - 16px); padding: 8px; background: var(--solid); border: 0; border-radius: 22px; box-shadow: var(--shadow-2); display: grid; gap: 1px; }
 .menu-list button, .menu-list a { display: flex; align-items: center; justify-content: flex-start; box-shadow: none; gap: 10px; height: 40px; padding: 0 12px; border: 0; background: none; border-radius: 14px; text-align: left; color: var(--text); text-decoration: none; cursor: pointer; font-size: 13.5px; }
 .menu-list button:hover, .menu-list a:hover { background: var(--surface-2); }
 .menu-list button.danger { color: var(--rec-text); }
@@ -450,6 +453,7 @@ body.welcome { min-height: 100vh; display: flex; flex-direction: column; }
 :root.glass-lite { --glass: none; --pane: color-mix(in srgb, var(--solid) 80%, transparent) !important; --read: color-mix(in srgb, var(--solid) 90%, transparent) !important; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root { --glass: none; --pane: var(--solid) !important; --read: var(--solid) !important; } html { background-image: none; } }
 @media print {
+  :root { color-scheme: light; }
   .backdrop { display: none; }
   html { background: #fff; }
   .card, .doc, .rows { background: #fff; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
