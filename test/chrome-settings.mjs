@@ -436,7 +436,8 @@ try {
     await sleep(500);
     caps = await wp.ev(`(() => { const k = [...document.querySelectorAll('kbd')]; return { n: k.length, texts: k.map((x) => x.textContent), joined: k.length ? k[0].parentElement.textContent : '' }; })()`);
   }
-  check('U10 the tour draws "Alt+Shift+M" as separate keycaps, not one wide one', caps.n >= 3 && caps.texts.every((t) => !t.includes('+')) && /Alt\+Shift\+M|Alt\+Shift\+K/.test(caps.joined), JSON.stringify(caps));
+  const mac = caps.n >= 1 && caps.texts.every((t) => /^[⌃⌥⇧⌘]+[A-Z]$/.test(t)); // Chrome on a Mac names a shortcut ⌥⇧M: symbols without "+", one keycap
+  check('U10 the tour draws "Alt+Shift+M" as separate keycaps, not one wide one', mac || (caps.n >= 3 && caps.texts.every((t) => !t.includes('+')) && /Alt\+Shift\+M|Alt\+Shift\+K/.test(caps.joined)), JSON.stringify(caps));
   await send('Target.closeTarget', { targetId: wp.targetId });
 
   // ---- 9. no page scrolls sideways, none logs an error ----
