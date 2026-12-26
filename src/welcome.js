@@ -53,8 +53,10 @@ const say = (el, text, kind, label) => {
 // Writes only the keys given, on top of what is stored now, so an older copy of the settings held by this
 // page can never overwrite changes made elsewhere.
 async function patch(obj) {
-  S = { ...S, ...obj };
   const { shareAutoFlag, ...clean } = obj; // shareAutoFlag is only a view of shareMode
+  // only what differs from what this page holds: an old tab must not write its stale values over newer ones
+  for (const [k, v] of Object.entries(clean)) if (JSON.stringify(v) === JSON.stringify(S[k])) delete clean[k];
+  S = { ...S, ...obj };
   await setSetting(clean);
 }
 // This page has one backup-key box: it is the first of the backup keys; any further ones (added in Settings) stay as they are.
