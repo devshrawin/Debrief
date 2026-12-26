@@ -1,6 +1,6 @@
 // "Check my setup": one list of what is ready, what is not, and why, to read or paste when something fails.
 // Nothing here prints a key, and nothing is sent anywhere except one harmless GET to your own mail relay.
-import { getSettings, getVoices, listMeetingMetas, getMeeting, getBlockedVoices } from './store.js';
+import { getSettings, getVoices, listMeetingMetas, getMeeting, getBlockedVoices, sttReady, llmReady } from './store.js';
 import { mailReady } from './mailer.js';
 import { summarize, parseLimits } from './usage.js';
 import { checkConfigured, summary as modelSummary } from './models.js';
@@ -9,12 +9,21 @@ const backupCount = (s) => (s.geminiBackups || []).filter(Boolean).length + (s.g
 const OK = '✓';
 const WARN = '!';
 const BAD = '✗';
+const SERVICE = { sarvam: 'Sarvam AI', deepgram: 'Deepgram', anthropic: 'Claude', openai: 'OpenAI-compatible server' };
 
 export async function runCheckup() {
   const rows = [];
   // `go` names the settings page that fixes a row; the page shows it as a button next to the row.
   const add = (level, title, detail = '', go = '', fixText = '') => rows.push({ level, title, detail, go, fixText });
   const s = await getSettings();
+
+  // the chosen services that are not Gemini (Gemini's key has its own row below)
+  const service = (provider, ready, title, page, fixText) => {
+    if (provider === 'gemini') return;
+    add(ready ? OK : BAD, title, `${SERVICE[provider] || provider}: ${ready ? 'set up' : provider === 'openai' ? 'the address or model is missing' : 'the key is missing'}`, page, fixText);
+  };
+  service(s.sttProvider, sttReady(s), 'Speech-to-text service', 'speech', 'Open Speech to text');
+  service(s.llmProvider, llmReady(s), 'Minutes service', 'minutes', 'Open Minutes');
 
   // keys and quota
   if (s.sttProvider === 'gemini' || s.llmProvider === 'gemini') {
@@ -24,7 +33,8 @@ export async function runCheckup() {
       const limits = { ...learnedLimits, ...parseLimits(s.usageLimits) };
       const today = summarize(usage, 1);
       const used = (m) => today.filter((x) => x.model === m).reduce((a, x) => a + x.req, 0);
-      for (const m of [s.sttGeminiModel, s.geminiModel].filter(Boolean)) {
+      const models = [s.sttProvider === 'gemini' && s.sttGeminiModel, s.llmProvider === 'gemini' && s.geminiModel].filter(Boolean);
+      for (const m of new Set(models)) {
         const lim = limits[m];
         if (!lim) add(OK, `Quota today: ${m}`, `${used(m)} request${used(m) === 1 ? "" : "s"} so far (limit not known yet)`);
         else add(used(m) >= lim ? BAD : used(m) >= lim * 0.8 ? WARN : OK, `Quota today: ${m}`, `${used(m)} of about ${lim} requests used`);

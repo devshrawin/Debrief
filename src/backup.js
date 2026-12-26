@@ -148,7 +148,8 @@ function cleanSettings(raw, schema) {
     const d = DEFAULTS[k];
     if (Array.isArray(d)) {
       if (Array.isArray(v) && v.every((x) => typeof x === 'string' || isObj(x))) out[k] = v;
-    } else if (typeof v === typeof d) out[k] = v;
+    } else if (typeof d === 'number' && typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) out[k] = Number(v); // Settings once stored these as text
+    else if (typeof v === typeof d) out[k] = v;
   }
   return out;
 }

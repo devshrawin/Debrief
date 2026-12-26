@@ -1,4 +1,4 @@
-import { DEFAULTS, getSettings, saveSettings, ensureEmailSecret, AMNEX_PRESET, normalizeFormat, listMeetingMetas, getState } from './store.js';
+import { DEFAULTS, getSettings, saveSettings, ensureEmailSecret, AMNEX_PRESET, normalizeFormat, listMeetingMetas, getState, sttReady, llmReady } from './store.js';
 import { isLocalBase } from './local.js';
 import { generate } from './llm.js';
 import { sendMail, mailReady, parseAddresses, parseGroups, scriptWithAllowList, scriptWithSecret, allowListLines } from './mailer.js';
@@ -14,7 +14,8 @@ import { mountDirectoryTable } from './dirtable.js';
 import { mountRecipients } from './recipients.js';
 import { mountBackupKeys } from './backupkeys.js';
 import { mountMeetingTypes } from './typesui.js';
-import { NUMERIC, DEPENDENTS, clampNum, backupFileName, formatMB, plural, describeBackup, webhookTestBody, originPattern, guardCannotTell, modelFieldFor } from './settingslogic.js';
+import { normalizeTypes } from './meetingtypes.js';
+import { NUMERIC, DEPENDENTS, clampNum, backupFileName, formatMB, plural, describeBackup, webhookTestBody, originPattern, guardCannotTell, modelFieldFor, MAX_BACKUP_BYTES } from './settingslogic.js';
 import { validWebhook } from './webhook.js';
 import { checkConfigured, summary as modelSummary } from './models.js';
 import { exportAll, importAll, previewImport } from './backup.js';
@@ -143,29 +144,33 @@ for (const sel of document.querySelectorAll('select[data-models]')) {
     sel.add(new Option(label, value));
   }
   sel.add(new Option('Other… (type a model name)', OTHER));
-  let prev = sel.value;
+  sel._prev = sel.value; // the last real choice: cancelling "Other…" goes back to it
   sel.addEventListener('change', () => {
-    if (sel.value !== OTHER) return void (prev = sel.value);
+    if (sel.value !== OTHER) return void (sel._prev = sel.value);
     const name = (prompt('Model name, for example gemini-3.5-flash') || '').trim();
     if (name) {
       modelOption(sel, name);
       sel.value = name;
-    } else sel.value = prev;
-    prev = sel.value;
+    } else sel.value = sel._prev;
+    sel._prev = sel.value;
     sel.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
 function setValue(f, v) {
-  if (f.dataset.models && v) modelOption(f, String(v));
+  if ((f.dataset.models || f.id === 'anthropicModel') && v) modelOption(f, String(v));
   f.value = v;
+  if (f.dataset.models) f._prev = f.value;
 }
+
+// A setting stored as a number (it is not clamped or rounded: the exchange rate has decimals).
+const numberOr = (v, fallback) => (v.trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
 
 function read() {
   const s = {};
   for (const k of FIELDS) {
     const f = $(k);
     if (!f) continue;
-    s[k] = SECRETS.includes(k) ? secretValue(k) : f.type === 'checkbox' ? f.checked : NUMERIC[k] ? clampNum(f.value, NUMERIC[k]) : f.value.trim();
+    s[k] = SECRETS.includes(k) ? secretValue(k) : f.type === 'checkbox' ? f.checked : NUMERIC[k] ? clampNum(f.value, NUMERIC[k]) : typeof DEFAULTS[k] === 'number' ? numberOr(f.value, DEFAULTS[k]) : f.value.trim();
   }
   if (!s.consentText) s.consentText = DEFAULTS.consentText; // an empty notice would post nothing
   s.geminiBackups = backupKeys.value();
@@ -297,7 +302,7 @@ function showTab(name) {
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('#nav [data-tab], .setup-card[data-tab]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); showTab(b.dataset.tab); }));
+document.querySelectorAll('#nav [data-tab], .setup-card[data-tab]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); showTab(b.dataset.tab); if (b.closest('#nav') && $('settingsSearch').value.trim()) runSearch(false); }));
 $('settingsBack')?.addEventListener('click', (e) => {
   e.preventDefault();
   document.querySelector('.settings').dataset.view = 'home';
@@ -331,6 +336,9 @@ function runSearch(jump) {
   st.textContent = q && !hits.length ? 'No matches' : q ? `${hits.length} ${hits.length === 1 ? 'page' : 'pages'} match` : '';
   st.hidden = !q;
   if (!q || !hits.length) return;
+  // a narrow window showing the list of pages: typing only filters it (opening a page would hide the search box); Enter opens
+  const listOnly = document.querySelector('.settings')?.dataset.view === 'home' && matchMedia('(max-width: 759px)').matches;
+  if (listOnly && !jump) return;
   const cur = document.querySelector('.page.active')?.dataset.page;
   if (jump || !hits.includes(cur)) showTab(hits[0]);
   const page = document.getElementById(`page-${document.querySelector('.page.active')?.dataset.page}`);
@@ -601,6 +609,9 @@ async function save() {
   await requestOrigins(out);
   await saveSettings(out);
   loaded = vals;
+  // the two lists are drawn from what was saved: a new key turns into dots, and a meeting type keeps its id when renamed
+  if (same(backupKeys.value(), vals.geminiBackups)) backupKeys.set(vals.geminiBackups);
+  if (same(meetingTypes.value(), vals.meetingTypes)) meetingTypes.set(vals.meetingTypes);
   for (const k of SECRETS) if ($(k)) stored[k] = vals[k];
   removed.clear();
   editing.clear();
@@ -638,6 +649,11 @@ function updateDirty() {
   sv.disabled = off;
   $('msg').textContent = flash ? flash.text : dirty ? 'You have unsaved changes' : 'All changes saved';
 }
+window.addEventListener('beforeunload', (e) => {
+  if (!isDirty()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 function showFlash(kind, text, ms) {
   flash = { kind, text };
   clearTimeout(flashTimer);
@@ -652,6 +668,7 @@ function applyValues(v) {
   setLanguageCodes(v.meetingLanguages || []);
   showProviderFields();
   syncSegs();
+  fmtSeg();
   renderAllow();
   renderUsage();
 }
@@ -713,7 +730,7 @@ $('save').onclick = async () => {
   webhookErr('');
   if (hook && !validWebhook(hook)) {
     webhookErr('Use an https:// address with no user name or password. Only an address on this computer may use http://.');
-    showTab('minutes');
+    showTab('integrations');
     $('webhookUrl').focus();
     showFlash('bad', 'The address for sending minutes is not valid', 7000);
     return;
@@ -775,6 +792,12 @@ $('useOllama').onclick = () => {
 $('findOllama').onclick = async () => {
   $('localStatus').textContent = 'Looking for Ollama…';
   const base = $('oaBase').value.trim() || OLLAMA_BASE;
+  try {
+    await requestOrigins({ llmProvider: 'openai', oaBase: base }); // asked before Save too, or the browser blocks the request
+  } catch (e) {
+    $('localStatus').textContent = e.message;
+    return;
+  }
   const r = await listOllamaModels(base);
   if (!r.ok) {
     $('ollamaPick').classList.add('hidden');
@@ -809,7 +832,14 @@ $('testWhisper').onclick = async () => {
   $('whisperStatus').textContent = 'Testing…';
   const base = ($('sttBase').value.trim() || WHISPER_BASE).replace(/\/+$/, '');
   try {
-    const res = await fetch(`${base}/models`, { signal: AbortSignal.timeout(6000) });
+    await requestOrigins({ sttProvider: 'openai', sttBase: base }); // asked before Save too, or the browser blocks the request
+  } catch (e) {
+    $('whisperStatus').textContent = e.message;
+    return;
+  }
+  try {
+    const key = secretValue('sttKey');
+    const res = await fetch(`${base}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(6000) });
     $('whisperStatus').textContent = res.ok ? 'The server answered ✓' : explain(null, res.status, 'The server');
   } catch (e) {
     $('whisperStatus').textContent = explain(e, 0, 'the server');
@@ -845,11 +875,11 @@ $('testLlm').onclick = async () => {
 async function updateGuide() {
   const s = await getSettings();
   const mic = await navigator.permissions.query({ name: 'microphone' }).then((p) => p.state === 'granted').catch(() => false);
-  const needsGemini = s.sttProvider === 'gemini' || s.llmProvider === 'gemini';
+  const lacksGemini = !s.geminiKey && (s.sttProvider === 'gemini' || s.llmProvider === 'gemini');
   const langs = (chosenLanguages(s) || []).map((l) => l.name).join(', ');
-  const done = { g1: !!s.geminiKey || !needsGemini, g2: mic, g3: !!s.myName, g4: mailReady(s) };
+  const done = { g1: sttReady(s) && llmReady(s), g2: mic, g3: !!s.myName, g4: mailReady(s) };
   const text = {
-    g1: done.g1 ? (s.geminiKey ? 'Gemini key saved' : 'No Gemini key needed: you use other services') : 'Add your Gemini key',
+    g1: done.g1 ? (s.geminiKey ? 'Gemini key saved' : 'No Gemini key needed: you use other services') : lacksGemini ? 'Add your Gemini key' : `Finish setting up your ${sttReady(s) ? 'minutes' : 'speech'} service`,
     g2: done.g2 ? 'Microphone allowed' : 'Allow your microphone',
     g3: done.g3 ? `Name and languages: ${s.myName} · ${langs || 'automatic'}` : 'Set your name and languages',
     g4: done.g4 ? 'Email is set up' : 'Email the minutes to yourself',
@@ -875,7 +905,10 @@ async function updateGuide() {
   }
   $('startLede').textContent = n === 4 ? 'Everything is set up. Debrief is ready to record your next meeting.' : `Four things make Debrief work. ${['None', 'One', 'Two', 'Three'][n]} ${n === 1 ? 'is' : 'are'} done.`;
 }
-$('g1go').onclick = () => {
+$('g1go').onclick = async () => {
+  const s = await getSettings();
+  const lacksGemini = !s.geminiKey && (s.sttProvider === 'gemini' || s.llmProvider === 'gemini');
+  if (!lacksGemini) return showTab(sttReady(s) ? 'minutes' : 'speech');
   showTab('start');
   const f = $('geminiKey');
   (f.hidden ? secretUi.geminiKey.replace : f).focus();
@@ -957,6 +990,7 @@ function useModel(fieldId, id) {
   if (!f) return;
   if (f.tagName === 'SELECT') modelOption(f, id);
   f.value = id;
+  if (f.tagName === 'SELECT') f._prev = id;
   f.dispatchEvent(new Event('input', { bubbles: true }));
 }
 const MODEL_ROLE = { speech: 'speech', minutes: 'minutes', fallback: 'backup' };
@@ -1042,7 +1076,9 @@ $('backupDownload').onclick = async () => {
   try {
     const withKeys = $('backupKeys').checked;
     const data = await exportAll({ includeKeys: withKeys });
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    if (blob.size > MAX_BACKUP_BYTES) return backupMsg('backupDownloadMsg', 'This backup would be too large to restore. Delete some old meetings first.', 'bad');
+    const url = URL.createObjectURL(blob);
     const a = el('a', { href: url, download: backupFileName() });
     document.body.append(a);
     a.click();
@@ -1125,9 +1161,10 @@ $('backupFile').onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
+  if (isDirty()) return backupMsg('backupRestoreMsg', 'You have unsaved changes. Save or undo them first, then restore.', 'warn');
   $('backupWarnings').hidden = true;
   const fail = (t) => backupMsg('backupRestoreMsg', t, 'bad');
-  if (file.size > 64 * 1048576) return fail('That file is too large to be a Debrief backup.');
+  if (file.size > MAX_BACKUP_BYTES) return fail('That file is too large to be a Debrief backup.');
   let data;
   try {
     data = JSON.parse(await file.text());
@@ -1202,10 +1239,16 @@ $('testMail').onclick = async () => {
 };
 
 // Minutes format: a segmented control over a hidden field, read and saved like every other setting.
-const fmtSeg = () => document.querySelectorAll('#minutesFormatSeg button').forEach((b) => b.classList.toggle('active', b.dataset.v === normalizeFormat($('minutesFormat').value)));
+const fmtSeg = () => document.querySelectorAll('#minutesFormatSeg button').forEach((b) => {
+  const on = b.dataset.v === normalizeFormat($('minutesFormat').value);
+  b.classList.toggle('active', on);
+  b.setAttribute('aria-pressed', String(on));
+});
+const formatChanged = () => $('minutesFormat').dispatchEvent(new Event('input', { bubbles: true })); // a hidden field: Save only notices an event
 document.querySelectorAll('#minutesFormatSeg button').forEach((b) => (b.onclick = () => {
   $('minutesFormat').value = b.dataset.v;
   fmtSeg();
+  formatChanged();
 }));
 
 // One click fills in the Amnex name, footer line, colour and domain, and picks the template. Nothing is Amnex by default.
@@ -1213,6 +1256,8 @@ $('useAmnexPreset').onclick = () => {
   for (const [k, v] of Object.entries(AMNEX_PRESET)) $(k).value = v;
   $('minutesFormat').value = 'template';
   fmtSeg();
+  showAccent();
+  formatChanged();
   $('presetMsg').textContent = 'Filled in. Press Save changes to keep it.';
 };
 
@@ -1270,6 +1315,14 @@ chrome.storage.onChanged.addListener(async (changes) => {
     // what the field now reads as, not the stored value: a number field reads "10" for a stored 10, a colour field reads
     // "#000000" for none. Comparing with the stored form would leave the page "changed" right after every save.
     loaded[k] = SECRETS.includes(k) ? fresh[k] : read()[k];
+  }
+  // the lists with no field of their own. Redrawn only when not edited here and really different (typing focus is kept);
+  // normalised first, because storage hands object keys back in another order
+  for (const [ctl, k, clean] of [[backupKeys, 'geminiBackups', (v) => (v || []).filter(Boolean)], [meetingTypes, 'meetingTypes', normalizeTypes]]) {
+    const next = clean(fresh[k]);
+    if (!same(ctl.value(), loaded[k]) || same(next, loaded[k])) continue;
+    ctl.set(next);
+    loaded[k] = ctl.value();
   }
   if (same(read().shareMode, loaded.shareMode)) {
     $('shareAuto').checked = fresh.shareMode === 'auto';

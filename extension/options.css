@@ -269,6 +269,9 @@ details.guide .steps li { margin: 10px 0; }
 .nav a { cursor: pointer; }
 .status { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; width: auto; height: auto; border: 0; border-radius: 0; background: none; display: inline; }
 .status.ok { color: var(--ok-text); font-weight: 600; }
+.status.bad, .field-err { color: var(--rec-text); font-weight: 600; }
+.status.warn { color: var(--warn-text); font-weight: 600; }
+.field-err { margin: 0; font-size: 13px; }
 .rail-search { margin-bottom: 0; }
 .settings-rail .rail-search .input { height: 36px; }
 .nav-group.hidden-by-search, .nav a.hidden-by-search { display: none; }

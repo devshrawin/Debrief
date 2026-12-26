@@ -1,6 +1,7 @@
 // Pure helpers behind the 1.4 Settings controls: number clamping, backup file name and summary, webhook test body, share-guard note.
 import assert from 'node:assert/strict';
-import { NUMERIC, clampNum, backupFileName, formatMB, plural, describeBackup, webhookTestBody, originPattern, guardCannotTell, modelFieldFor } from '../src/settingslogic.js';
+import { NUMERIC, clampNum, backupFileName, formatMB, plural, describeBackup, webhookTestBody, originPattern, guardCannotTell, modelFieldFor, MAX_BACKUP_BYTES } from '../src/settingslogic.js';
+import { explain } from '../src/local.js';
 
 let passed = 0;
 const test = (name, fn) => {
@@ -52,5 +53,14 @@ test('model findings map to their field', () => {
   assert.equal(modelFieldFor({ role: 'minutes', provider: 'gemini' }), 'geminiModel');
   assert.equal(modelFieldFor({ role: 'speech', provider: 'openai' }), 'sttModel');
   assert.equal(modelFieldFor({ role: 'fallback', provider: 'gemini' }), '');
+});
+test('a backup up to the longest string Chrome holds can be read back', () => {
+  assert.ok(MAX_BACKUP_BYTES >= 512 * 1048576);
+});
+test('a failed server test talks about Ollama only for Ollama', () => {
+  const failed = new Error('Failed to fetch');
+  for (const text of [explain(failed, 0, 'the server'), explain(null, 403, 'The server'), explain(null, 404, 'The server')]) assert.ok(!/ollama/i.test(text), text);
+  assert.match(explain(failed), /ollama serve/);
+  assert.match(explain(null, 403), /OLLAMA_ORIGINS/);
 });
 console.log(`${passed} passed`);
