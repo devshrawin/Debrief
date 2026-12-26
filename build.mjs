@@ -17,6 +17,10 @@ const opts = {
 fs.mkdirSync('extension/vendor/ort', { recursive: true });
 for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) fs.copyFileSync(`node_modules/onnxruntime-web/dist/${f}`, `extension/vendor/ort/${f}`);
 
+// The MP3 encoder (LAME), loaded only when a recording is downloaded.
+fs.mkdirSync('extension/vendor/mp3', { recursive: true });
+fs.copyFileSync('node_modules/wasm-media-encoders/wasm/mp3.wasm', 'extension/vendor/mp3/mp3.wasm');
+
 if (watch) {
   const ctx = await esbuild.context(opts);
   await ctx.watch();

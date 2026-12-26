@@ -1,6 +1,6 @@
 # Third-party notices
 
-Debrief Pro bundles two third-party components for local voice recognition.
+Debrief Pro bundles these third-party components. The first two are for local voice recognition, the third for MP3 downloads.
 
 ## WeSpeaker speaker model (`extension/models/wespeaker_resnet34_lm.onnx`)
 - ResNet34 speaker embedding model (VoxCeleb, large-margin fine-tuned) from the WeSpeaker project: <https://github.com/wenet-e2e/wespeaker>.
@@ -10,3 +10,7 @@ Debrief Pro bundles two third-party components for local voice recognition.
 ## ONNX Runtime Web (`extension/vendor/ort/`)
 - ONNX Runtime Web (WebAssembly build), copyright Microsoft Corporation, MIT licence: <https://github.com/microsoft/onnxruntime>.
 
+
+## MP3 encoder (`extension/vendor/mp3/mp3.wasm`)
+- wasm-media-encoders 0.7.0, copyright arseneyr, MIT licence: <https://github.com/arseneyr/wasm-media-encoders>.
+- It is a WebAssembly build of LAME, licensed under the GNU Library General Public License (LGPL): <https://lame.sourceforge.io/>. It is used unmodified, as a separate file.

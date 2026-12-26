@@ -6,6 +6,8 @@ import { mountAsk } from './askui.js';
 import { fmtDay } from './datefmt.js';
 import { mountEditor } from './mdedit.js';
 import { modal } from './modal.js';
+import { recordingMp3 } from './mp3.js';
+import { keptInfo } from './audiokeep.js';
 import { stripReview } from './actions.js';
 import { getSettings, setSetting, getVoices, saveVoices, llmReady, getEmailNames, getMeeting, getMeetingMeta, saveMeeting, patchMeeting as patchStored, deleteMeetingAndStop, fmtTime, normalizeFormat } from './store.js';
 import { createJobRunner, labeledLinesFor, nameCtxFor, wantTranscript as wantT, ensureInvited as ensureInvitedFor, rememberEmailNames as rememberNamesFor, ensureAttendees as ensureAttendeesFor, retryPendingAudio, emailMinutes, shareMinutes, shareFailureText, transcriptGaps, shareWarning, setActionDone } from './jobs.js';
@@ -1128,6 +1130,37 @@ $('copy').onclick = async () => {
 };
 // the notes about the shared screen are added by transcriptFile, as "[mm:ss] ON SCREEN (name): …"
 $('dlTxt').onclick = () => download(`Transcript ${fileBase().slice(4)}.txt`, 'text/plain', transcriptFile(formatTranscript(meeting, settings.myName, { ...nameCtx(), screens: [] }).split('\n'), meeting));
+let mp3Busy = false;
+$('dlMp3').onclick = async () => {
+  if (mp3Busy) return;
+  mp3Busy = true;
+  const status = $('mp3Status');
+  const say = (text) => {
+    status.textContent = text;
+    status.classList.toggle('hidden', !text);
+  };
+  try {
+    if (!(await keptInfo(id)).segs) {
+      const on = (await getSettings()).keepAudio;
+      const r = await modal({
+        title: 'No recording was kept for this meeting',
+        text: on ? 'It was made before Keep the recording was on, or its keep period is over. New meetings can be downloaded as MP3.' : 'Debrief keeps only the text unless you ask it to keep the sound. Turn it on and your next meetings can be downloaded as MP3. The sound stays on this computer.',
+        buttons: on ? [{ label: 'Close', value: 'no' }] : [{ label: 'Not now', value: 'no' }, { label: 'Keep recordings from now on', value: 'yes', primary: true }],
+      });
+      if (r?.value === 'yes') await setSetting({ keepAudio: true });
+      return;
+    }
+    say('Making the MP3… 0%');
+    const f = await recordingMp3(id, { onProgress: (p) => say(`Making the MP3… ${Math.round(p * 100)}%`) });
+    download(`Recording ${fileBase().slice(4)}.mp3`, 'audio/mpeg', f.blob);
+    say(f.skipped ? `MP3 downloaded. ${f.skipped} short part${f.skipped === 1 ? '' : 's'} could not be read and ${f.skipped === 1 ? 'is' : 'are'} silent.` : 'MP3 downloaded.');
+    if (!f.skipped) setTimeout(() => say(''), 5000);
+  } catch (e) {
+    say(`Could not make the MP3: ${e.message}`);
+  } finally {
+    mp3Busy = false;
+  }
+};
 $('dlJson').onclick = async () => {
   setEditing(false);
   await patchChain; // what was just changed is stored first

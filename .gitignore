@@ -9,6 +9,7 @@ brag-output/*.jpg
 docs/img/audit/
 extension/dist/
 extension/vendor/ort/
+extension/vendor/mp3/
 fx/.tmp/
 test/eval/out/
 brag-output/composition/node_modules/

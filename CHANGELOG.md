@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- New: download a meeting's recording as an MP3 (minutes page, Export, Recording). It is made on your computer, and its times match the transcript. It needs *Keep the recording*, which now also has a switch in the popup; it is still off until you turn it on.
+- New: a Meetings page, one main menu on every page, a one-screen popup, and one Send box for the minutes.
+
 ## 1.4.3 — 2026-12-17
 - Fix: speech in Malayalam or Hindi could come out as an English translation in the transcript. The second read that fixes English words written in Malayalam letters is now used only if most of the Malayalam/Hindi stays in its own script, and the speech prompt says never to translate.
 - Fix: open actions from an earlier meeting no longer clutter new minutes. Only the actions the meeting spoke about get a row; the rest are counted in one line. An action is closed on the earlier meeting only when the model gives a note saying what was said, and the prompt says those items are background, not things said in this meeting.

@@ -38,6 +38,7 @@
           <button id="dlDoc">Word</button>
           <button id="dlMd">Markdown (.md)</button>
           <hr>
+          <button id="dlMp3">Recording (.mp3)</button>
           <button id="dlTxt">Transcript (.txt)</button>
           <button id="dlJson" title="The whole meeting as a file you can keep or move to another computer. It has no audio and no voice fingerprints.">Whole meeting (.json)</button>
         </div>
@@ -51,6 +52,7 @@
       </details>
     </div>
   </header>
+  <p id="mp3Status" class="hint hidden no-print" role="status"></p>
   <div id="errors" class="warn hidden no-print" role="alert"></div>
   <div id="pendingBox" class="state warnc hidden no-print" role="status"><div><strong>Recovering missing audio</strong><p id="pendingText"></p></div><button id="retry">Retry transcription</button></div>
 

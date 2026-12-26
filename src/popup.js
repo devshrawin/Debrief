@@ -57,6 +57,7 @@ async function refresh() {
   $('timer').textContent = st.recording ? fmtTime((Date.now() - st.startedAt) / 1000) : '';
   show('start', !st.recording);
   show('modeBox', !st.recording && !blockedTab);
+  show('keepRow', !st.recording && !blockedTab);
   show('shortcutHint', !st.recording && !blockedTab);
   show('stop', !!recording);
   show('live', !!recording);
@@ -363,6 +364,12 @@ for (const id of ['openSettings', 'openSettings1']) {
 
 (async () => {
   const s = await getSettings();
+  $('keepToggle').setAttribute('aria-checked', String(!!s.keepAudio));
+  $('keepToggle').onclick = async () => {
+    const on = $('keepToggle').getAttribute('aria-checked') !== 'true';
+    $('keepToggle').setAttribute('aria-checked', String(on));
+    await setSetting({ keepAudio: on });
+  };
   const ready = sttReady(s) && llmReady(s);
   show('setup', !ready);
   const needGemini = (s.sttProvider === 'gemini' || s.llmProvider === 'gemini') && !s.geminiKey;

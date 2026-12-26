@@ -109,7 +109,7 @@ Meeting notes in India are in Hinglish: Hindi sentences with English words in th
 | **Local models** | One-click presets for Ollama and a local Whisper server. Audio and text never leave your computer. |
 | **Live transcript** | While recording, a Live page shows the text as each piece arrives, with a provisional summary and Ask about the meeting so far. Choose short pieces in Settings for a faster view. |
 | **Actions you can track** | Minutes are built from structured data: tick actions off, see every open action across meetings, and the next meeting of a series reviews the open ones. |
-| **Play it back** | Optional: keep the recording on your computer and play any line or timestamp, or read a stretch again. |
+| **Play it back, or take it with you** | Optional: switch on *Keep the recording* in the popup, then play any line or timestamp, read a stretch again, or download the whole meeting as an MP3 (Export → Recording). |
 | **Shared-screen notes** | Optional: a vision model describes each new slide so figures and titles reach the minutes. |
 | **Backup and export** | Back up and restore everything, download one meeting as JSON, or post the minutes to another tool with a webhook. |
 | **Never loses audio** | If a service is down or out of quota, the audio is kept and retried. Red alerts say which model ran out and when it resets. |
