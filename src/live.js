@@ -10,15 +10,10 @@ import { parseStructured, renderMinutes } from './structured.js';
 import { renderMd, decorateMinutes } from './md.js';
 import { mountAsk } from './askui.js';
 import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, atBottom, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
+import { h } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
 const BATCH = 150; // rows drawn per step when a long meeting is first opened
-const h = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let id = new URLSearchParams(location.search).get('id') || '';

@@ -1,18 +1,10 @@
 // Settings > Minutes > Meeting types: one card per type, edited in place. value() is the list to store, set(list) loads it.
 import { normalizeTypes, DEFAULT_COLUMNS } from './meetingtypes.js';
+import { make } from './dom.js';
 
 export function mountMeetingTypes(host, addButton) {
   if (!host || !addButton) return { value: () => [], set() {} };
   let list = [];
-  const make = (tag, props = {}, ...kids) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (k === 'class') e.className = v;
-      else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
-    }
-    e.append(...kids.filter((x) => x != null));
-    return e;
-  };
   const changed = () => host.dispatchEvent(new Event('input', { bubbles: true })); // Settings notices unsaved changes
   let seq = 0;
   function field(t, key, label, { hint, area, ph } = {}) {

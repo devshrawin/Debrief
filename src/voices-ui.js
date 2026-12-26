@@ -326,7 +326,7 @@ async function rename(p) {
     if (taken) {
       // the same person under two voices: offer to join them instead of refusing
       const ask = await modal({ text: `${taken.name} already has a voice. Is this the same person? Merging joins the two, and the result is called ${taken.name}.`, buttons: [{ label: 'No, keep both', value: 'no' }, { label: `Merge into ${taken.name}`, value: 'merge', primary: true }] });
-      if (ask?.value === 'merge') await mergeVoices(p, taken.id);
+      if (ask?.value === 'merge') await mergeVoices(p, taken.id, () => renderUnnamed().catch(() => {}));
       return;
     }
     // naming a learned voice confirms it: it is used from now on, including for meetings already recorded
@@ -365,7 +365,7 @@ async function remove(p) {
 }
 
 // Two learned voices that are really one person (for example a laptop and a headset): fold one into the other.
-async function mergeVoices(p, intoId) {
+async function mergeVoices(p, intoId, after) {
   try {
     people = mergePeople(people, p.id, intoId);
     await saveVoices(people);
@@ -374,7 +374,7 @@ async function mergeVoices(p, intoId) {
     if (mine && !(await hasSample(intoId).catch(() => true))) await putSample(intoId, mine).catch(() => {});
     deleteSample(p.id).catch(() => {});
     renderList();
-    renderUnnamed().catch(() => {});
+    after?.();
   } catch (e) {
     tell(e.message);
   }
@@ -384,17 +384,7 @@ async function mergeInto(p) {
   const others = people.filter((x) => x.id !== p.id);
   const r = await modal({ text: `Merge ${p.name} into which voice? The result keeps that voice's name.`, select: others.map((x) => ({ value: x.id, label: x.name })), buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Merge', value: 'ok', primary: true }] });
   if (!r || r.value !== 'ok') return;
-  try {
-    people = mergePeople(people, p.id, r.select);
-    await saveVoices(people);
-    // the clip moves to the voice it was merged into when that one has none
-    const mine = await getSample(p.id).catch(() => null);
-    if (mine && !(await hasSample(r.select).catch(() => true))) await putSample(r.select, mine).catch(() => {});
-    deleteSample(p.id).catch(() => {});
-    renderList();
-  } catch (e) {
-    tell(e.message);
-  }
+  await mergeVoices(p, r.select);
 }
 
 async function renderBlocked() {

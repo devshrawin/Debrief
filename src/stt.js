@@ -14,6 +14,7 @@ import { errorDetail, DEFAULTS } from './store.js';
 import { record } from './usage.js';
 import { parseDictionary, hintTerms } from './dictionary.js';
 import { chosenLanguages, languagesOf, languageHint, geminiCodes, singleLanguage, joinNames, SARVAM_CODES } from './languages.js';
+import { bytesToBase64 } from './dom.js';
 
 const DEFAULT_STT_PROMPT = DEFAULTS.sttPrompt;
 
@@ -129,13 +130,6 @@ async function openaiCompat(wav, s) {
   return plain;
 }
 
-async function toBase64(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-
 // Gemini generateContent with inline audio. Transcription models (gemini-3.5-transcribe) take
 // audioTranscriptionConfig; general models (e.g. gemini-3.8-flash) are told what to do in a prompt.
 // which request shape each general model accepted last time (0 = strictest)
@@ -143,7 +137,7 @@ const GENERAL_STEP = new Map();
 export const _resetGeneralSteps = () => GENERAL_STEP.clear();
 
 async function geminiCall(wav, s, model) {
-  const parts = [{ inlineData: { mimeType: 'audio/wav', data: await toBase64(wav) } }];
+  const parts = [{ inlineData: { mimeType: 'audio/wav', data: bytesToBase64(new Uint8Array(await wav.arrayBuffer())) } }];
   const post = async (body) => {
     const res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',

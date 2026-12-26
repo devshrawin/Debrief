@@ -1,6 +1,8 @@
 // The people directory as a table. The setting is still stored as text, one person per line
 // ("Name | Title | Department | Designation | Organisation | Chair"), because the minutes writer reads that; this editor shows it
 // as rows and writes the text back into the hidden textarea, so saving, Undo and the rest of Settings work unchanged.
+import { make } from './dom.js';
+
 const COLS = [
   { key: 'name', label: 'Name', ph: 'Alex Kumar', cls: 'c-name' },
   { key: 'title', label: 'Title', ph: 'Sri.', cls: 'c-title' },
@@ -71,16 +73,6 @@ export function mountDirectoryTable(textarea, host) {
   const emit = () => {
     textarea.value = rowsToText(rows, notes);
     textarea.dispatchEvent(new Event('input', { bubbles: true })); // marks Settings as changed
-  };
-  const make = (tag, props = {}, ...kids) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (k === 'class') e.className = v;
-      else if (k.startsWith('on')) e[k] = v;
-      else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
-    }
-    e.append(...kids.filter((x) => x != null));
-    return e;
   };
 
   function draw(focus) {

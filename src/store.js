@@ -229,6 +229,15 @@ export function errorDetail(text, secrets = []) {
   return redactSecrets(out, secrets);
 }
 
+// The error for a refused model request: the provider, the status and the start of its message.
+export async function httpError(res, provider, max = 400) {
+  let detail = '';
+  try {
+    detail = errorDetail(await res.text()).slice(0, max);
+  } catch {}
+  return Object.assign(new Error(`${provider} HTTP ${res.status}: ${detail}`), { status: res.status });
+}
+
 // Writes only the given keys into the stored settings. Pages that hold an old copy of the settings
 // (a tour, a settings tab, a minutes tab left open) must never save the whole copy back.
 export async function setSetting(patch) {
