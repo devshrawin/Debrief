@@ -80,8 +80,8 @@ export function upsertPerson(list, { id, name, lang, print }) {
   const i = list.findIndex((p) => p.id === rec.id);
   if (i < 0) return [...list, rec];
   const next = [...list];
-  // recorded by hand: a learned voice is used from now on, without waiting for more meetings
-  next[i] = { ...next[i], ...rec, ...(next[i].auto ? { confirmed: true } : {}), created: next[i].created, updated: Date.now() };
+  // recorded by hand: no longer a learned voice, so it is used from now on and learning never changes it
+  next[i] = { ...next[i], ...rec, auto: false, created: next[i].created, updated: Date.now() };
   return next;
 }
 
