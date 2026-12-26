@@ -492,7 +492,7 @@ export function createJobRunner(deps = {}) {
     try {
       const cutShort = meeting.job?.state === 'emailing'; // the last runner stopped somewhere in the sending
       await setJob({ state: 'queued', error: null, held: false, countdownEnd: null, aborted: false });
-      if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Set up an LLM in Settings first.' });
+      if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Choose the service that writes the minutes in Settings → Minutes first.' });
       if (!meeting.segments.length && !(await listPending(id)).length) return await setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.' });
 
       // who is who, so the tables and the attendee list are right

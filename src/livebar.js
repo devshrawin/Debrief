@@ -25,7 +25,6 @@ export function mountLiveBar(id) {
     const wanted = !!(st.micWanted ?? st.micOn);
     $('lbMic').classList.toggle('hidden', !st.mic);
     $('lbMic').textContent = !wanted ? 'Mic off' : st.micOn ? 'Mic on' : 'Mic muted in the call';
-    $('lbMic').setAttribute('aria-pressed', String(wanted));
     const { levels } = await chrome.storage.session.get('levels');
     const fresh = levels && !st.paused && Date.now() - levels.at < 4000;
     if (fresh && levels.at === lastLevel) return;

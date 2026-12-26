@@ -45,7 +45,7 @@ Then in Debrief **Settings → Speech to text**:
 2. Set the address if your server does not use port 8000, and fill in the model name your server expects (for example a `small` or `medium` Whisper).
 3. Press **Test it**, then **Save changes**.
 
-For **Malayalam**, use a Malayalam fine-tuned Whisper model served through the same kind of server, and set *Language spoken in meetings* to *Malayalam + English* in General. For **Hindi and Hinglish**, a larger Whisper model (medium or large) is noticeably better than small.
+For **Malayalam**, use a Malayalam fine-tuned Whisper model served through the same kind of server, and choose Malayalam and English under **Names and terms → Languages spoken in your meetings**. For **Hindi and Hinglish**, a larger Whisper model (medium or large) is noticeably better than small.
 
 ## Troubleshooting
 

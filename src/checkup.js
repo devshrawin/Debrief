@@ -49,9 +49,9 @@ export async function runCheckup() {
   // microphone
   try {
     const p = await navigator.permissions.query({ name: 'microphone' });
-    add(p.state === 'granted' ? OK : s.captureMic === false ? OK : WARN, 'Microphone permission', p.state === 'granted' ? 'allowed' : `${p.state}: only other people will be recorded until you press "Allow microphone" on the General page`, 'general', 'Allow microphone');
+    add(p.state === 'granted' ? OK : s.captureMic === false ? OK : WARN, 'Microphone permission', p.state === 'granted' ? 'allowed' : `${p.state}: only other people will be recorded until you press "Allow microphone" on the Recording page`, 'recording', 'Allow microphone');
   } catch {}
-  add(s.followMeetMute !== false ? OK : WARN, 'Mic follows the call\'s mute button', s.followMeetMute !== false ? 'on' : 'off: your mic is recorded even when you are muted in the call', 'general', 'Turn it on');
+  add(s.followMeetMute !== false ? OK : WARN, 'Mic follows the call\'s mute button', s.followMeetMute !== false ? 'on' : 'off: your mic is recorded even when you are muted in the call', 'recording', 'Turn it on');
 
   // names and captions
   add(OK, 'Speaker names from Meet captions', { read: 'used when captions are on', auto: 'Debrief turns captions on while recording', off: 'off' }[s.meetCaptions] || s.meetCaptions);
@@ -92,7 +92,7 @@ export async function runCheckup() {
       const silent = dbg.find((x) => /^mic: the raw microphone/.test(x));
       add(OK, `Last meeting: ${m.title || m.id}`, `${(m.segments || []).length} transcript pieces, ${(m.errors || []).length} errors, ${Object.keys(m.presence || {}).length} people seen, ${(m.voiceSegs || []).length} voice pieces, ${(m.captions || []).length} caption lines`);
       add(muteLines.length ? OK : WARN, 'Last meeting: the call\'s mute button', muteLines.length ? `${muteLines.length} changes seen; last: ${muteLines.at(-1)}` : 'no mute changes were seen (either you never muted, or the mute button was not found on the page)');
-      if (silent) add(BAD, 'Last meeting: microphone', 'it delivered only silence: check the microphone chosen in Recording and Windows privacy settings', 'general', 'Open General');
+      if (silent) add(BAD, 'Last meeting: microphone', 'it delivered only silence: check the microphone chosen in Recording and your computer\'s privacy settings', 'recording', 'Open Recording');
       add(m.invited?.length ? OK : WARN, 'Last meeting: calendar invite', m.invited?.length ? `${m.invited.length} invitees found${m.invitedHow ? ` (by ${m.invitedHow})` : ''}` : m.invitedError ? `lookup failed: ${String(m.invitedError).slice(0, 100)}` : m.invitedNotFound ? 'no calendar event matched the Meet link or title' : 'not looked up yet');
     }
   } catch {}

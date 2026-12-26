@@ -217,6 +217,8 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .tline .who.unknown { background: transparent; color: var(--muted); border: 1px dashed var(--line-strong); }
 .tline .who.conflict { background: var(--amber-bg); color: var(--amber-ink); border: 1px solid var(--amber-line); }
 .tline .text { min-width: 0; font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; }
+/* the count on the selected tab sits on a lighter tint: full text colour keeps it readable */
+.tabs [role="tab"][aria-selected="true"] .count { color: var(--text); }
 .tr-empty { padding: 28px 20px; text-align: center; color: var(--muted); margin: 0; }
 
 @media (max-width: 600px) {

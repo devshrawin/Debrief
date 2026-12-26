@@ -11,6 +11,7 @@
     return;
   }
 
+  const before = document.activeElement; // gets the keyboard focus back when the panel closes
   const host = document.createElement('div');
   host.id = ID;
   host.style.cssText = 'all: initial; position: fixed; top: 8px; right: 12px; z-index: 2147483647;';
@@ -45,7 +46,7 @@
   } catch {}
 
   let done = false;
-  const close = () => {
+  const close = (clickedElsewhere) => {
     if (done) return;
     done = true;
     removeEventListener('message', onMessage);
@@ -53,18 +54,24 @@
     removeEventListener('keydown', onKey, true);
     clearTimeout(timer);
     host.remove();
+    // after a click elsewhere the focus belongs to what was clicked
+    const at = document.activeElement;
+    if (clickedElsewhere !== true && (!at || at === document.body) && before?.isConnected) before.focus?.({ preventScroll: true });
   };
   host.__close = close;
 
   let ready = false;
   const onMessage = (e) => {
     if (e.source !== frame.contentWindow || !e.data?.debriefPanel) return;
-    if (e.data.type === 'ready') ready = true;
+    if (e.data.type === 'ready') {
+      if (!ready) frame.focus({ preventScroll: true }); // as Chrome's own popup does on opening
+      ready = true;
+    }
     else if (e.data.type === 'close') close();
     else if (e.data.type === 'size' && e.data.h > 0) box.style.height = `${e.data.h}px`;
   };
   const onOutside = (e) => {
-    if (!e.composedPath().includes(host)) close();
+    if (!e.composedPath().includes(host)) close(true);
   };
   const onKey = (e) => {
     if (e.key === 'Escape') close();

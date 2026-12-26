@@ -181,7 +181,9 @@ try {
   await until(async () => (await lineCount(p, 'Filler line number 59')) === 1, 9000);
   await sleep(300);
   // the page is the only scroller: the transcript flows in the window
-  const nearBottom = `(() => { const l = document.scrollingElement; return l.scrollHeight - l.scrollTop - l.clientHeight < 60; })()`;
+  // following means the newest line is in view, under the top bar and above the control bar (not: at the end of the document,
+  // which in a narrow window holds the cards under the log)
+  const nearBottom = `(() => { const r = document.querySelector('#log .transcript-line:last-child').getBoundingClientRect(); const bar = document.getElementById('liveBar'); const floor = bar.offsetHeight ? bar.getBoundingClientRect().top : innerHeight; return r.top >= document.querySelector('.topbar').getBoundingClientRect().bottom && r.bottom <= floor; })()`;
   check('at the bottom the log follows new lines', (await p.evaluate(nearBottom)) && (await p.evaluate(`document.scrollingElement.scrollHeight > innerHeight + 200`)));
   await bcast({ kind: 'segment', item: { t: 900, src: 'others', text: 'FOLLOWED line one at the bottom.' } });
   await sleep(400);
@@ -194,6 +196,42 @@ try {
   await p.evaluate(`document.getElementById('newLines').click()`);
   await sleep(400);
   check('"New lines" jumps to the bottom and hides', (await p.evaluate(nearBottom)) && (await p.evaluate(`document.getElementById('newLines').classList.contains('hidden')`)));
+
+  let extra = 0;
+  const add = async () => {
+    await bcast({ kind: 'segment', item: { t: 920 + ++extra, src: 'others', text: `SIZED line ${extra} with enough words in it to wrap onto a second row in a narrow window.` } });
+    await sleep(500);
+  };
+  const top = () => p.evaluate(`document.scrollingElement.scrollTop`);
+  for (const [width, height] of [[360, 640], [760, 600], [900, 620], [1280, 800]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, p.sessionId);
+    await sleep(500);
+    await p.evaluate(`document.getElementById('newLines').click(); document.getElementById('log').blur()`);
+    await sleep(400);
+    await add();
+    check(`${width}x${height}: following, a new line is in view`, await p.evaluate(nearBottom));
+    await p.evaluate(`window.scrollTo(0, 0)`);
+    await sleep(400);
+    await add();
+    check(`${width}x${height}: scrolled up, the view stays and "New lines" shows`, (await top()) < 5 && (await p.evaluate(`!document.getElementById('newLines').classList.contains('hidden')`)));
+    await p.evaluate(`document.getElementById('newLines').click()`);
+    await sleep(400);
+    check(`${width}x${height}: "New lines" brings the newest line into view`, await p.evaluate(nearBottom));
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: false }, p.sessionId);
+  await sleep(500);
+  await p.evaluate(`document.querySelector('#askBox input').scrollIntoView({ block: 'center' })`);
+  await sleep(400);
+  // the log grows above what is being read, so the browser moves the scroll position to keep the card where it is on screen
+  const askAt = () => p.evaluate(`document.querySelector('#askBox input').getBoundingClientRect().top`);
+  const atAsk = await askAt();
+  await add();
+  check('360 px, reading the Ask card: a new line does not move what is on screen', Math.abs((await askAt()) - atAsk) < 2 && (await p.evaluate(`!document.getElementById('newLines').classList.contains('hidden')`)), `${atAsk} -> ${await askAt()}`);
+  await p.evaluate(`document.getElementById('newLines').click()`);
+  await sleep(400);
+  check('360 px: "New lines" goes back up to the newest line', await p.evaluate(nearBottom));
+  await send('Emulation.clearDeviceMetricsOverride', {}, p.sessionId);
+  await sleep(400);
 
   check('only the page scrolls: the transcript has no scroller of its own, the header stays at the top, the side column stays in view', await p.evaluate(`(() => { const log = document.getElementById('log'); const head = document.querySelector('.topbar'); window.scrollTo(0, 400); const t = head.getBoundingClientRect().top; const side = getComputedStyle(document.querySelector('.lv-side')).position; return getComputedStyle(log).overflowY === 'visible' && log.scrollHeight <= log.clientHeight + 1 && t >= 0 && t < 40 && (innerWidth < 900 || side === 'sticky'); })()`));
   await p.evaluate(`window.scrollTo(0, 0)`);

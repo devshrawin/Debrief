@@ -81,12 +81,24 @@ function stopGlow(tabId) {
   setIcon(tabId, false);
   endGlowTimer();
 }
-function showCallOn(tabId) {
+// the page each call glow belongs to (origin and path): leaving it ends the glow, a change of only the query or hash does not
+const callPages = new Map();
+const pageOf = (url) => {
+  try {
+    const u = new URL(url);
+    return u.origin + u.pathname;
+  } catch {
+    return '';
+  }
+};
+function showCallOn(tabId, url) {
+  callPages.set(tabId, pageOf(url));
   setBadge(tabId, '●', '#F59E0B'); // static amber dot: the fallback if the glow is not noticed
   setTip(tabId, TIP_CALL);
   startGlow(tabId);
 }
 function showCallOff(tabId) {
+  callPages.delete(tabId);
   stopGlow(tabId);
   setBadge(tabId, '');
   setTip(tabId, TIP_IDLE);
@@ -239,7 +251,7 @@ function notify(id, options) {
 }
 
 async function raiseAlert(meetingId, err) {
-  const a = classifyError(err);
+  const a = classifyError(err, (await getSettings()).sttProvider);
   if (!a) return;
   let fresh = false;
   await mutateState((st) => {
@@ -853,7 +865,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (tabId == null) return { ok: false };
       const st = await getState();
       if (st.recording && st.tabId === tabId) return { ok: true };
-      if (msg.on) showCallOn(tabId);
+      if (msg.on) showCallOn(tabId, sender.tab.url);
       else showCallOff(tabId);
       return { ok: true };
     },
@@ -968,7 +980,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (!info.url && info.status !== 'complete') return;
   const st = await getState();
   if (st.recording && st.tabId === tabId) return;
-  if (MEET_CALL.test(tab.url || '')) showCallOn(tabId);
+  if (MEET_CALL.test(tab.url || '')) showCallOn(tabId, tab.url);
+  else if (info.url && callPages.has(tabId) && pageOf(info.url) !== callPages.get(tabId)) showCallOff(tabId);
 });
 
 // Leaving the call page (or the whole meeting site) also ends the recording.
@@ -983,6 +996,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   glowTabs.delete(tabId);
+  callPages.delete(tabId);
   endGlowTimer();
   const st = await getState();
   if (st.recording && st.tabId === tabId) stop();

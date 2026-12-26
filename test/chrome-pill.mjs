@@ -75,6 +75,38 @@ for (const [name, pos] of [['the default position', null], ['the bottom', { righ
   const card = await box('.alertbox');
   check(`the reminder card opens inside the window from ${name}`, inside(card), card);
 }
+// ---- the card on a light page brings its own surface, and every button shows where the keyboard is
+const tab = async () => {
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }, s);
+  return ev(`(()=>{const e=${root}?.activeElement;if(!e)return null;const c=getComputedStyle(e);return {name:e.textContent.trim()||e.getAttribute('aria-label')||e.className,ring:(c.outlineStyle!=='none'&&parseFloat(c.outlineWidth)>=2)||c.boxShadow!=='none'}})()`);
+};
+const tabAll = async (what) => {
+  const seen = new Map();
+  for (let i = 0; i < 16; i++) {
+    const f = await tab();
+    if (f) seen.set(f.name, f.ring);
+  }
+  check(`${what}: every button reached by Tab shows a focus ring`, seen.size > 1 && [...seen.values()].every(Boolean), [...seen]);
+  return [...seen.keys()];
+};
+await open('rec.html', null);
+await shown('.pill');
+await ev(`${root}.querySelector('.toggle').click()`);
+await shown('.panel');
+const inPanel = await tabAll('the open panel');
+check('the panel tour included Stop and Discard', inPanel.some((n) => /Stop/.test(n)) && inPanel.some((n) => /Discard/.test(n)), inPanel);
+await open('nudge.html', null);
+await shown('.alertbox');
+await ev(`document.body.style.background = '#fff'`);
+await sleep(400);
+const paint = await ev(`(()=>{const c=getComputedStyle(${root}.querySelector('.alertbox'));return {bg:c.backgroundImage+' '+c.backgroundColor,p:getComputedStyle(${root}.querySelector('.alertbox p')).color}})()`);
+const lum = (rgb) => rgb.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+const ratio = (lum(paint.p.match(/\d+/g).slice(0, 3).map(Number)) + 0.05) / (lum([22, 36, 58]) + 0.05);
+check('on a white page the card stands on an opaque surface and its text is readable', /rgb\(22, 36, 58\)/.test(paint.bg) && ratio >= 4.5, { paint, ratio });
+if (process.env.SHOTS) writeFileSync(path.join(process.env.SHOTS, 'pill-card-white.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, s)).data, 'base64'));
+const inCard = await tabAll('the reminder card');
+check('the card tour included both its buttons', inCard.includes('Not now') && inCard.includes("Don't remind me"), inCard);
+
 proc.kill();
 await sleep(300);
 rmSync(work, { recursive: true, force: true });

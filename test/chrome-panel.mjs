@@ -18,7 +18,7 @@ const profile = path.join(work, 'profile');
 
 const server = createServer((req, res) => {
   res.setHeader('content-type', 'text/html');
-  res.end('<!doctype html><body style="margin:0;background:#c0392b"><h1 id="h" style="color:#fff">A page behind the panel</h1></body>');
+  res.end('<!doctype html><body style="margin:0;background:#c0392b"><h1 id="h" style="color:#fff">A page behind the panel</h1><button id="mine">A button of the page</button></body>');
 }).listen(0);
 const port = server.address().port;
 
@@ -76,8 +76,11 @@ try {
   await sleep(500);
 
   const inject = () => ext.evaluate(`(async () => { const [t] = await chrome.tabs.query({ url: 'http://localhost:${port}/*' }); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['dist/panel.js'] }); return true; })()`);
+  await page.evaluate(`document.getElementById('mine').focus()`);
   await inject();
   await sleep(2000);
+  const at = () => page.evaluate(`document.activeElement.id || document.activeElement.tagName`);
+  check('the panel takes the keyboard focus when it opens', (await at()) === 'debrief-panel-host', await at());
 
   // the panel host exists in the page; the popup frame is inside it (the shadow root is closed, so ask through a frame target)
   const hostThere = await page.evaluate(`!!document.getElementById('debrief-panel-host')`);
@@ -93,6 +96,15 @@ try {
     if (process.env.DBG) console.log(JSON.stringify(await ev(`[...document.querySelectorAll('html,body,body *')].filter((e) => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return r.width > 200 && r.height > 20 && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || c.backgroundImage !== 'none'); }).slice(0, 14).map((e) => [e.tagName, e.className, getComputedStyle(e).backgroundColor, getComputedStyle(e).backgroundImage.slice(0, 60)])`)));
     check('inside the panel the popup has no scrollbar strip and is marked in-panel', st.sb === 'none' && st.cls, JSON.stringify(st));
     check('the panel was sized to the popup', st.h > 200);
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }, page.sessionId);
+    await sleep(200);
+    const first = await ev(`(() => { const a = document.activeElement; const list = [...document.querySelectorAll('a[href], button, summary, input, select')].filter((e) => e.checkVisibility() && !e.disabled); return { got: a.id || a.textContent.trim().slice(0, 30), first: a === list[0] }; })()`);
+    check('one Tab lands on the first control in the popup', first.first, JSON.stringify(first));
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, page.sessionId);
+    await sleep(400);
+    check('Escape inside the popup closes the panel and the page button has the focus again', (await at()) === 'mine', await at());
+    await inject();
+    await sleep(1500);
   }
   const box = await page.evaluate(`(() => { const h = document.getElementById('debrief-panel-host'); const r = h.getBoundingClientRect(); return { w: Math.round(r.width), top: Math.round(r.top), right: Math.round(innerWidth - r.right), h: Math.round(r.height) }; })()`);
   check('the panel sits top right and is 360 wide', box.w === 360 && box.top === 8 && box.right === 12 && box.h > 200, JSON.stringify(box));
@@ -108,12 +120,15 @@ try {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 40, y: 400, button: 'left', clickCount: 1 }, page.sessionId);
   await sleep(300);
   check('a click on the page closes the panel', !(await page.evaluate(`!!document.getElementById('debrief-panel-host')`)));
+  check('a click elsewhere does not pull the focus back to where it was', (await at()) !== 'mine', await at());
+  await page.evaluate(`document.getElementById('mine').focus()`);
   await inject();
   await sleep(1200);
   check('injecting again reopens it', await page.evaluate(`!!document.getElementById('debrief-panel-host')`));
   await inject();
   await sleep(300);
   check('injecting while open toggles it closed', !(await page.evaluate(`!!document.getElementById('debrief-panel-host')`)));
+  check('and the page has its focus back', (await at()) === 'mine', await at());
 
   // Discard: an accidental recording is deleted without transcript, minutes or a minutes tab
   await ext.evaluate(`(async () => { await chrome.storage.local.set({ 'meeting:dx': { id: 'dx', title: 'Oops', startedAt: Date.now() - 5000, segments: [], errors: [] }, meetingIds: ['dx'] });
