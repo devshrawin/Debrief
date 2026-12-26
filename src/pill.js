@@ -635,8 +635,10 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   let lastPeople = '';
   let lastCaps = new Map();
   let captionTries = 0;
+  let sampledFor = null; // the recording the three above belong to
   function sampleMeeting() {
     if (!S.rec.recording || S.rec.stopping || S.rec.tabId !== myTab || !app.hasPeople) return;
+    if (sampledFor !== S.rec.meetingId) [sampledFor, lastPeople, lastCaps, captionTries] = [S.rec.meetingId, '', new Map(), 0];
     const mode = S.captionMode || 'read';
     const t = Math.max(0, (Date.now() - S.rec.startedAt) / 1000);
     const people = app.readParticipants(document);
