@@ -53,7 +53,7 @@ export function matchType(types, meeting) {
   const code = meetCodeOf(meeting?.url);
   for (const t of types || []) {
     if (t.code && code && t.code === code) return t;
-    if (title && t.match && t.match.split(',').map((w) => clean(w).toLowerCase()).filter(Boolean).some((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\.some((w) => title.includes(w))')}(?![\\p{L}\\p{N}])`, 'u').test(title))) return t;
+    if (title && t.match && t.match.split(',').map((w) => clean(w).toLowerCase()).filter(Boolean).some((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(title))) return t;
   }
   return null;
 }
