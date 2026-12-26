@@ -1,6 +1,8 @@
 // The people directory as a table. The setting is still stored as text, one person per line
 // ("Name | Title | Department | Designation | Organisation | Chair"), because the minutes writer reads that; this editor shows it
 // as rows and writes the text back into the hidden textarea, so saving, Undo and the rest of Settings work unchanged.
+import { make } from './dom.js';
+
 const COLS = [
   { key: 'name', label: 'Name', ph: 'Alex Kumar', cls: 'c-name' },
   { key: 'title', label: 'Title', ph: 'Sri.', cls: 'c-title' },
@@ -72,16 +74,6 @@ export function mountDirectoryTable(textarea, host) {
     textarea.value = rowsToText(rows, notes);
     textarea.dispatchEvent(new Event('input', { bubbles: true })); // marks Settings as changed
   };
-  const make = (tag, props = {}, ...kids) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (k === 'class') e.className = v;
-      else if (k.startsWith('on')) e[k] = v;
-      else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
-    }
-    e.append(...kids.filter((x) => x != null));
-    return e;
-  };
 
   function draw(focus) {
     host.replaceChildren();
@@ -118,8 +110,7 @@ export function mountDirectoryTable(textarea, host) {
       const chair = make('label', { class: 'dir-cell c-chair dir-chairlab' }, chairBox, make('span', { class: 'dir-lab' }, 'Chair'));
       chairBox.checked = !!r.chair;
       chairBox.addEventListener('change', () => {
-        rows.forEach((x, i) => (x.chair = i === ri ? chairBox.checked : x.chair)); // more than one chair is allowed: different meetings
-        r.chair = chairBox.checked;
+        r.chair = chairBox.checked; // more than one chair is allowed: different meetings
         emit();
       });
       const del = make('button', { class: 'dir-x c-x', type: 'button', title: 'Remove this person', 'aria-label': `Remove ${r.name || `person ${ri + 1}`}` }, '×');

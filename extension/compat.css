@@ -22,7 +22,6 @@
   --rec-ink: var(--rec-text);
   --rec-bg: var(--rec-soft);
   --rec-line: var(--rec-text);
-  --amber: var(--warn-text);
   --amber-ink: var(--warn-text);
   --amber-bg: var(--warn-soft);
   --amber-line: var(--warn-border);
@@ -172,19 +171,18 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 @media (min-width: 1040px) { .lv-side.flow { position: static; } }
 .card .ask { padding: 0; border: 0; box-shadow: none; background: none; }
 :root {
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
   --hit: 44px; --hit-compact: 36px; --r-xs: 4px;
   --tint-soft-strong: var(--accent-soft);
   --fill-3: var(--surface-2);
   --red-soft: var(--rec-soft);
-  --mat-thick: var(--surface); --mat-thin: var(--surface); --mat-bar: var(--surface); --blur-thick: 0px; --blur-thin: 0px;
+  --mat-thick: var(--surface); --blur-thick: 0px;
   --t-caption: 500 12px/16px var(--font-sans);
   --t-footnote: 400 13px/18px var(--font-sans);
   --t-subheadline: 400 14px/20px var(--font-sans);
   --t-callout: 400 15px/22px var(--font-sans);
   --t-headline: 600 15px/22px var(--font-sans);
   --t-title-3: 600 17px/24px var(--font-sans);
-  --t-body: 400 14px/21px var(--font-sans);
 }
 .ac-tick input:focus, .ac-tick input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); border-radius: 3px; }
 .count:empty { display: none; }
@@ -204,17 +202,17 @@ html.in-panel body { max-height: none; overflow-y: auto; }
 :where(select) { appearance: none; -webkit-appearance: none; padding-inline-end: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%), linear-gradient(135deg, var(--text-2) 50%, transparent 50%); background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
 :where(input[type=checkbox], input[type=radio]) { width: auto; min-height: 0; accent-color: var(--accent); }
 :where(label) { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; }
-:where(label.check, label.chk, .check label) { display: flex; font-weight: 400; margin: 0; }
+:where(label.check, .check label) { display: flex; font-weight: 400; margin: 0; }
 :where(code, kbd, pre) { font-family: var(--font-mono); }
 :where(kbd) { font: 500 11px/1 var(--font-mono); border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; padding: 2px 5px; background: var(--surface-2); }
 :where(hr) { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
-:where(button:not([class]), button.primary, button.plain, button.ghost, button.danger, button.quiet, button.small) {
+:where(button:not([class]), button.primary, button.plain, button.ghost, button.danger, button.small) {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control-h); padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: 600 14px/1 var(--font-sans); cursor: pointer; white-space: nowrap;
 }
-:where(button:not([class]):hover, button.plain:hover, button.ghost:hover, button.quiet:hover) { background: var(--surface-2); }
+:where(button:not([class]):hover, button.plain:hover, button.ghost:hover) { background: var(--surface-2); }
 :where(button.primary) { background: var(--primary); color: var(--on-primary); border-color: transparent; }
 :where(button.primary:hover) { background: var(--primary-hover); }
-:where(button.plain, button.ghost, button.quiet) { background: transparent; border-color: transparent; }
+:where(button.plain, button.ghost) { background: transparent; border-color: transparent; }
 :where(button.danger) { color: var(--rec-text); }
 :where(button.danger:hover) { background: var(--rec-soft); border-color: var(--rec-text); }
 :where(button:not([class]):disabled, button.primary:disabled, button.plain:disabled, button.ghost:disabled, button.danger:disabled) { background: var(--surface-2); color: var(--text-3); border-color: var(--border); cursor: not-allowed; }

@@ -30,7 +30,6 @@ details.card[open] > summary { border-bottom: 1px solid var(--border); }
 .share-body { padding-top: 16px; }
 .tline .t, .tline time { color: var(--text-2); }
 
-
 /* collapsible boxes: People, Share */
 .namerow { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .namerow:first-of-type { border-top: 0; }
@@ -71,10 +70,8 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 /* One primary and one status at a time. While the "Before the minutes are written" card shows, it owns both (its own Write
    minutes button and its countdown), so the toolbar's are hidden; while the skeleton shows, the document card owns the status. */
 #momTab:has(#startCard:not(.hidden)) .actbar > #gen,
-#momTab:has(#startCard:not(.hidden)) .actbar > #genStatus,
-#momTab:has(#startCard:not(.hidden)) .actbar > db-orb.status-orb { display: none; }
+#momTab:has(#startCard:not(.hidden)) .actbar > #genStatus { display: none; }
 #momTab:has(#emptyBox:not(.hidden)) .actbar > #gen { display: none; } /* the "No minutes yet" card has the one Write minutes button */
-#momTab:has(#mom .skel) .actbar > db-orb.status-orb { display: none; }
 #momTab:has(#mom .skel) .actbar > #genStatus { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* still announced, not drawn twice */
 .actbar .stat.bad { padding: 6px 12px; border-radius: var(--r-sm); background: var(--tier-red); box-shadow: inset 0 0 0 1px var(--rec-line); color: var(--label); font: var(--t-subheadline); }
 #momTab:has(#failBox:not(.hidden)) .actbar > #genStatus.bad { display: none; } /* the red box under the toolbar already says it */
@@ -232,7 +229,6 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
   .tabs [role=tab] { padding: 0 10px; }
   #shareStatus { text-align: left; flex-basis: 100%; }
   #del { margin-left: 0; }
-  .mailgrp { flex-basis: 100%; margin-inline-start: 0; padding-inline-start: 0; border-inline-start: 0; }
 }
 @media print {
   .no-print, .tabs, .actbar, details, #errors, #pendingBox, .topbar, .rail-stack, .page-head .actions { display: none !important; }
@@ -328,10 +324,6 @@ body.has-playbar { scroll-padding-bottom: 112px; } /* paging and scrollIntoView 
   .pb-track { order: 5; flex: 1 1 100%; margin: 2px 6px 4px; }
   .pb-msg { order: 6; }
 }
-
-/* popup: two quiet links on one line */
-.foot-links.two { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
-.foot-links .badge { margin-inline-start: 2px; }
 
 /* the Open actions page */
 

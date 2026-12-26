@@ -21,8 +21,17 @@ function readScope() {
   return scope;
 }
 
+// The stored meetings are read once and again only after one changed: a tick or a new date must not reload every transcript.
+let stored = null;
+chrome.storage.onChanged.addListener((changes) => {
+  if (Object.keys(changes).some((k) => k.startsWith('meeting'))) stored = null;
+});
 async function scoped() {
-  everything = (await listMeetings()).filter((m) => m.segments?.length || m.mom);
+  stored ||= listMeetings().catch((e) => {
+    stored = null;
+    throw e;
+  });
+  everything = (await stored).filter((m) => m.segments?.length || m.mom);
   return filterByScope(everything, readScope());
 }
 

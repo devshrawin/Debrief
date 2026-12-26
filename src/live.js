@@ -10,15 +10,10 @@ import { parseStructured, renderMinutes } from './structured.js';
 import { renderMd, decorateMinutes } from './md.js';
 import { mountAsk } from './askui.js';
 import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, atBottom, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
+import { h } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
 const BATCH = 150; // rows drawn per step when a long meeting is first opened
-const h = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let id = new URLSearchParams(location.search).get('id') || '';
@@ -92,10 +87,12 @@ function pump() {
 
 // fresh: [{ index, row }] from LiveStore.add. A line that belongs before what is already drawn is put in its place.
 function show(fresh) {
-  for (const { index, row } of fresh) {
-    if (index < next) {
+  // the last first, so the row each one goes before is already on the page
+  for (const { row } of [...fresh].sort((a, b) => store.rows.indexOf(b.row) - store.rows.indexOf(a.row))) {
+    const index = store.rows.indexOf(row);
+    const before = els.get(store.rows[index + 1]?.key);
+    if (before) {
       $('empty')?.remove();
-      const before = els.get(store.rows[index + 1].key);
       log.insertBefore(makeRow(row, store.rows[index - 1]), before);
       next++;
       const after = store.rows[index + 1];

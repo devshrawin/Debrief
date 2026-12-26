@@ -1,8 +1,9 @@
 // Describes one frame of a shared screen with the vision-capable model the user already chose for the minutes
 // (settings.llmProvider). One non-streaming request per frame. The picture goes to that provider only, like the transcript does.
 import { geminiChainFetch, modelChain } from './gemini.js';
-import { errorDetail } from './store.js';
+import { httpError } from './store.js';
 import { record } from './usage.js';
+import { bytesToBase64 } from './dom.js';
 
 const MAX_CHARS = 600;
 const NO_VISION = new Set([400, 404, 415, 422]);
@@ -38,21 +39,6 @@ export function cleanNote(raw) {
   return t;
 }
 
-async function b64(blob) {
-  const u8 = new Uint8Array(await blob.arrayBuffer());
-  let s = '';
-  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-async function bad(res, provider) {
-  let detail = '';
-  try {
-    detail = errorDetail(await res.text()).slice(0, 200);
-  } catch {}
-  return Object.assign(new Error(`${provider} HTTP ${res.status}: ${detail}`), { status: res.status });
-}
-
 async function viaGemini({ settings, system, text, data }) {
   const urlFor = (m) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
   const { res, model } = await geminiChainFetch(modelChain(settings.geminiModel), urlFor, {
@@ -64,7 +50,7 @@ async function viaGemini({ settings, system, text, data }) {
       generationConfig: { temperature: 0.2 },
     }),
   }, settings, { kind: 'vision' }); // geminiFetch records the request as kind 'vision'
-  if (!res.ok) throw await bad(res, 'Gemini');
+  if (!res.ok) throw await httpError(res, 'Gemini', 200);
   const j = await res.json();
   const u = j.usageMetadata;
   if (u) record({ provider: 'gemini', model, kind: 'vision', tin: u.promptTokenCount, tout: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) });
@@ -88,7 +74,7 @@ async function viaAnthropic({ settings, system, text, data }) {
   });
   if (!res.ok) {
     record({ provider: 'anthropic', model, kind: 'vision', req: 1, fail: true, rl: res.status === 429 });
-    throw await bad(res, 'Claude');
+    throw await httpError(res, 'Claude', 200);
   }
   const j = await res.json();
   record({ provider: 'anthropic', model, kind: 'vision', req: 1, tin: j.usage?.input_tokens, tout: j.usage?.output_tokens });
@@ -116,7 +102,7 @@ async function viaOpenAI({ settings, system, text, data }) {
     throw e;
   });
   record({ provider: 'openai', model: settings.oaModel, kind: 'vision', req: 1, fail: !res.ok, rl: res.status === 429 });
-  if (!res.ok) throw await bad(res, 'LLM');
+  if (!res.ok) throw await httpError(res, 'LLM', 200);
   const j = await res.json();
   if (j.usage) record({ provider: 'openai', model: settings.oaModel, kind: 'vision', tin: j.usage.prompt_tokens, tout: j.usage.completion_tokens });
   return j.choices?.[0]?.message?.content || '';
@@ -138,7 +124,7 @@ export async function describeScreen(blob, settings, { prev = '', onNote = () =>
   const fn = PROVIDERS[settings.llmProvider];
   if (!fn) return { error: `no picture support for ${settings.llmProvider}`, retryable: false };
   try {
-    const out = await fn({ settings, system: visionSystem(settings.momLanguage), text: userText(prev), data: await b64(blob) });
+    const out = await fn({ settings, system: visionSystem(settings.momLanguage), text: userText(prev), data: bytesToBase64(new Uint8Array(await blob.arrayBuffer())) });
     const text = cleanNote(out);
     return text ? { text } : { none: true };
   } catch (e) {

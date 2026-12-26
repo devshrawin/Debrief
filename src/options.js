@@ -8,7 +8,7 @@ import { learnAlias } from './dictionary.js';
 import { LANGUAGES, chosenLanguages, minutesLanguageOptions, joinNames } from './languages.js';
 import { initVoices } from './voices-ui.js';
 import { runCheckup, checkupText } from './checkup.js';
-import { summarize, parseLimits, parsePrices, estimateCost, paidCost, paidTotal, rupees, rate, nextQuotaReset, istClock } from './usage.js';
+import { summarize, parseLimits, parsePrices, estimateCost, paidCost, paidTotal, rupees, nextQuotaReset, istClock } from './usage.js';
 import { modal } from './modal.js';
 import { mountDirectoryTable } from './dirtable.js';
 import { mountRecipients } from './recipients.js';
@@ -280,7 +280,7 @@ const syncSegs = () => document.querySelectorAll('[data-seg-for]').forEach((b) =
 
 // Left-hand navigation: one page at a time, remembered in the URL hash.
 // Pages of earlier versions keep working as links: "general" is now Recording, and so on.
-const OLD_TABS = { general: 'recording', speech: 'speech', minutes: 'minutes', email: 'email', voices: 'voices', usage: 'usage', appearance: 'appearance' };
+const OLD_TABS = { general: 'recording' };
 function showTab(name) {
   name = OLD_TABS[name] || name;
   if (!document.getElementById(`page-${name}`)) name = 'start';
@@ -406,7 +406,6 @@ let usageDays = 1;
 const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
 const KIND = { stt: 'Speech to text', llm: 'Minutes' };
 const RANGE = { 1: 'today', 7: 'in the last 7 days', 30: 'in the last 30 days' };
-const money = (usd) => (usd < 0.01 && usd > 0 ? usd.toFixed(4) : usd.toFixed(2));
 
 async function renderUsage() {
   const { usage, learnedLimits = {} } = await chrome.storage.local.get(['usage', 'learnedLimits']);
@@ -1256,13 +1255,20 @@ chrome.storage.onChanged.addListener(async (changes) => {
       stored[k] = fresh[k] || '';
       renderSecret(k);
     } else if (f.type === 'checkbox') f.checked = !!fresh[k];
-    else setValue(f, fresh[k]);
+    else {
+      const was = f.value;
+      setValue(f, fresh[k]);
+      // the tables drawn over these two hidden textareas follow (only on a new value: a half-typed row is kept)
+      if (f.value !== was && (k === 'peopleDirectory' || k === 'shareList')) f.dispatchEvent(new Event(k === 'shareList' ? 'rec-refresh' : 'dir-refresh'));
+    }
     // what the field now reads as, not the stored value: a number field reads "10" for a stored 10, a colour field reads
     // "#000000" for none. Comparing with the stored form would leave the page "changed" right after every save.
     loaded[k] = SECRETS.includes(k) ? fresh[k] : read()[k];
   }
-  $('shareAuto').checked = fresh.shareMode === 'auto';
-  loaded.shareMode = fresh.shareMode;
+  if (same(read().shareMode, loaded.shareMode)) {
+    $('shareAuto').checked = fresh.shareMode === 'auto';
+    loaded.shareMode = fresh.shareMode;
+  }
   fmtSeg();
   if (same(read().meetingLanguages, loaded.meetingLanguages)) {
     setLanguages(fresh);

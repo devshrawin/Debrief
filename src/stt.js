@@ -14,8 +14,14 @@ import { errorDetail, DEFAULTS } from './store.js';
 import { record } from './usage.js';
 import { parseDictionary, hintTerms } from './dictionary.js';
 import { chosenLanguages, languagesOf, languageHint, geminiCodes, singleLanguage, joinNames, SARVAM_CODES } from './languages.js';
+import { bytesToBase64 } from './dom.js';
 
 const DEFAULT_STT_PROMPT = DEFAULTS.sttPrompt;
+
+// A server that takes a request and never answers must not hold its place in the queue for ever. Long, because the local
+// Whisper server does one piece at a time on the processor.
+const STT_TIMEOUT_MS = 5 * 60 * 1000;
+const giveUp = () => AbortSignal.timeout(STT_TIMEOUT_MS);
 
 // every key the settings hold: they are blanked out of error text before it is stored
 const secretsOf = (s) => [s?.sttKey, s?.sarvamKey, s?.deepgramKey, s?.geminiKey, s?.geminiKey2, s?.anthropicKey, s?.oaKey, ...(s?.geminiBackups || [])].filter(Boolean);
@@ -47,6 +53,7 @@ async function sarvam(wav, s) {
     method: 'POST',
     headers: { 'api-subscription-key': s.sarvamKey },
     body: fd,
+    signal: giveUp(),
   });
   const j = await check(res, 'Sarvam', s);
   return j.transcript || '';
@@ -68,6 +75,7 @@ async function deepgram(wav, s) {
       method: 'POST',
       headers: { Authorization: `Token ${s.deepgramKey}`, 'Content-Type': 'audio/wav' },
       body: wav,
+      signal: giveUp(),
     });
     return check(res, 'Deepgram', s);
   };
@@ -108,7 +116,7 @@ async function openaiCompat(wav, s) {
     fd.append('response_format', format);
     if (only) fd.append('language', only.code);
     if (prompt) fd.append('prompt', prompt);
-    const res = await fetch(`${base}/audio/transcriptions`, { method: 'POST', headers: s.sttKey ? { Authorization: `Bearer ${s.sttKey}` } : {}, body: fd });
+    const res = await fetch(`${base}/audio/transcriptions`, { method: 'POST', headers: s.sttKey ? { Authorization: `Bearer ${s.sttKey}` } : {}, body: fd, signal: giveUp() });
     return check(res, 'Transcription', s);
   };
   let refused = null;
@@ -129,13 +137,6 @@ async function openaiCompat(wav, s) {
   return plain;
 }
 
-async function toBase64(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-
 // Gemini generateContent with inline audio. Transcription models (gemini-3.5-transcribe) take
 // audioTranscriptionConfig; general models (e.g. gemini-3.8-flash) are told what to do in a prompt.
 // which request shape each general model accepted last time (0 = strictest)
@@ -143,12 +144,13 @@ const GENERAL_STEP = new Map();
 export const _resetGeneralSteps = () => GENERAL_STEP.clear();
 
 async function geminiCall(wav, s, model) {
-  const parts = [{ inlineData: { mimeType: 'audio/wav', data: await toBase64(wav) } }];
+  const parts = [{ inlineData: { mimeType: 'audio/wav', data: bytesToBase64(new Uint8Array(await wav.arrayBuffer())) } }];
   const post = async (body) => {
     const res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: giveUp(),
     }, s);
     return check(res, 'Gemini', s);
   };
@@ -247,7 +249,7 @@ async function gemini(wav, s) {
     } catch (e) {
       lastErr = e;
       // A bad request (400), a refused key (401/403) or a used-up budget is the same for every model: stop here.
-      if (e.noRetry || e.name === 'AbortError' || e.status === 400 || e.status === 401 || e.status === 403) break;
+      if (e.noRetry || e.name === 'AbortError' || e.name === 'TimeoutError' || e.status === 400 || e.status === 401 || e.status === 403) break;
     }
   }
   if (lastErr) throw lastErr;
@@ -309,7 +311,7 @@ export async function transcribeDetailed(wav, settings) {
       // A cancelled request (AbortError) or a used-up request budget is final. Other errors that are not an HTTP answer (the
       // network dropped) are tried again, an HTTP answer only when it is a rate limit or a server fault.
       const retryable = e?.name !== 'AbortError' && !e?.noRetry && (!(e instanceof SttError) || e.status === 429 || e.status >= 500);
-      if (!retryable || attempt >= 3) throw e;
+      if (!retryable || attempt >= (e?.name === 'TimeoutError' ? 1 : 3)) throw e; // no answer for minutes: one more try, then the audio is kept
       // Every model is over its daily limit: do not sit through minutes of backoff, keep the audio for later.
       if (settings.sttProvider === 'gemini' && e.status === 429 && (await allExhausted([settings.sttGeminiModel, ...modelChain(settings.geminiModel)]))) throw e;
       // Free-tier rate limits reset per minute, so back off harder on 429.

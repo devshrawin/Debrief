@@ -3,12 +3,11 @@ import { cleanTranscript, makeDeduper, isLegacyCapture } from './sttclean.js';
 import { renderMinutesHtml, isTemplateMd, setOrg, parseDirectory } from './orgtemplate.js';
 import { mountAsk } from './askui.js';
 import { fmtDay } from './datefmt.js';
-import { attributeMixed } from './mixer.js';
 import { mountEditor } from './mdedit.js';
 import { modal } from './modal.js';
 import { stripReview } from './actions.js';
 import { getSettings, setSetting, getVoices, saveVoices, llmReady, getEmailNames, getMeeting, getMeetingMeta, saveMeeting, patchMeeting as patchStored, deleteMeetingAndStop, fmtTime, normalizeFormat } from './store.js';
-import { createJobRunner, labeledLinesFor, nameCtxFor, wantTranscript as wantT, ensureInvited as ensureInvitedFor, rememberEmailNames as rememberNamesFor, ensureAttendees as ensureAttendeesFor, retryPendingAudio, emailMinutes, shareMinutes, shareFailureText, transcriptGaps } from './jobs.js';
+import { createJobRunner, labeledLinesFor, nameCtxFor, wantTranscript as wantT, ensureInvited as ensureInvitedFor, rememberEmailNames as rememberNamesFor, ensureAttendees as ensureAttendeesFor, retryPendingAudio, emailMinutes, shareMinutes, shareFailureText, transcriptGaps, shareWarning, setActionDone } from './jobs.js';
 import { ACTIVE, isActive, STALE_MS } from './jobstate.js';
 import { parseDictionary, applyDictionary, suggestNames, learnAlias, replaceWord, learnFromMeeting, mergeLearned } from './dictionary.js';
 import { matchPeople, setEmailNames, personLabel } from './attendance.js';
@@ -16,13 +15,12 @@ import { lineNameOf, usedNames, setLineName } from './linenames.js';
 import { isAnon, mergePeople } from './voice/learn.js';
 import { getSample, hasSample, putSample, deleteSample } from './voice/samples.js';
 import { modelLabel } from './llm.js';
-import { listPending, deleteAllPending } from './audiostore.js';
+import { listPending } from './audiostore.js';
 import { formatTranscript } from './prompt.js';
 import { normalizeTypes, pickType } from './meetingtypes.js';
 import { gapLabel, gapMinutes } from './coverage.js';
-import { mailReady, wordDocHtml, parseAddresses, recipientsFor, inviteeEmails } from './mailer.js';
-import { shareWarning } from './jobs.js';
-import { initExtras, afterMinutes, decorateRow, transcriptRendered, paintScreenRow, paintKeepHint, transcriptShown, paintCarried, extraWarnings, transcriptFile, exportJson } from './momextras.js';
+import { wordDocHtml, parseAddresses, recipientsFor, inviteeEmails } from './mailer.js';
+import { initExtras, afterMinutes, decorateRow, transcriptRendered, paintScreenRow, paintKeepHint, paintCarried, extraWarnings, transcriptFile, exportJson } from './momextras.js';
 import { withScreenRows } from './actionslogic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -492,7 +490,7 @@ function renderTranscript() {
           }
         };
       }
-      row.children[2].textContent = r.src === 'me' && !shown ? applyDictionary(r.text, ctx.entries, ctx.attendees) : applyDictionary(r.text, ctx.entries, ctx.attendees);
+      row.children[2].textContent = applyDictionary(r.text, ctx.entries, ctx.attendees);
       decorateRow(row, r); // with a kept recording: the time plays the line, a gap can be read again
       return row;
     })
@@ -750,6 +748,7 @@ async function finishJob() {
   renderMom();
   renderChips();
   renderTranscript();
+  paintHeld(true); // what the job could not share is said on a page that was open all along, too
   $('genStatus').classList.remove('busy');
   $('genStatus').classList.toggle('bad', job.state === 'failed' && !job.aborted);
   if (job.state === 'failed') $('genStatus').textContent = job.aborted ? 'Stopped.' : `Failed: ${job.error}`;
@@ -890,7 +889,7 @@ function initShare() {
 function paintHeld(open) {
   const held = (meeting.shareHeld || []).filter(Boolean);
   $('shareHeldNow').classList.toggle('hidden', !held.length);
-  if (!held.length) return;
+  if (!held.length && (!meeting.shareStatus || meeting.sharedAt)) return;
   if (open) $('shareBox').open = true;
   $('shareStatus').textContent = meeting.shareStatus || `Not sent automatically to people outside your organisation: ${held.join(', ')}.`;
 }
@@ -952,15 +951,18 @@ async function retryPending() {
   if (retrying) return 0;
   retrying = true;
   $('retry').setAttribute('aria-disabled', 'true');
-  const r = await retryPendingAudio({
-    id, meeting, settings,
-    onProgress: (done, total) => ($('pendingText').textContent = `Transcribing ${total} audio piece${total > 1 ? 's' : ''} that failed during the meeting… (${done}/${total})`),
-  });
-  renderTranscript();
-  renderPending(r.pending, r.lastError);
-  $('retry').removeAttribute('aria-disabled');
-  retrying = false;
-  return r.left;
+  try {
+    const r = await retryPendingAudio({
+      id, meeting, settings,
+      onProgress: (done, total) => ($('pendingText').textContent = `Transcribing ${total} audio piece${total > 1 ? 's' : ''} that failed during the meeting… (${done}/${total})`),
+    });
+    renderTranscript();
+    renderPending(r.pending, r.lastError);
+    return r.left;
+  } finally {
+    $('retry').removeAttribute('aria-disabled');
+    retrying = false;
+  }
 }
 
 function renderPending(pending, lastError) {
@@ -1133,7 +1135,6 @@ $('del').onclick = async () => {
   if (ok?.value !== 'yes') return;
   runner.abort(id); // a job running in this page (no background runner) stops too
   await deleteMeetingAndStop(id);
-  await deleteAllPending(id);
   window.close();
 };
 $('title').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())); // a title is one line of text, however long
@@ -1226,7 +1227,6 @@ const showTab = (b, focus) => {
     x.tabIndex = x === b ? 0 : -1;
   });
   for (const id of ['momTab', 'trTab', 'spTab']) $(id).classList.toggle('hidden', b.dataset.tab !== id);
-  if (b.dataset.tab === 'trTab') transcriptShown();
   if (focus) b.focus();
 };
 tabBtns.forEach((b, i) => {
