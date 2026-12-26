@@ -30,6 +30,10 @@ details.card[open] > summary { border-bottom: 1px solid var(--border); }
 .share-body { padding-top: 16px; }
 .tline .t, .tline time { color: var(--text-2); }
 
+#errors { flex-direction: column; align-items: flex-start; gap: 4px; }
+#errors p { margin: 0; }
+#errors.hidden { display: none; }
+
 /* collapsible boxes: People, Share */
 .namerow { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .namerow:first-of-type { border-top: 0; }

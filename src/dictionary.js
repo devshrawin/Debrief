@@ -80,6 +80,15 @@ function compile(entries) {
   return c;
 }
 
+// A fix made by hand reaches the structured items too: every string in them, but never an id, a status, a date or a time.
+const KEPT = new Set(['id', 'status', 'due', 'at', 't', 'doneAt', 'doneBy']);
+export function replaceInItems(items, wrong, right) {
+  if (typeof items === 'string') return replaceWord(items, wrong, right);
+  if (Array.isArray(items)) return items.map((x) => replaceInItems(x, wrong, right));
+  if (!items || typeof items !== 'object') return items;
+  return Object.fromEntries(Object.entries(items).map(([k, v]) => [k, KEPT.has(k) ? v : replaceInItems(v, wrong, right)]));
+}
+
 export function applyDictionary(text, entries, attendees = []) {
   if (!text || !entries?.length) return text;
   const { map, re } = compile(entries);

@@ -14,6 +14,7 @@ export function meetingStatus(m, rec = {}) {
     if (job.held) return { key: 'held', label: 'Waiting for you', tone: 'warn', todo: true };
     return job.state === 'emailing' ? { key: 'emailing', label: 'Sending email', tone: 'accent' } : { key: 'writing', label: 'Writing minutes', tone: 'accent' };
   }
+  if (job.state === 'failed' && job.empty) return { key: 'empty', label: 'No speech heard', tone: '' };
   if (job.state === 'failed' && !job.aborted) return written && /^(Email|The email)/.test(job.error || '') ? { key: 'mailfail', label: 'Email not sent', tone: 'warn', todo: true } : { key: 'failed', label: 'Minutes failed', tone: 'warn', todo: true };
   if (!written) return { key: 'none', label: 'No minutes yet', tone: 'warn', todo: true };
   if (m.shareHeld?.length) return { key: 'shareheld', label: 'Check before sharing', tone: 'warn', todo: true };

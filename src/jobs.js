@@ -124,14 +124,29 @@ export function ensureAttendees(meeting, settings, cache) {
   if (names.length) meeting.attendees = [...new Set(names)];
 }
 
+const stopError = () => new DOMException('Stopped', 'AbortError');
+// The call's own result, or an AbortError the moment the signal fires (the call itself may go on for a long time).
+function unlessAborted(signal, call) {
+  if (!signal) return call();
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(stopError());
+    if (signal.aborted) return stop();
+    signal.addEventListener('abort', stop, { once: true });
+    call().then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
 // Re-transcribes audio chunks that failed during the meeting. Returns how many are still failing.
 // One at a time per meeting (the job and the minutes page, or two tabs, would send and store the same pieces twice).
 export async function retryPendingAudio(opts) {
   const run = () => retryLocked(opts);
-  return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(`debrief-retry-${opts.id}`, run) : run();
+  if (typeof navigator === 'undefined' || !navigator.locks) return run();
+  const name = `debrief-retry-${opts.id}`;
+  // with a signal, "Stop" also ends the wait for a retry another page is running
+  return opts.signal ? navigator.locks.request(name, { signal: opts.signal }, run) : navigator.locks.request(name, run);
 }
 
-async function retryLocked({ id, meeting, settings, onProgress = () => {}, transcribeFn = transcribe }) {
+async function retryLocked({ id, meeting, settings, onProgress = () => {}, transcribeFn = transcribe, signal }) {
   // lines another holder of the lock stored since this copy was read belong in it too, or the minutes miss them
   const key = (s) => `${s.t}|${s.src}|${s.text}`;
   const have = new Set(meeting.segments.map(key));
@@ -140,9 +155,10 @@ async function retryLocked({ id, meeting, settings, onProgress = () => {}, trans
   let lastError = null;
   let done = 0;
   for (const p of pending) {
+    if (signal?.aborted) break;
     onProgress(done, pending.length);
     try {
-      const text = await transcribeFn(p.wav, settings);
+      const text = await unlessAborted(signal, () => transcribeFn(p.wav, settings, { signal }));
       const segs = text ? (p.tl ? attributeMixed(text, p.t, p.tl) : [{ t: p.t, src: p.src, text }]).map((seg) => ({ ...seg, recovered: true, c: p.t, dur: Math.round(((p.wav.size - 44) / 32000) * 10) / 10 })) : [];
       // stored first, then the piece of audio is deleted: a crash in between re-transcribes it rather than losing it
       if (segs.length) await IO.appendMeeting(id, 'segments', segs);
@@ -151,9 +167,11 @@ async function retryLocked({ id, meeting, settings, onProgress = () => {}, trans
       await deletePending(p.id);
       done++;
     } catch (e) {
+      if (signal?.aborted) break; // stopped: the piece stays in the store for another time
       lastError = e.message;
     }
   }
+  if (signal?.aborted) throw stopError();
   pending = await listPending(id);
   return { left: pending.length, lastError, pending, done };
 }
@@ -217,10 +235,20 @@ export async function shareMinutes({ meeting, settings, list, how, patch, ctxFor
   const mail = buildEmail(meeting, { ...settings, emailTranscript: withTr }, renderMd, withTr ? formatTranscript(meeting, settings.myName, ctxFor()) : '');
   const r = await sendMail(mail, settings, { to: how === 'to' ? list.join(',') : '', cc: how === 'cc' ? list.join(',') : '', bcc: how === 'bcc' ? list.join(',') : '' });
   const sent = [...(r.to && how === 'to' ? String(r.to).split(',') : []), ...(r.cc || []), ...(r.bcc || [])];
-  // addresses that were held back and are now sent no longer show as held
-  const asked = new Set(list.map((a) => a.toLowerCase()));
+  // addresses that were held back and are now sent no longer show as held (one the script refused stays held)
+  const skipped = (r.skipped || []).map((x) => String(x).toLowerCase());
+  const asked = new Set(list.map((a) => a.toLowerCase()).filter((a) => !skipped.includes(a)));
   const stillHeld = (meeting.shareHeld || []).filter((a) => !asked.has(String(a).toLowerCase()));
-  await patch({ sharedAt: Date.now(), sharedTo: sent, shareTo: list, ...(meeting.shareHeld?.length ? { shareHeld: stillHeld, shareStatus: stillHeld.length ? heldStatus(stillHeld) : '' } : {}) });
+  const status = r.skipped?.length
+    ? `Sent to ${sent.join(', ') || 'nobody'}. Not allowed by your script: ${r.skipped.join(', ')}. Add them under Settings → Email → Sharing, copy the updated script and deploy a new version.`
+    : `Shared with ${sent.join(', ')} ✓`;
+  // only a mail that reached somebody counts as shared; else the reason is kept, so the page still says it after a reload
+  await patch({
+    shareTo: list,
+    ...(sent.length ? { sharedAt: Date.now(), sharedTo: sent } : {}),
+    ...(meeting.shareHeld?.length ? { shareHeld: stillHeld, shareStatus: stillHeld.length ? heldStatus(stillHeld) : '' } : sent.length && meeting.shareStatus ? { shareStatus: '' } : {}),
+    ...(sent.length ? {} : { shareStatus: status }),
+  });
   // manual sharing is never blocked: the page asks first (shareWarning) and shows these; with the guard off nothing is flagged
   const external = settings.shareExternalGuard === false ? [] : splitRecipients(list, settings).external;
   return {
@@ -228,9 +256,7 @@ export async function shareMinutes({ meeting, settings, list, how, patch, ctxFor
     external,
     transcriptToExternal: !!external.length && withTr,
     skipped: r.skipped || [],
-    status: r.skipped?.length
-      ? `Sent to ${sent.join(', ') || 'nobody'}. Not allowed by your script: ${r.skipped.join(', ')}. Add them under Settings → Email → Sharing, copy the updated script and deploy a new version.`
-      : `Shared with ${sent.join(', ')} ✓`,
+    status,
   };
 }
 
@@ -456,6 +482,16 @@ export function createJobRunner(deps = {}) {
       return run;
     };
     const exists = async () => !gone && (await patch({})) !== null;
+    // the person's own choices can change while the minutes are written or sent: read them again, nothing else
+    const readChoices = async () => {
+      await chain;
+      const cur = await d.getMeeting(id);
+      if (!cur) return lost();
+      for (const k of ['title', 'transcriptMine', 'transcriptShare', 'shareTo', 'emailSkip']) {
+        if (cur[k] === undefined) delete meeting[k];
+        else meeting[k] = cur[k];
+      }
+    };
     const cache = new Map();
     // what writeAndStore stores the minutes with; a test's own patchMeeting comes without the store's updateMeetingMeta
     const storeIo = deps.patchMeeting ? { patchMeeting: d.patchMeeting, getMeeting: d.getMeeting, getMeetingMeta: deps.getMeetingMeta, updateMeetingMeta: deps.updateMeetingMeta || null } : { patchMeeting: d.patchMeeting, getMeeting: d.getMeeting };
@@ -491,9 +527,11 @@ export function createJobRunner(deps = {}) {
     };
     try {
       const cutShort = meeting.job?.state === 'emailing'; // the last runner stopped somewhere in the sending
-      await setJob({ state: 'queued', error: null, held: false, countdownEnd: null, aborted: false });
+      await setJob({ state: 'queued', error: null, held: false, countdownEnd: null, aborted: false, empty: false });
       if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Set up an LLM in Settings first.' });
-      if (!meeting.segments.length && !(await listPending(id)).length) return await setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.' });
+      // `empty`: nothing was said and no audio waits, so there is nothing for the person to do (see meetingStatus)
+      const nothingSaid = async () => setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.', empty: !(await listPending(id)).length });
+      if (!meeting.segments.length && !(await listPending(id)).length) return await nothingSaid();
 
       // who is who, so the tables and the attendee list are right
       await ensureInvited(meeting, settings, patch);
@@ -506,21 +544,29 @@ export function createJobRunner(deps = {}) {
       // audio that failed during the meeting is transcribed first, so nothing is missing (a rewrite leaves it: that has its own button)
       if (!meeting.mom && (await listPending(id)).length) {
         await setJob({ state: 'transcribing-retry' });
-        await retryPendingAudio({ id, meeting, settings, transcribeFn: d.transcribeFn });
+        await retryPendingAudio({ id, meeting, settings, transcribeFn: d.transcribeFn, signal: job.ctl.signal });
       }
-      if (!meeting.segments.length) return await setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.' });
+      if (!meeting.segments.length) return await nothingSaid();
 
       // the 10 s "before the minutes are written" countdown; touching the minutes page holds it
-      if (!force && !meeting.decided && !meeting.mom) {
-        if (job.held) return await setJob({ state: 'queued', held: true, countdownEnd: null });
+      // `parked`: the job is ending because it is held, so a "Write minutes" that arrives now must start a new one (see run)
+      const park = () => ((job.parked = true), setJob({ state: 'queued', held: true, countdownEnd: null }));
+      if (!force && !job.forced && !meeting.decided && !meeting.mom) {
+        if (job.held) return await park();
         await setJob({ state: 'queued', countdownEnd: d.now() + d.countdownMs });
         await new Promise((resolve) => {
           const t = setTimeout(resolve, d.countdownMs);
           job.release = () => (clearTimeout(t), resolve());
         });
         job.release = null;
-        if (job.held) return await setJob({ state: 'queued', held: true, countdownEnd: null });
+        if (job.held && !job.forced) return await park();
       }
+
+      // the person may have changed things while this waited (format, type, title, notes, what is attached): work on the meeting as it is now
+      await chain;
+      const now = await d.getMeeting(id);
+      if (!now) return lost();
+      meeting = now;
 
       if ((await patch({ decided: true })) === null) return;
       let result = { stats: meeting.job?.stats };
@@ -535,10 +581,14 @@ export function createJobRunner(deps = {}) {
         }
         if (result.deleted) lost();
         if (gone || !(await exists())) return;
+        await readChoices();
+        if (gone) return;
         // first write and rewrites alike (not a resume after the email): a failing webhook never fails the job
         if (validWebhook(settings.webhookUrl)) hook = runWebhook(meeting, settings, patch, d.webhook);
       }
       if (gone || !(await exists())) return;
+      await readChoices();
+      if (gone) return;
 
       // first time only: regenerating or editing never re-sends by itself
       if (settings.emailAuto && mailReady(settings) && !meeting.emailedAt && !meeting.emailSkip && meeting.endedAt) {
@@ -555,6 +605,7 @@ export function createJobRunner(deps = {}) {
           if (r.sent && auto) {
             if (plan.held.length) await patch({ shareHeld: plan.held, shareStatus: heldStatus(plan.held) }).catch(() => {});
             if (plan.send.length && !gone && (await exists())) {
+              await readChoices(); // the email took a while
               try {
                 await shareMinutes({ meeting, settings, list: plan.send, how: settings.shareHow || 'to', patch, ctxFor: () => nameCtxFor(meeting, settings, cache) });
               } catch (e) {
@@ -575,7 +626,8 @@ export function createJobRunner(deps = {}) {
         await setJob({ state: 'done', error: null, stats: result.stats });
       }
     } catch (e) {
-      if (!gone) await setJob({ state: 'failed', error: e.message }).catch(() => {});
+      const stopped = job.ctl.signal.aborted;
+      if (!gone) await setJob({ state: 'failed', error: stopped ? 'Stopped.' : e.message, ...(stopped ? { aborted: true } : {}) }).catch(() => {});
     } finally {
       clearInterval(beat);
       if (hook) await hook; // never rejects
@@ -589,14 +641,26 @@ export function createJobRunner(deps = {}) {
   function run(id, { force = false, reread = false, resume = false } = {}) {
     const cur = running.get(id);
     if (cur) {
-      if (force && cur.release) cur.release(); // a held countdown is cut short; a job that is already writing is left alone
+      if (force && cur.parked) {
+        // the held job is on its way out: the request is kept and starts as soon as it has gone
+        cur.again = { force, reread, resume };
+        return { ok: true, started: true };
+      }
+      if (force) {
+        // a countdown (held or not) is cut short; a job that is already writing is left alone
+        cur.forced = true;
+        cur.held = false;
+        cur.release?.();
+      }
       return { ok: true, running: true };
     }
     const job = { ctl: new AbortController(), held: false, release: null };
     running.set(id, job);
     job.done = pipeline(id, job, { force: force || resume, reread, resume }).finally(() => {
       running.delete(id);
-      d.onIdle(running.size);
+      if (!job.again) return d.onIdle(running.size); // (else no "idle": the offscreen document would be closed under the new job)
+      run(id, job.again);
+      return running.get(id).done;
     });
     return { ok: true, started: true };
   }

@@ -10,10 +10,10 @@ import { modal } from './modal.js';
 import { recordingMp3 } from './mp3.js';
 import { keptInfo } from './audiokeep.js';
 import { stripReview } from './actions.js';
-import { getSettings, setSetting, getVoices, saveVoices, llmReady, getEmailNames, getMeeting, getMeetingMeta, saveMeeting, patchMeeting as patchStored, deleteMeetingAndStop, fmtTime, normalizeFormat } from './store.js';
+import { getSettings, setSetting, getVoices, saveVoices, llmReady, getEmailNames, getMeeting, getMeetingMeta, saveMeeting, patchMeeting as patchStored, deleteMeetingAndStop, fmtTime, normalizeFormat, getState } from './store.js';
 import { createJobRunner, labeledLinesFor, nameCtxFor, wantTranscript as wantT, ensureInvited as ensureInvitedFor, rememberEmailNames as rememberNamesFor, ensureAttendees as ensureAttendeesFor, retryPendingAudio, emailMinutes, shareMinutes, shareFailureText, transcriptGaps, shareWarning, setActionDone } from './jobs.js';
 import { ACTIVE, isActive, STALE_MS } from './jobstate.js';
-import { parseDictionary, applyDictionary, suggestNames, learnAlias, replaceWord, learnFromMeeting, mergeLearned } from './dictionary.js';
+import { parseDictionary, applyDictionary, suggestNames, learnAlias, replaceWord, replaceInItems, learnFromMeeting, mergeLearned } from './dictionary.js';
 import { matchPeople, setEmailNames, personLabel } from './attendance.js';
 import { lineNameOf, usedNames, setLineName } from './linenames.js';
 import { isAnon, mergePeople } from './voice/learn.js';
@@ -70,7 +70,7 @@ const hasMom = () => !!meeting?.mom?.trim();
 const exportsOff = () => !hasMom() || jobBusy;
 function syncExports() {
   const off = exportsOff();
-  for (const b of ['copy', 'dlMd', 'dlDoc', 'print', 'edit', 'mail']) {
+  for (const b of ['copy', 'dlMd', 'dlDoc', 'print', 'edit', 'mail', 'shareSend']) {
     const btn = $(b);
     if (!btn) continue;
     if (btn.dataset.title === undefined) btn.dataset.title = btn.title || '';
@@ -234,6 +234,9 @@ async function renderNameBox() {
     : settings.voiceSamples
       ? 'No audio clip was kept for these voices. Read what each one said below and type who it is. Then press Rewrite minutes.'
       : 'No audio clips are kept: switch on "Keep short samples of voices" in Settings → Voices before the next meeting to get a Play button. Meanwhile read what each voice said and type who it is.';
+  // the list is rebuilt on every change (a name saved, a setting): what is half typed in the other boxes is carried over
+  const drafts = new Map([...$('nameList').querySelectorAll('input')].map((x) => [x.dataset.voice, { value: x.value, focused: x === document.activeElement, from: x.selectionStart, to: x.selectionEnd }]));
+  let refocus = null;
   $('nameList').replaceChildren(
     ...here.map((v, i) => {
       const row = document.createElement('div');
@@ -241,7 +244,11 @@ async function renderNameBox() {
       const who = Object.assign(document.createElement('span'), { className: 'who', textContent: v.name });
       const input = Object.assign(document.createElement('input'), { placeholder: 'Who is this?', maxLength: 60 });
       input.setAttribute('aria-label', `Name for ${v.name}`);
-      const play = Object.assign(document.createElement('button'), { type: 'button', textContent: '▶ Play', hidden: !clips[i] });
+      input.dataset.voice = v.id;
+      const draft = drafts.get(v.id);
+      if (draft) input.value = draft.value;
+      if (draft?.focused) refocus = { input, draft };
+      const play = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm', textContent: '▶ Play', hidden: !clips[i] });
       play.onclick = async () => {
         try {
           stopPlaying();
@@ -254,7 +261,7 @@ async function renderNameBox() {
           await playing.play();
         } catch {}
       };
-      const save = Object.assign(document.createElement('button'), { type: 'button', className: 'tinted', textContent: 'Save name' });
+      const save = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm tinted', textContent: 'Save name' });
       save.onclick = async () => {
         const clean = input.value.trim().replace(/\s+/g, ' ').slice(0, 60);
         const all = await getVoices();
@@ -280,7 +287,7 @@ async function renderNameBox() {
         await saveVoices(all.map((x) => (x.id === v.id ? { ...x, name: clean, confirmed: true } : x)));
       };
       // a voice that is not a person to name (a phone, noise, a voice that is not needed) can be removed; before, an unnamed voice with no clip stayed for ever
-      const drop = Object.assign(document.createElement('button'), { type: 'button', className: 'plain', textContent: 'Remove', title: 'This is not a person to name. The voice is deleted from this computer.' });
+      const drop = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm plain', textContent: 'Remove', title: 'This is not a person to name. The voice is deleted from this computer.' });
       drop.setAttribute('aria-label', `Remove ${v.name}`);
       drop.onclick = async () => {
         const ask = await modal({ title: 'Remove this voice?', text: `${v.name} is deleted from this computer, with its audio clip if one was kept. The transcript is not changed. This cannot be undone.`, buttons: [{ label: 'Keep it', value: 'no' }, { label: 'Remove', value: 'yes', primary: true }] });
@@ -302,6 +309,10 @@ async function renderNameBox() {
       return row;
     })
   );
+  if (refocus) {
+    refocus.input.focus();
+    refocus.input.setSelectionRange(refocus.draft.from, refocus.draft.to);
+  }
 }
 
 // Should the transcript go with the minutes? Per meeting: what the user chose when the recording stopped (or later), else
@@ -418,6 +429,7 @@ $('startCard').addEventListener('keydown', holdJob, { once: true });
 async function startWriting() {
   clearInterval(cd.timer);
   hideStartCard();
+  await saveNotes();
   await runGenerate();
 }
 $('startNow').onclick = startWriting;
@@ -673,9 +685,17 @@ function setBusy(on) {
   const ae = document.activeElement;
   $('gen').disabled = on;
   $('reread').disabled = on;
+  // the job has already read the format and type: they cannot change under it
+  const choosers = [...$('fmtSwitch').querySelectorAll('button'), $('typeSel')];
+  const onChooser = choosers.includes(ae);
+  for (const c of choosers) {
+    if (c.dataset.title === undefined) c.dataset.title = c.title || '';
+    c.disabled = on;
+    c.title = on ? 'Available when the minutes are written.' : c.dataset.title;
+  }
   $('abort').classList.toggle('hidden', !on);
   // a button that disables or hides itself would drop the keyboard focus: it goes to the next control that makes sense
-  if (on && (ae === $('gen') || ae === $('reread'))) $('abort').focus();
+  if (on && (ae === $('gen') || ae === $('reread') || onChooser)) $('abort').focus();
   else if (!on && ae === $('abort')) $('gen').focus();
   $('genStatus').classList.toggle('busy', on);
   if (on) $('genStatus').classList.remove('bad');
@@ -714,7 +734,8 @@ function onJobEvent(msg) {
     }
   }
   if (msg.job) applyJob(msg.job);
-  if (msg.finished) finishJob();
+  // a held job ends, but its start card stays for the person to press
+  if (msg.finished && !(msg.job?.state === 'queued' && msg.job.held)) finishJob();
 }
 
 const JOB_STATUS = { 'transcribing-retry': 'Transcribing the audio that failed during the meeting…', emailing: 'Emailing the minutes…' };
@@ -765,7 +786,7 @@ async function finishJob() {
   if (job.state === 'failed') $('genStatus').textContent = job.aborted ? 'Stopped.' : `Failed: ${job.error}`;
   else if (job.state === 'done') {
     const stats = job.stats || {};
-    $('genStatus').textContent = `Done · ${meeting.model}${stats.fellBack === 'classic' ? ' · the structured read was not usable, so the minutes were written the classic way' : stats.fellBack ? ' · the reply did not fit the organisation template, so standard minutes were written' : ''}${stats.calls > 1 ? ` · ${stats.items} items ${stats.reused ? 'reused from the earlier read of this transcript (press Re-read transcript for a fresh read)' : 'found'}, ${stats.missed} added by the check` : ''}`;
+    $('genStatus').textContent = `Done · ${meeting.model}${stats.fellBack === 'classic' ? ' · the structured read was not usable, so the minutes were written the classic way' : stats.fellBack ? ' · the reply did not fit the organisation template, so standard minutes were written' : ''}${stats.calls > 1 ? ` · ${stats.items} items ${stats.reused ? 'reused from the earlier read of this transcript (use More → Rewrite from a fresh read to read it again)' : 'found'}, ${stats.missed} added by the check` : ''}`;
   }
   if (emailProblem) $('mailStatus').textContent = job.error;
   else if (meeting.emailedAt) {
@@ -783,8 +804,11 @@ function watchJob() {
     const m = await getMeetingMeta(id, { counts: [] }).catch(() => null); // the job state only: no transcript every 1.5 s
     if (!m) return;
     if (isActive(m)) {
-      if (Date.now() - (m.job.beat || 0) > STALE_MS) runner.run(id, { resume: true });
+      // a held job has no heartbeat and waits for the person: it is never taken over
+      if (!m.job.held && Date.now() - (m.job.beat || 0) > STALE_MS) runner.run(id, { resume: true });
       else if (m.job.state !== meeting.job?.state || m.job.countdownEnd !== meeting.job?.countdownEnd || m.job.status !== meeting.job?.status) applyJob(m.job);
+      // "Writing with …", put there by the press, must not stay over the stage a running job is already in
+      else if (m.job.state === 'transcribing-retry' && $('genStatus').textContent !== JOB_STATUS[m.job.state]) applyJob(m.job);
     } else if (meeting.job?.state !== m.job?.state || jobBusy) finishJob();
   }, 1500);
 }
@@ -914,11 +938,25 @@ $('shareHeldNow').onclick = () => {
 };
 
 let sharing = false;
+const cannotShare = () => {
+  if (!exportsOff()) return false;
+  $('shareStatus').textContent = jobBusy ? 'Available when the minutes are written.' : 'No minutes to share yet.';
+  return true;
+};
 async function shareMom() {
+  if (cannotShare()) return;
   setEditing(false);
   const list = parseAddresses($('shareTo').value);
   if (!list.length) {
     $('shareStatus').textContent = 'Add at least one email address.';
+    return;
+  }
+  // a mistyped address is not dropped without a word ('Name <a@b.c>' is fine)
+  const bad = $('shareTo').value.replace(/"[^"]*"/g, ' ').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)
+    .flatMap((x) => (!parseAddresses(x).length ? [x] : x.split(/\s+/).filter((w) => w.includes('@') && !parseAddresses(w).length)));
+  if (bad.length) {
+    $('shareStatus').textContent = `Check this address: ${bad.join(', ')}.`;
+    $('shareTo').focus();
     return;
   }
   // people outside the organisation: ask once more before anything leaves (the automatic share never sends to them)
@@ -930,7 +968,7 @@ async function shareMom() {
       return;
     }
   }
-  if (sharing) return;
+  if (sharing || cannotShare()) return; // a rewrite may have started while the question was open
   sharing = true;
   $('shareSend').setAttribute('aria-disabled', 'true');
   $('shareStatus').textContent = `Sending to ${list.length} ${list.length === 1 ? 'person' : 'people'}…`;
@@ -1173,9 +1211,17 @@ $('dlJson').onclick = async () => {
     $('trInfo').textContent = `Could not export: ${e.message}`;
   }
 };
+// deleting the meeting being recorded would leave the recorder running into nothing
+async function blockedByRecording() {
+  const st = await getState();
+  if (!st.recording || st.meetingId !== id) return false;
+  await modal({ title: 'This meeting is being recorded', text: 'Stop the recording first, then delete the meeting. To throw the recording away, use Discard in the Debrief popup.' });
+  return true;
+}
 $('del').onclick = async () => {
+  if (await blockedByRecording()) return;
   const ok = await modal({ title: 'Delete this meeting?', text: 'Its transcript and minutes are removed from this computer. This cannot be undone.', buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Delete meeting', value: 'yes', danger: true }] });
-  if (ok?.value !== 'yes') return;
+  if (ok?.value !== 'yes' || (await blockedByRecording())) return; // a recording can start while the question is open
   runner.abort(id); // a job running in this page (no background runner) stops too
   await deleteMeetingAndStop(id);
   location.replace('meetings.html');
@@ -1226,15 +1272,20 @@ async function fixName(wrong, right, remember) {
   if (editing) setEditing(false); // an open editor would keep the old text and refuse to save over the corrected one
   const latest = await getMeeting(id);
   if (!latest) return meetingGone(); // deleted in another tab: nothing to fix, and nothing is written back
+  const changeable = () => JSON.stringify([latest.segments.map((s) => s.text), latest.mom, latest.items, latest.chapters]);
+  const before = changeable();
   for (const seg of latest.segments) seg.text = replaceWord(seg.text, wrong, right);
   if (latest.mom) latest.mom = replaceWord(latest.mom, wrong, right);
+  if (latest.items) latest.items = replaceInItems(latest.items, wrong, right);
+  if (latest.chapters) latest.chapters = replaceInItems(latest.chapters, wrong, right);
+  const changed = changeable() !== before;
   await saveMeeting(latest);
   meeting = latest;
   if (remember) {
     settings.dictionary = learnAlias(settings.dictionary, right, wrong);
     await setSetting({ dictionary: settings.dictionary });
   }
-  $('fixMsg').textContent = `Replaced "${wrong}" with "${right}"${remember ? ' and remembered it' : ''}.`;
+  $('fixMsg').textContent = changed ? `Replaced "${wrong}" with "${right}"${remember ? ' and remembered it' : ''}.` : `"${wrong}" was not found in this meeting${remember ? '. It is remembered for next time' : ''}.`;
   $('fixWrong').value = '';
   $('fixRight').value = '';
   renderTranscript();
@@ -1243,6 +1294,19 @@ async function fixName(wrong, right, remember) {
 }
 
 $('fixApply').onclick = () => fixName($('fixWrong').value, $('fixRight').value, $('fixRemember').checked);
+// the notes box is saved as it is typed, so the job that writes by itself reads it too
+let notesTimer = null;
+function saveNotes() {
+  clearTimeout(notesTimer);
+  if (!meeting || $('notes').value === (meeting.notes || '')) return Promise.resolve();
+  return patchMeeting({ notes: $('notes').value });
+}
+$('notes').addEventListener('input', () => {
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(saveNotes, 500);
+});
+$('notes').addEventListener('change', saveNotes);
+
 $('attendees').onchange = async () => {
   await patchMeeting({ attendees: parseAttendees($('attendees').value) });
   renderMeta();
@@ -1311,11 +1375,11 @@ tabBtns.forEach((b, i) => {
   });
   renderMeta(); // the title, the format switch and the minutes show now; the slower lookups below refresh them
   renderMom();
+  $('notes').value = meeting.notes || ''; // before anything slow: an empty box must never be saved over the notes
   await ensureInvited();
   await rememberEmailNames();
   ensureAttendees();
   learn().catch(() => {});
-  $('notes').value = meeting.notes || '';
   $('attendees').value = (meeting.attendees || []).join('\n');
   initShare();
   mountAskBox();
@@ -1326,15 +1390,22 @@ tabBtns.forEach((b, i) => {
   renderTranscript();
   renderSuggestions();
   renderMom();
+  // how many of the pieces that were waiting got transcribed now (retryPending says 0 while another retry runs, so count them)
+  const retryAndCount = async () => {
+    const before = (await listPending(id)).length;
+    if (!before) return 0;
+    await retryPending();
+    return before - (await listPending(id)).length;
+  };
   $('retry').onclick = async () => {
-    const left = await retryPending();
-    if (!left && meeting.segments.length) $('genStatus').textContent = 'Transcript recovered. Press Rewrite minutes to update the minutes.';
+    const recovered = await retryAndCount();
+    if (recovered > 0 && meeting.segments.length) $('genStatus').textContent = 'Transcript recovered. Press Rewrite minutes to update the minutes.';
   };
   const hadPending = (await listPending(id)).length > 0;
   const live = isActive(meeting) && Date.now() - (meeting.job.beat || 0) <= STALE_MS; // a runner is on it right now
   // a meeting that still needs its minutes is handled by the job, which also transcribes any failed audio first
   const jobWillRun = !meeting.mom && !!meeting.endedAt && (meeting.segments.length > 0 || hadPending);
-  if (hadPending && !jobWillRun) await retryPending();
+  const recovered = hadPending && !jobWillRun ? await retryAndCount() : 0;
   if (meeting.emailedAt) {
     $('mailStatus').textContent = `Emailed to ${meeting.emailedTo || 'you'} ✓`;
     paintMailButton();
@@ -1346,7 +1417,7 @@ tabBtns.forEach((b, i) => {
     if (live) {
       applyJob(meeting.job);
       watchJob();
-    } else if (hadPending) $('genStatus').textContent = 'Missing audio was recovered. Press Rewrite minutes to include it in the minutes.';
+    } else if (recovered > 0) $('genStatus').textContent = 'Missing audio was recovered. Press Rewrite minutes to include it in the minutes.';
   } else if (!meeting.endedAt) {
     $('genStatus').textContent = 'This meeting is still being recorded. The minutes are written when it ends, or press Write minutes to try now.';
   } else if (jobWillRun) {
