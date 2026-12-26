@@ -267,7 +267,7 @@ async function renderUnnamed() {
             if (ask?.value !== 'merge') return;
             people = addRecording(people, same.id, { lang: 'free', print: { centroid: g.centroid, windows: g.windows, speechSec: g.seconds } });
             await saveVoices(people);
-            getSample(key).then((b) => b && !same.hasClip && hasSample(same.id).then((has) => !has && putSample(same.id, b))).catch(() => {});
+            getSample(key).then((b) => b && hasSample(same.id).then((has) => !has && putSample(same.id, b))).catch(() => {});
             renderList();
             renderUnnamed();
             return;
@@ -326,7 +326,7 @@ async function rename(p) {
     if (taken) {
       // the same person under two voices: offer to join them instead of refusing
       const ask = await modal({ text: `${taken.name} already has a voice. Is this the same person? Merging joins the two, and the result is called ${taken.name}.`, buttons: [{ label: 'No, keep both', value: 'no' }, { label: `Merge into ${taken.name}`, value: 'merge', primary: true }] });
-      if (ask?.value === 'merge') await mergeVoices(p, taken.id);
+      if (ask?.value === 'merge') await mergeVoices(p, taken.id, () => renderUnnamed().catch(() => {}));
       return;
     }
     // naming a learned voice confirms it: it is used from now on, including for meetings already recorded
@@ -365,7 +365,7 @@ async function remove(p) {
 }
 
 // Two learned voices that are really one person (for example a laptop and a headset): fold one into the other.
-async function mergeVoices(p, intoId) {
+async function mergeVoices(p, intoId, after) {
   try {
     people = mergePeople(people, p.id, intoId);
     await saveVoices(people);
@@ -374,7 +374,7 @@ async function mergeVoices(p, intoId) {
     if (mine && !(await hasSample(intoId).catch(() => true))) await putSample(intoId, mine).catch(() => {});
     deleteSample(p.id).catch(() => {});
     renderList();
-    renderUnnamed().catch(() => {});
+    after?.();
   } catch (e) {
     tell(e.message);
   }
@@ -384,17 +384,7 @@ async function mergeInto(p) {
   const others = people.filter((x) => x.id !== p.id);
   const r = await modal({ text: `Merge ${p.name} into which voice? The result keeps that voice's name.`, select: others.map((x) => ({ value: x.id, label: x.name })), buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Merge', value: 'ok', primary: true }] });
   if (!r || r.value !== 'ok') return;
-  try {
-    people = mergePeople(people, p.id, r.select);
-    await saveVoices(people);
-    // the clip moves to the voice it was merged into when that one has none
-    const mine = await getSample(p.id).catch(() => null);
-    if (mine && !(await hasSample(r.select).catch(() => true))) await putSample(r.select, mine).catch(() => {});
-    deleteSample(p.id).catch(() => {});
-    renderList();
-  } catch (e) {
-    tell(e.message);
-  }
+  await mergeVoices(p, r.select);
 }
 
 async function renderBlocked() {
@@ -544,6 +534,7 @@ async function save() {
     syncEnrol();
     setMsg('Working out the voice fingerprint… (the first time this loads the speaker model)', 'info');
     const c = getClient();
+    c.ready.catch(() => client === c && closeClient()); // did not load: the next try starts a new one
     await Promise.race([c.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('The speaker model did not load. Reload this page and try again.')), 60000))]);
     const print = await buildPrint(pcm, (p) => c.embed(p));
     if (!print.ok) {

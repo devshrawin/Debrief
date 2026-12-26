@@ -89,7 +89,6 @@ async function startVoice(meetingId, keepAudio = false, room = false, modelDownl
     wasmPaths: chrome.runtime.getURL('vendor/ort/'),
     modelDownloadUrl: modelDownloadUrl || undefined,
     ...(modelDownloadUrl ? { modelSha256: MODEL_SHA256 } : {}),
-    onModelProgress: () => {},
   });
   let guard;
   try {
@@ -245,6 +244,7 @@ async function teardown(r, { discard = false } = {}) {
   [r.tabStream, r.micStream, r.videoStream].forEach((x) => x?.getTracks().forEach((t) => t.stop()));
   await Promise.allSettled([r.ctx?.close(), r.playCtx?.close()]);
   if (!discard) await withTimeout(r.pool?.drain(), POOL_DRAIN_MS); // a stuck transcription call or a failed save cannot hold Stop for ever
+  if (!discard) await handOver(r); // what the wait did not finish is saved for the job's retry: this document may be closed
   const voice = r.voice;
   r.voice = null;
   if (voice) {
@@ -260,6 +260,21 @@ async function teardown(r, { discard = false } = {}) {
     voice.client.close();
   }
   if (discard && r.meetingId) await deleteAudio(r.meetingId).catch(() => {}); // after the keeper can no longer write
+}
+
+// Pieces still queued or with the transcription service go to the retry store. Each is marked first, so that it is neither
+// started nor, if it answers late, sent: the retry would add the same lines again.
+async function handOver(r) {
+  const left = [...(r.unfinished || [])].filter((p) => !p.handedOver);
+  left.forEach((p) => (p.handedOver = true));
+  for (const p of left) {
+    const { meetingId, src, t, tl } = p;
+    try {
+      await savePending({ meetingId, src, t, wav: p.wav || encodeWav(p.pcm, SR), error: 'not transcribed before Stop finished', ...(tl ? { tl } : {}) });
+    } catch {
+      p.handedOver = false; // could not be kept: a late answer is still better than nothing
+    }
+  }
 }
 
 async function start({ streamId, settings, meetingId }) {
@@ -359,11 +374,14 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   resetSttBudget();
   const pool = (r.pool = makePool(CONCURRENCY));
   const rereads = { left: MAX_REREADS }; // a limit on the extra requests a recording may spend on doubtful pieces
-  const onChunk = (src, t, pcm, metas, info) =>
+  const unfinished = (r.unfinished = new Set()); // pieces not yet sent or kept (see handOver)
+  const onChunk = (src, t, pcm, metas, info) => {
+    const piece = { meetingId, src, t, pcm, tl: metas ? timelineOf(metas) : null };
+    unfinished.add(piece);
     pool.add(async () => {
-      if (r.discarded) return; // the meeting was thrown away: nothing more is transcribed, kept or sent
-      const wav = encodeWav(pcm, SR);
-      const tl = metas ? timelineOf(metas) : null;
+      if (r.discarded || piece.handedOver) return; // thrown away, or left to the retry: nothing more is transcribed, kept or sent
+      const wav = (piece.wav = encodeWav(pcm, SR));
+      const { tl } = piece;
       const t0 = Date.now();
       const dur = Math.round((pcm.length / SR) * 10) / 10;
       try {
@@ -378,7 +396,8 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
           budget: rereads,
           note: (n) => dbgNote(`chunk ${src} @${Math.round(t)}s: ${n}`),
         });
-        if (r.discarded) return;
+        if (r.discarded || piece.handedOver) return;
+        unfinished.delete(piece); // the lines go out below, in one go
         dbgNote(`chunk ${src} @${Math.round(t)}s ${Math.round(pcm.length / SR)}s -> ${text.length} chars in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
         if (gap) chrome.runtime.sendMessage({ target: 'bg', type: 'gap', meetingId, gap: { t: Math.round(t), dur, src, voicedSec: Math.round(voicedSec), chars } }).catch(() => {});
         // one mixed stream: split the text into who-said-what; otherwise the chunk already has its speaker
@@ -386,7 +405,8 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
         const segs = !text ? [] : utterances ? segmentsFromUtterances(utterances, { t, src, timeline: tl }) : tl ? attributeMixed(text, t, tl) : [{ t, src, text }];
         for (const seg of segs) chrome.runtime.sendMessage({ target: 'bg', type: 'segment', meetingId, seg: { ...seg, dur, c: Math.round(t * 10) / 10, k: `${src}@${Math.round(t * 10) / 10}` } }); // c, dur: where the piece this text came from starts and how long it is
       } catch (e) {
-        if (r.discarded) return;
+        if (r.discarded || piece.handedOver) return;
+        piece.handedOver = true; // kept here, so Stop does not keep it a second time
         // Keep the audio so the MOM page can retry it after the meeting.
         let saved = false;
         try {
@@ -395,8 +415,11 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
         } catch {}
         const note = saved ? 'audio kept, will retry after the meeting' : 'audio could not be kept';
         chrome.runtime.sendMessage({ target: 'bg', type: 'stt-error', meetingId, error: `[${Math.round(t)}s ${src}] ${e.message} (${note})` });
+      } finally {
+        unfinished.delete(piece);
       }
     });
+  };
 
   // A silent chunk is dropped without any transcript, so say so instead of failing quietly.
   const onSkip = (src, t, peak, dur) => {

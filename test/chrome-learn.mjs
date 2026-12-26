@@ -2,8 +2,7 @@
 // into a plain web page the way the toolbar button does it, and we check that the popup shows inside it, can be seen
 // through (the page is visible behind it), reports its size, and closes. Usage: node test/chrome-panel.mjs
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 

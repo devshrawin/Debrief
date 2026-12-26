@@ -3,8 +3,7 @@
 
 import { ensureEmailSecret } from './store.js';
 import { parseTemplateMarkdown, renderWordHtml, renderPdfHtml, renderEmailCover, emailCoverText, renderDocBody, setOrg } from './orgtemplate.js';
-
-const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { escapeHtml, bytesToBase64 } from './dom.js';
 
 // Personal accounts: /macros/s/ID/exec. Google Workspace (company) accounts: /a/macros/DOMAIN/s/ID/exec (or /a/DOMAIN/macros/s/ID/exec).
 export const WEBAPP_URL = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/|a\/[\w.-]+\/macros\/|macros\/)s\/[\w-]+\/exec(?:[?#]|$)/;
@@ -27,12 +26,7 @@ function inlineStyles(html) {
 }
 
 const safeName = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
-const b64 = (str) => {
-  const b = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(bin);
-};
+const b64 = (str) => bytesToBase64(new TextEncoder().encode(str));
 
 // Word opens HTML saved as .doc, tables and headings intact. With opts.md set to minutes in the organisation template
 // format, the document is emitted instead: borders and navy fills on every cell (Word ignores stylesheet rules),
@@ -190,7 +184,7 @@ export function inviteeEmails(meeting, { absentOnly = false, absentNames = [] } 
 
 // Lines to put in the relay script so it is allowed to mail these people.
 export function allowListLines(addresses, { domains = false } = {}) {
-  const q = (x) => `'${String(x).replace(/'/g, "\'")}'`;
+  const q = (x) => `'${String(x)}'`;
   const list = parseAddresses(addresses.join(','));
   if (domains) {
     const ds = [...new Set(list.map((a) => a.split('@')[1].toLowerCase()))];

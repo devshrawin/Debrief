@@ -1,21 +1,13 @@
 // Any number of extra Gemini backup keys, with a "+" to add one. They live in one list (geminiBackups). Keys are secrets: a
 // saved key is shown only as dots and can be removed, never read back.
 // Keys are tried in this order when the main key hits its limit: geminiKey, then geminiBackups in order.
+import { make } from './dom.js';
+
 export function mountBackupKeys(host, addButton) {
   if (!host || !addButton) return { value: () => [], set() {} };
   let saved = []; // keys already stored (their text is known only to the settings code, not shown)
   let removed = new Set();
   let fresh = []; // inputs for keys being added now
-  const make = (tag, props = {}, ...kids) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (k === 'class') e.className = v;
-      else if (k.startsWith('on')) e[k] = v;
-      else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
-    }
-    e.append(...kids.filter((x) => x != null));
-    return e;
-  };
   const changed = () => host.dispatchEvent(new Event('input', { bubbles: true })); // Settings notices unsaved changes
   function draw() {
     host.replaceChildren();

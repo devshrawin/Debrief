@@ -145,7 +145,7 @@ export async function getSettings() {
   // Names learned from past meetings (not part of what the user typed) are used as spelling hints.
   const learnedNames = cleanTerms(Object.entries(learned?.names || {}).sort((a, b) => a[1] - b[1]).map(([n]) => n)).slice(-80);
   // Enrolled voice fingerprints ride along for matching but are never saved into the settings.
-  return { ...DEFAULTS, ...(settings || {}), learnedNames, voices: voices || [] };
+  return { ...DEFAULTS, ...(settings || {}), learnedNames, voices: (voices || []).map(noCache) };
 }
 
 export async function saveSettings(s) {
@@ -167,7 +167,7 @@ export function llmReady(s) {
 }
 
 // Meetings live in src/meetingstore.js (META plus chunked lists); these names stay importable from here.
-export { LISTS, CAPS, getMeeting, getMeetingMeta, saveMeeting, patchMeeting, updateMeetingMeta, appendMeeting, editMeetingTail, replaceMeetingList, trimMeetingList, listMeetings, listMeetingMetas, addMeetingId, editMeetingIds, stampLoaded, withWireStamps } from './meetingstore.js';
+export { LISTS, CAPS, getMeeting, getMeetingMeta, saveMeeting, patchMeeting, updateMeetingMeta, appendMeeting, editMeetingTail, editMeetingList, replaceMeetingList, trimMeetingList, listMeetings, listMeetingMetas, addMeetingId, editMeetingIds, stampLoaded, withWireStamps } from './meetingstore.js';
 
 export async function deleteMeeting(id) {
   await editMeetingIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : null));
@@ -229,6 +229,15 @@ export function errorDetail(text, secrets = []) {
   return redactSecrets(out, secrets);
 }
 
+// The error for a refused model request: the provider, the status and the start of its message.
+export async function httpError(res, provider, max = 400) {
+  let detail = '';
+  try {
+    detail = errorDetail(await res.text()).slice(0, max);
+  } catch {}
+  return Object.assign(new Error(`${provider} HTTP ${res.status}: ${detail}`), { status: res.status });
+}
+
 // Writes only the given keys into the stored settings. Pages that hold an old copy of the settings
 // (a tour, a settings tab, a minutes tab left open) must never save the whole copy back.
 export async function setSetting(patch) {
@@ -249,9 +258,11 @@ export async function ensureEmailSecret() {
 }
 
 // ---- enrolled voices: fingerprints only (numbers), never audio ----
+// Older versions saved their matching cache (_c, _w) with a voice, where it outlived a re-recording.
+const noCache = ({ _c, _w, ...p }) => p;
 export async function getVoices() {
   const { voices } = await chrome.storage.local.get('voices');
-  return voices || [];
+  return (voices || []).map(noCache);
 }
 
 // plain(): typed arrays become ordinary arrays (chrome.storage cannot hold them); it lives with the meeting store.
@@ -269,7 +280,7 @@ export function findTyped(v, path = '', seen = new Set()) {
 }
 
 export async function saveVoices(list) {
-  await chrome.storage.local.set({ voices: plain(list) });
+  await chrome.storage.local.set({ voices: plain(list.map(noCache)) });
 }
 
 // Deletes every enrolled voice, and the voice fingerprints kept inside saved meetings.

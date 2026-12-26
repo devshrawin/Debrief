@@ -6,6 +6,7 @@
 // pages. The offscreen document that runs the minutes job has no permissions API, so it asks the service worker
 // ('webhook-post' with the meeting id only) and the worker loads the meeting and the settings itself.
 import { renderMinutes } from './structured.js';
+import { isChatHookUrl } from './settingslogic.js';
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // "Amal (amal@x.com)" -> "Amal"; a bare address -> a placeholder
@@ -119,15 +120,6 @@ export function validWebhook(url) {
   return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
 }
 
-const isChatHook = (url) => {
-  try {
-    const h = new URL(url).hostname.toLowerCase();
-    return h === 'hooks.slack.com' || h.includes('.webhook.office.com') || h === 'outlook.office.com' || h.endsWith('.outlook.office.com');
-  } catch {
-    return false;
-  }
-};
-
 // One line of a Slack/Teams digest. The text comes from a meeting, so it must not be able to ping a channel, make a
 // link that says one thing and goes elsewhere, or be read as chat markup: mentions and <...> tokens are dropped
 // (Slack's <url|label> keeps its label), Markdown links keep only their visible text, and & < > are entities.
@@ -163,7 +155,7 @@ export function chatDigest(meeting) {
 export async function postWebhook(meeting, settings, { fetch: f = globalThis.fetch, timeoutMs = 10000, retryMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const url = String(settings?.webhookUrl || '').trim();
   if (!validWebhook(url)) return { ok: false, status: 0, error: 'The webhook address is not valid. Use an https:// address without a user name or password.' };
-  const body = JSON.stringify(isChatHook(url) ? { text: chatDigest(meeting) } : webhookPayload(meeting, { settings }));
+  const body = JSON.stringify(isChatHookUrl(url) ? { text: chatDigest(meeting) } : webhookPayload(meeting, { settings }));
   let last = { ok: false, status: 0, error: 'No answer.' };
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await sleep(retryMs);
