@@ -40,7 +40,6 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .eq i { display:block; width:3px; height:4px; border-radius:2px; background:var(--tint); }
   .eq.live i { animation:eq 900ms ease-in-out infinite; }
   .eq.live i:nth-child(2) { animation-delay:-.3s; } .eq.live i:nth-child(3) { animation-delay:-.6s; } .eq.live i:nth-child(4) { animation-delay:-.15s; }
-  .eq.dead i { background:var(--warn); }
   @keyframes eq { 0%,100% { height:4px; } 50% { height:15px; } }
   .time { font-variant-numeric:tabular-nums; font-weight:650; letter-spacing:.01em; font-size:14px; }
 
@@ -54,7 +53,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .pillx { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; margin-left:-2px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--dim); font:inherit; font-size:17px; line-height:1; cursor:pointer; }
   .pillx:hover { background:rgba(255,255,255,.14); color:#fff; }
   .pillx:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
-  .mic:focus-visible, .stop:focus-visible, .alertbox button:focus-visible, .switch:focus-within .track { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
+  .mic:focus-visible, .stop:focus-visible, .alertbox button:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
   .mic:disabled { opacity:.5; cursor:default; }
   @media (prefers-contrast: more) { .wrap { --line:#8a9bb0; --dim:#d4dce6; } }
   .mic svg { width:14px; height:14px; flex:none; }
@@ -74,27 +73,12 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .meter { margin:8px 0 10px; }
   .meter .top { display:flex; justify-content:space-between; color:var(--dim); margin-bottom:5px; }
   .meter .top span:last-child { color:var(--ink); font-weight:600; }
-  .bar { height:6px; border-radius:4px; background:rgba(255,255,255,.12); overflow:hidden; }
-  .fill { height:100%; border-radius:4px; background:var(--ok); transition:width .3s; }
-  .fill.low { background:var(--warn); } .fill.dead { background:var(--bad); }
-  .stats { display:flex; gap:8px; margin:10px 0; }
-  .stat { flex:1; padding:9px 10px; border-radius:12px; background:rgba(255,255,255,.07); border:1px solid var(--line); }
-  .stat b { display:block; font-size:18px; font-weight:700; margin-bottom:2px; font-variant-numeric:tabular-nums; }
-  .stat span { color:var(--dim); font-size:11px; }
-  .stat.err b { color:var(--bad); }
-
   .alertbox { margin:10px 0; padding:10px 12px; border-radius:12px; background:rgba(255,90,78,.14); border:1px solid rgba(255,90,78,.45); }
   .alertbox.key { background:rgba(255,179,64,.12); border-color:rgba(255,179,64,.45); }
   .alertbox strong { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; margin-bottom:4px; color:#ffc4bf; }
   .alertbox.key strong { color:#ffd59a; }
   .alertbox p { margin:0; color:#ececf2; font-size:12px; line-height:1.5; }
   .alertbox button { all:unset; cursor:pointer; color:var(--dim); font-size:16px; line-height:1; padding:4px 6px; border-radius:8px; }
-
-  .switch { position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; margin:10px 0 2px; cursor:pointer; color:#ececf2; }
-  .switch input { position:absolute; opacity:0; width:1px; height:1px; margin:0; }
-  .track { position:relative; flex:none; width:40px; height:24px; border-radius:999px; background:rgba(255,255,255,.18); transition:background .25s; }
-  .track::after { content:""; position:absolute; left:2px; top:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .28s cubic-bezier(.2,.9,.3,1.15); box-shadow:0 2px 4px rgba(0,0,0,.35); }
-  .switch input:checked + .track { background:var(--ok); } .switch input:checked + .track::after { transform:translateX(16px); }
 
   .stop { width:100%; min-height:40px; margin-top:12px; padding:9px; border-radius:999px; border:0; font:inherit; font-weight:700; font-size:13px; cursor:pointer;
     color:#fff; background:var(--stop); }
@@ -119,7 +103,6 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .psw::after { content:""; position:absolute; left:2px; top:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .28s cubic-bezier(.2,.9,.3,1.15); box-shadow:0 2px 4px rgba(0,0,0,.35); }
   .psw[aria-checked="true"] { background:var(--ok); } .psw[aria-checked="true"]::after { transform:translateX(16px); }
   .psw:disabled { opacity:.5; cursor:default; }
-  .hint { color:var(--dim); font-size:11.5px; margin-top:8px; line-height:1.45; }
   .hidden { display:none !important; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
   @media (prefers-reduced-transparency: reduce) { .pill, .panel { background:#16243a; } }
@@ -172,7 +155,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   const meetMuted = (call) => (app.id === 'generic' && !call ? null : app.micButton(document)?.muted ?? null);
 
   let myTab = null;
-  let S = { rec: { recording: false }, levels: null, counts: { segs: 0, errs: 0 }, follow: true };
+  let S = { rec: { recording: false }, levels: null, counts: { segs: 0, errs: 0 } };
   let host;
   let wrap;
   let pill;
@@ -471,7 +454,6 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     eq.classList.toggle('hidden', !fresh || isPaused);
     silentMsg.textContent = isPaused ? 'Paused' : 'No audio is arriving';
     silentMsg.classList.toggle('hidden', !!fresh && !isPaused);
-    pill.classList.toggle('silent', !fresh);
     const alert = rec.alert;
     warnChip.classList.toggle('show', !!alert);
     warnChip.textContent = alert?.kind === 'key' ? 'API key' : 'Limit';
@@ -493,7 +475,6 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     micBtn.setAttribute('aria-label', 'Microphone: ' + micBtn.textContent.trim() + '. ' + (rec.mic ? 'Click to change' : 'Not available'));
 
     toggle.setAttribute('aria-expanded', String(expanded));
-    pill.classList.toggle('open', expanded);
     toggle.setAttribute('aria-label', `Debrief recording, ${timeEl.textContent}. ${expanded ? 'Hide' : 'Show'} details`);
     // Announce only changes of state, never the ticking timer.
     const say = alert ? alert.title : isPaused ? 'Recording is paused' : !fresh ? 'No audio is arriving' : 'Debrief is recording';

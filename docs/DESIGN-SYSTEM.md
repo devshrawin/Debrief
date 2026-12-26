@@ -41,8 +41,6 @@ Light is the default. Dark applies through `prefers-color-scheme`, or `data-them
 | `ok-soft` | `#e6f4ea` | `#12291b` | Success badge fill. |
 | `pill-bg` | `#132031` | `#1a2839` | In-call pill and its card. Always dark: it floats over Google Meet. |
 | `pill-text` | `#eef3f9` | `#eef3f9` | Text on the pill. |
-| `pill-text-2` | `#a7b6c9` | `#a7b6c9` | Secondary text on the pill. |
-| `pill-border` | `#2a3b51` | `#34475f` | Pill edge. |
 | `scrim` | `rgba(15, 30, 50, 0.4)` | `rgba(0, 0, 0, 0.6)` | Modal backdrop. |
 
 `text-3` is only for placeholders and disabled text.
@@ -54,17 +52,13 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 | Class | Size / line | Weight | Use |
 |---|---|---|---|
 | `.t-display` | 28/36 (24/31 under 600px) | 700 | Page titles, tour steps |
-| `.t-title` | 20/28 (Settings: 24/32) | 700 | Section page titles |
-| `.t-heading` | 15/22 | 600 | Card headings |
 | body | 14/21 | 400 | Default |
 | `.t-small` | 13/19 | 400 | Descriptions, meta |
-| `.t-label` | 12/16 | 550 | Table headers, badges |
-| `.t-overline` | 11/16, uppercase, +0.06em | 600 | Group labels, minutes sections |
 | `.doc p` | 15/25, max 72ch | 400 | Minutes and transcript |
 
 ## Space, radius, depth, motion
 
-- **Space:** 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48 (`--space-1` to `--space-8`).
+- **Space:** 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48.
 - **Radius:** `--radius-sm` 8 (badges, small buttons) · `--radius-md` 10 (buttons, inputs) · `--radius-lg` 16 (cards, rows, modals) · pill 999.
 - **Controls:** 38px default, 30px small, 46px large.
 - **Shadow:** `--shadow-1` resting cards · `--shadow-2` menus, toasts · `--shadow-3` modals.
@@ -74,27 +68,25 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 
 | Component | Classes |
 |---|---|
-| Button | `.btn` + `.primary` `.plain` `.link` `.danger` (`.solid`) `.rec`, sizes `.sm` `.lg` `.icon` `.round` `.block`, `:disabled` |
+| Button | `.btn` + `.primary` `.plain` `.danger` `.rec`, sizes `.sm` `.lg` `.icon` `.round` `.block`, `:disabled` |
 | Menu | `details.menu > summary.btn + .menu-list` |
-| Field | `.field > label + .input/.select + .hint(.error)`, `.input-group`, `.search` |
+| Field | `label.label + .input/.select + .hint(.error)`, `.search` |
 | Switch | `button.switch[role=switch][aria-checked]` |
 | Segmented | `.seg` (`.block`, `.sm`) with `button[aria-pressed]` |
-| Radio card | `label.choice > input[type=radio] + .choice-b` |
 | Badge, count, status, avatar | `.badge` (`.ok` `.warn` `.rec` `.accent`), `.count`, `.status` (`.done` `.now`), `.avatar` |
-| Card | `.card` (`.flat`), `.card-head` `.card-body` `.card-foot`, `details.card` |
-| Rows | `.rows > .row > .row-label + .row-ctl`, `.group-head`, `a.row` |
+| Card | `.card`, `.card-head` `.card-body`, `details.card` |
+| Rows | `.rows` |
 | Banner | `.banner` + `.info` `.warn` `.danger` `.ok` |
-| Modal | `dialog.modal` + `.modal-head` `.modal-body` `.card-foot` |
-| Toast | `.toast` (fixed, bottom centre) |
-| Table | `.table-wrap > .table` (`.stack-sm` with `data-label` on cells) |
-| Empty | `.empty > .empty-icon + h + p + action` |
-| Loading | `.spinner`, `.progress > i` (`.ok` `.warn`), `.skeleton` |
+| Modal | `dialog.dbmodal` (styled in `compat.css`) |
+| Table | `.table` |
+| Empty | `.empty > h + p + action` |
+| Loading | `.progress > i` (`.ok` `.warn`) |
 | Chrome | `.topbar > .topbar-inner`, `.brand`, `.mark`, `.crumbs`, `.tabs [role=tab]` |
 | Page | `.page` (`.narrow`), `.page-head`, `.with-rail` + `.rail-stack` |
-| Settings | `.settings > .settings-rail + .settings-main > .settings-page`, `.setup-card`, `.provider-grid`, `.danger-zone` |
-| Tour | `body.welcome`, `.stepper`, `.welcome-card`, `.how`, `.opt-grid` |
-| Popup | `body.popup`, `.popup-head` `.popup-body` `.popup-foot`, `.timer`, `.meter-row` |
-| Pill | `pill.css`: `.dbp .pill .chip .x .card .meter .note .switch .stop .remind` |
+| Settings | `.settings > .settings-rail + .settings-main > .settings-page`, `.setup-card`, `.danger-zone` |
+| Tour | `body.welcome` (layout in `welcome.css`) |
+| Popup | `body.popup` (layout in `popup.css`) |
+| Pill | Inline in `src/pill.js` (shadow root): `.pill .mic .panel .meter .note .psw .stop .alertbox` |
 
 ## Layout rules
 
