@@ -9,7 +9,7 @@ const dayStart = (t) => { const d = new Date(t); return new Date(d.getFullYear()
 export function meetingStatus(m, rec = {}) {
   if (rec.recording && rec.meetingId === m.id) return rec.stopping ? { key: 'finishing', label: 'Finishing', tone: 'accent' } : { key: 'recording', label: 'Recording', tone: 'rec' };
   const job = m.job || {};
-  const written = !!m.mom?.trim();
+  const written = typeof m.mom === 'string' && !!m.mom.trim(); // a damaged stored record must not take the page down
   if (isActive(m)) {
     if (job.held) return { key: 'held', label: 'Waiting for you', tone: 'warn', todo: true };
     return job.state === 'emailing' ? { key: 'emailing', label: 'Sending email', tone: 'accent' } : { key: 'writing', label: 'Writing minutes', tone: 'accent' };
@@ -27,7 +27,7 @@ export const openCount = (m) => openActions(m.items).length;
 // Title, people and the minutes themselves; every word must be there.
 export function matchesMeeting(m, q) {
   const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = `${m.title || ''} ${(m.attendees || []).join(' ')} ${m.mom || ''}`.toLowerCase();
+  const hay = `${m.title || ''} ${(Array.isArray(m.attendees) ? m.attendees : []).join(' ')} ${typeof m.mom === 'string' ? m.mom : ''}`.toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 

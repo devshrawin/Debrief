@@ -93,6 +93,35 @@ function countTerms(text, terms) {
 
 const when = (m) => new Date(m.startedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
+// A square bracket, star or backtick in a title would stop its citation from being found in the answer.
+const plainTitle = (t) => String(t || 'Meeting').replace(/\[/g, '(').replace(/\]/g, ')').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim() || 'Meeting';
+
+// meetingId -> the title used in source labels. Meetings of the same name and day also get their start time, so each label
+// means one meeting.
+export function titlesFor(meetings) {
+  const groups = new Map();
+  for (const m of [...meetings].sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0))) {
+    const key = `${plainTitle(m.title)}|${when(m)}`;
+    groups.set(key, [...(groups.get(key) || []), m]);
+  }
+  const out = new Map();
+  for (const group of groups.values()) {
+    const seen = new Map();
+    for (const m of group) {
+      let title = plainTitle(m.title);
+      if (group.length > 1) {
+        const d = new Date(m.startedAt);
+        title += ` (${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')})`;
+        const n = (seen.get(title) || 0) + 1;
+        seen.set(title, n);
+        if (n > 1) title += ` #${n}`;
+      }
+      out.set(m.id, title);
+    }
+  }
+  return out;
+}
+
 // Who said it. With voice recognition, each remote line already names its speaker.
 function speechLines(meeting, ctx = {}) {
   const source = ctx.labeled?.length ? ctx.labeled : [...(meeting.segments || [])].sort((a, b) => a.t - b.t);
@@ -139,7 +168,7 @@ function itemChunks(meeting, base) {
 
 // Splits a meeting into excerpts: minutes paragraphs, its structured items, then transcript windows with their start time.
 export function chunkMeeting(meeting, ctx = {}, windowWords = 110) {
-  const base = { meetingId: meeting.id, title: meeting.title || 'Meeting', date: when(meeting) };
+  const base = { meetingId: meeting.id, title: plainTitle(meeting.title), date: when(meeting) };
   const chunks = [];
   for (const block of String(meeting.mom || '').split(/\n{2,}/)) {
     const text = block.trim();
@@ -212,7 +241,6 @@ export function rankChunks(chunks, question, limit = 16, expansion = '') {
 }
 
 const label = (c) => `${c.title}, ${c.date}${c.t != null ? `, ${fmtTime(c.t)}` : ', minutes'}`;
-const header = (m) => `${m.title || 'Meeting'}, ${when(m)}`;
 
 export const ASK_SYSTEM = `You answer questions about meetings using ONLY the excerpts you are given: meeting minutes, key items (actions, decisions, risks, questions) and the transcript, either in pieces or as whole meetings. The transcript is machine speech-to-text, so names and numbers can be wrong; use the Names list for spelling.
 
@@ -249,6 +277,8 @@ export function buildAskPrompt({ question, meetings, ctx = {}, history = [], lim
     lines.push('');
   }
   lines.push('<excerpts>');
+  const titles = titlesFor(meetings);
+  const header = (m) => `${titles.get(m.id)}, ${when(m)}`;
   let sources;
   let found;
   let mode;
@@ -268,6 +298,7 @@ export function buildAskPrompt({ question, meetings, ctx = {}, history = [], lim
   } else {
     mode = 'ranked';
     const all = meetings.flatMap((m) => chunkMeeting(m, ctx));
+    all.forEach((c) => (c.title = titles.get(c.meetingId)));
     const top = rankChunks(all, question, limit, expansion);
     // An answer can straddle a window edge, so the top transcript hits bring their neighbours.
     const keep = new Set(top);
@@ -310,9 +341,9 @@ async function expandQuestion(question, gen, timeoutMs) {
 
 // Runs the question. gen(system, user, onText, { retries, signal }) is one model call; the last argument is given only for the
 // query expansion (no retries, its own abort signal), so a gen that takes three arguments keeps working.
-export async function askMeetings({ question, meetings, ctx, history, gen, onText, limit, fullBudget, expand = true, expandTimeoutMs = 6000 }) {
+export async function askMeetings({ question, meetings, ctx, history, gen, onText, limit, fullBudget, expand = true, expandTimeoutMs = 6000, emptyText }) {
   if (!String(question || '').trim()) throw new Error('Type a question first.');
-  if (!meetings.length) return { answer: 'There are no meetings to search yet.', sources: [] };
+  if (!meetings.length) return { answer: emptyText || 'There are no meetings to search yet.', sources: [] };
   const q = question.trim();
   let searchWords = '';
   // Whole-meeting mode reads everything, so there is nothing to widen.

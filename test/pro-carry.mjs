@@ -277,4 +277,14 @@ await test('webhook L4: the minutes sent carry no transcript quotes, in either t
   assert.doesNotMatch(W.webhookPayload({ ...HOOK_MEETING, mom: '' }).minutesMarkdown, /Source/);
 });
 
+await test('a word that only begins like a month is not a due date', async () => {
+  const { parseDue } = await import('../src/actions.js');
+  const ref = new Date(2026, 9, 1).getTime();
+  for (const t of ['6 marketing days', '2 decision makers to confirm', '5 marks']) assert.equal(parseDue(t, ref), null, t);
+  for (const [t, y, mo, d] of [['16 Oct', 2026, 9, 16], ['Oct 16, 2026', 2026, 9, 16], ['16-Oct-26', 2026, 9, 16], ['5 September', 2026, 8, 5], ['5 Sept 2026', 2026, 8, 5], ['before 15th January 2027', 2027, 0, 15]]) {
+    const got = parseDue(t, ref);
+    assert.deepEqual(got && [got.getFullYear(), got.getMonth(), got.getDate()], [y, mo, d], t);
+  }
+});
+
 console.log(`\n${passed} passed`);
