@@ -118,8 +118,7 @@ export function mountDirectoryTable(textarea, host) {
       const chair = make('label', { class: 'dir-cell c-chair dir-chairlab' }, chairBox, make('span', { class: 'dir-lab' }, 'Chair'));
       chairBox.checked = !!r.chair;
       chairBox.addEventListener('change', () => {
-        rows.forEach((x, i) => (x.chair = i === ri ? chairBox.checked : x.chair)); // more than one chair is allowed: different meetings
-        r.chair = chairBox.checked;
+        r.chair = chairBox.checked; // more than one chair is allowed: different meetings
         emit();
       });
       const del = make('button', { class: 'dir-x c-x', type: 'button', title: 'Remove this person', 'aria-label': `Remove ${r.name || `person ${ri + 1}`}` }, '×');

@@ -15,7 +15,7 @@ import { lineNameOf, usedNames, setLineName } from './linenames.js';
 import { isAnon, mergePeople } from './voice/learn.js';
 import { getSample, hasSample, putSample, deleteSample } from './voice/samples.js';
 import { modelLabel } from './llm.js';
-import { listPending, deleteAllPending } from './audiostore.js';
+import { listPending } from './audiostore.js';
 import { formatTranscript } from './prompt.js';
 import { normalizeTypes, pickType } from './meetingtypes.js';
 import { gapLabel, gapMinutes } from './coverage.js';
@@ -490,7 +490,7 @@ function renderTranscript() {
           }
         };
       }
-      row.children[2].textContent = r.src === 'me' && !shown ? applyDictionary(r.text, ctx.entries, ctx.attendees) : applyDictionary(r.text, ctx.entries, ctx.attendees);
+      row.children[2].textContent = applyDictionary(r.text, ctx.entries, ctx.attendees);
       decorateRow(row, r); // with a kept recording: the time plays the line, a gap can be read again
       return row;
     })
@@ -1131,7 +1131,6 @@ $('del').onclick = async () => {
   if (ok?.value !== 'yes') return;
   runner.abort(id); // a job running in this page (no background runner) stops too
   await deleteMeetingAndStop(id);
-  await deleteAllPending(id);
   window.close();
 };
 $('title').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())); // a title is one line of text, however long

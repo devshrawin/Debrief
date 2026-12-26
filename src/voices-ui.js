@@ -267,7 +267,7 @@ async function renderUnnamed() {
             if (ask?.value !== 'merge') return;
             people = addRecording(people, same.id, { lang: 'free', print: { centroid: g.centroid, windows: g.windows, speechSec: g.seconds } });
             await saveVoices(people);
-            getSample(key).then((b) => b && !same.hasClip && hasSample(same.id).then((has) => !has && putSample(same.id, b))).catch(() => {});
+            getSample(key).then((b) => b && hasSample(same.id).then((has) => !has && putSample(same.id, b))).catch(() => {});
             renderList();
             renderUnnamed();
             return;

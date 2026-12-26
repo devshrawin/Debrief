@@ -190,7 +190,7 @@ export function inviteeEmails(meeting, { absentOnly = false, absentNames = [] } 
 
 // Lines to put in the relay script so it is allowed to mail these people.
 export function allowListLines(addresses, { domains = false } = {}) {
-  const q = (x) => `'${String(x).replace(/'/g, "\'")}'`;
+  const q = (x) => `'${String(x)}'`;
   const list = parseAddresses(addresses.join(','));
   if (domains) {
     const ds = [...new Set(list.map((a) => a.split('@')[1].toLowerCase()))];

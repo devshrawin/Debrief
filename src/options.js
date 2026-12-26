@@ -280,7 +280,7 @@ const syncSegs = () => document.querySelectorAll('[data-seg-for]').forEach((b) =
 
 // Left-hand navigation: one page at a time, remembered in the URL hash.
 // Pages of earlier versions keep working as links: "general" is now Recording, and so on.
-const OLD_TABS = { general: 'recording', speech: 'speech', minutes: 'minutes', email: 'email', voices: 'voices', usage: 'usage', appearance: 'appearance' };
+const OLD_TABS = { general: 'recording' };
 function showTab(name) {
   name = OLD_TABS[name] || name;
   if (!document.getElementById(`page-${name}`)) name = 'start';
