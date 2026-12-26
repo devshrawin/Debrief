@@ -490,6 +490,7 @@ export function createJobRunner(deps = {}) {
       },
     };
     try {
+      const cutShort = meeting.job?.state === 'emailing'; // the last runner stopped somewhere in the sending
       await setJob({ state: 'queued', error: null, held: false, countdownEnd: null, aborted: false });
       if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Set up an LLM in Settings first.' });
       if (!meeting.segments.length && !(await listPending(id)).length) return await setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.' });
@@ -566,7 +567,13 @@ export function createJobRunner(deps = {}) {
           }
           await setJob({ state: 'done', error: null, stats: result.stats });
         }
-      } else await setJob({ state: 'done', error: null, stats: result.stats });
+      } else {
+        // resumed after the email went but before the automatic share was recorded: it may or may not have gone, so it is not
+        // sent again, and the page says so
+        if (cutShort && meeting.emailedAt && !meeting.sharedAt && settings.shareMode === 'auto' && parseAddresses((meeting.shareTo || recipientsFor(meeting, settings).list).join(',')).length)
+          await patch({ shareStatus: 'The automatic share may not have happened: Debrief was interrupted while sending. Press Share to send it (check first whether it already arrived).' }).catch(() => {});
+        await setJob({ state: 'done', error: null, stats: result.stats });
+      }
     } catch (e) {
       if (!gone) await setJob({ state: 'failed', error: e.message }).catch(() => {});
     } finally {

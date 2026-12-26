@@ -748,6 +748,7 @@ async function finishJob() {
   renderMom();
   renderChips();
   renderTranscript();
+  paintHeld(true); // what the job could not share is said on a page that was open all along, too
   $('genStatus').classList.remove('busy');
   $('genStatus').classList.toggle('bad', job.state === 'failed' && !job.aborted);
   if (job.state === 'failed') $('genStatus').textContent = job.aborted ? 'Stopped.' : `Failed: ${job.error}`;
@@ -888,7 +889,7 @@ function initShare() {
 function paintHeld(open) {
   const held = (meeting.shareHeld || []).filter(Boolean);
   $('shareHeldNow').classList.toggle('hidden', !held.length);
-  if (!held.length) return;
+  if (!held.length && (!meeting.shareStatus || meeting.sharedAt)) return;
   if (open) $('shareBox').open = true;
   $('shareStatus').textContent = meeting.shareStatus || `Not sent automatically to people outside your organisation: ${held.join(', ')}.`;
 }
