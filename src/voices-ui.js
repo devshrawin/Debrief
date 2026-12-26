@@ -534,7 +534,7 @@ async function save() {
     syncEnrol();
     setMsg('Working out the voice fingerprint… (the first time this loads the speaker model)', 'info');
     const c = getClient();
-    c.ready.catch(() => (client = client === c ? null : client)); // did not load: the next try starts a new one
+    c.ready.catch(() => client === c && closeClient()); // did not load: the next try starts a new one
     await Promise.race([c.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('The speaker model did not load. Reload this page and try again.')), 60000))]);
     const print = await buildPrint(pcm, (p) => c.embed(p));
     if (!print.ok) {
