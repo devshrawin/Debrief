@@ -246,7 +246,7 @@ try {
   await opts.evaluate(`chrome.storage.session.remove('rec')`);
   // no id and nothing recording
   const e = await openPage(`chrome-extension://${id}/live.html`, 2500);
-  check('with nothing recording it says so and links to the meetings', await e.evaluate(`/^Nothing is being recorded right now\\./.test(document.getElementById('log').textContent) && document.querySelector('#log a')?.getAttribute('href') === 'ask.html'`), await e.evaluate(`document.getElementById('log').textContent`));
+  check('with nothing recording it says so and links to the meetings', await e.evaluate(`/^Nothing is being recorded right now\\./.test(document.getElementById('log').textContent) && document.querySelector('#log a')?.getAttribute('href') === 'meetings.html'`), await e.evaluate(`document.getElementById('log').textContent`));
   files.push(await shot(e, 'live-empty', { width: 1280, dark: false }));
   // a meeting with nothing said yet
   // it is really being recorded: the background says so (the recording state lives in session storage)

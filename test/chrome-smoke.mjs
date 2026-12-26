@@ -572,7 +572,7 @@ try {
     return msg;
   })()`);
   check('asking without a configured model explains what to set up', /Settings/.test(askNoKey), askNoKey);
-  check('popup has an Ask a question link on the Meetings tab', await popup.evaluate(`!!document.getElementById('askAll')`));
+  check('popup has a link to Ask', await popup.evaluate(`!!document.getElementById('askAll')`));
 
   // ---- voice model in a real worker (WebAssembly under the extension's CSP) ----
   const ref = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/fbank-ref.json', import.meta.url), 'utf8'));

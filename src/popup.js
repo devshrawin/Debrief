@@ -2,7 +2,8 @@ import { nearLimit, parseLimits, quotaCheck, nextQuotaReset, istClock } from './
 import { isMeetingSite, platformHint } from './adapters/index.js';
 import { roomFor, modeHint, isMeetingUrl } from './room.js';
 import { allOpenActions } from './actions.js';
-import { getSettings, setSetting, sttReady, llmReady, getState, getMeetingMeta, listMeetingMetas, deleteMeetingAndStop, fmtTime } from './store.js';
+import { meetingStatus } from './meetingslogic.js';
+import { getSettings, setSetting, sttReady, llmReady, getState, getMeetingMeta, listMeetingMetas, fmtTime } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -133,9 +134,6 @@ $('quotaWarnX').onclick = async () => {
   show('quotaWarn', false);
 };
 
-let armed = null;
-let allMeetings = [];
-const TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>';
 
 function emptyState(title, hint) {
   const d = document.createElement('div');
@@ -150,137 +148,30 @@ function emptyState(title, hint) {
   return d;
 }
 
+// The three latest meetings; the full list, its search and Delete are on the Meetings page.
 async function renderRecent() {
-  allMeetings = await listMeetingMetas({ counts: [] }); // titles, times and people only
-  show('clearAll', !!allMeetings.length);
-  $('meetCount').textContent = allMeetings.length;
-  const last = allMeetings[0];
-  show('lastBox', !!last);
-  if (last) {
-    $('lastTitle').textContent = last.title;
-    $('lastTitle').title = last.title;
-    $('lastWhen').textContent = whenOf(last);
-    show('lastMail', !!last.emailedAt);
-    $('lastOpen').onclick = (e) => {
-      e.preventDefault();
-      openMinutes(last.id);
-    };
-  }
-  await drawList();
-}
-
-async function drawList() {
-  const q = $('q').value.trim().toLowerCase();
-  const items = allMeetings.filter((m) => !q || `${m.title} ${(m.attendees || []).join(' ')}`.toLowerCase().includes(q));
-  if (!allMeetings.length) {
-    $('recent').replaceChildren(emptyState('No meetings yet', 'Recorded meetings and their minutes appear here.'));
-    return;
-  }
-  if (!items.length) {
-    $('recent').replaceChildren(emptyState('No match', 'No meeting has that in its title or people.'));
-    return;
-  }
+  const all = await listMeetingMetas({ counts: [] }); // titles, times and people only
+  $('meetCount').textContent = all.length;
+  if (!all.length) return $('recent').replaceChildren(emptyState('No meetings yet', 'Recorded meetings and their minutes appear here.'));
   const st = await getState();
   $('recent').replaceChildren(
-    ...items.map((m) => {
-      const row = document.createElement('div');
-      row.className = `item${armed === m.id ? ' armed' : ''}`;
-      const a = document.createElement('a');
-      a.className = 'open';
-      a.href = '#';
-      const t = document.createElement('div');
-      t.className = 't trunc';
-      t.textContent = m.title;
-      t.title = m.title;
-      const meta = document.createElement('div');
-      meta.className = 'm';
-      meta.append(Object.assign(document.createElement('span'), { textContent: whenOf(m) }));
-      if (m.emailedAt) meta.append(Object.assign(document.createElement('span'), { className: 'chip brand', textContent: 'Emailed' }));
-      a.append(t, meta);
+    ...all.slice(0, 3).map((m) => {
+      const s = meetingStatus(m, st);
+      const span = (cls, text) => Object.assign(document.createElement('span'), { className: cls, textContent: text });
+      const a = Object.assign(document.createElement('a'), { className: 'item open', href: '#' });
+      const meta = Object.assign(document.createElement('div'), { className: 'm' });
+      meta.append(span('', whenOf(m)), span(`badge ${s.tone}`, s.label));
+      const box = document.createElement('div');
+      box.append(Object.assign(document.createElement('div'), { className: 't', textContent: m.title, title: m.title }), meta);
+      a.append(box);
       a.onclick = (e) => {
         e.preventDefault();
         openMinutes(m.id);
       };
-      row.append(a);
-      const live = st.recording && st.meetingId === m.id;
-      if (!live) {
-        const del = document.createElement('button');
-        if (armed === m.id) {
-          del.className = 'confirm';
-          del.textContent = 'Delete?';
-          del.setAttribute('aria-label', `Confirm: delete ${m.title}`);
-        } else {
-          del.className = 'del';
-          del.innerHTML = TRASH;
-          del.title = 'Delete this meeting';
-          del.setAttribute('aria-label', `Delete ${m.title}`);
-        }
-        del.onclick = async () => {
-          if (armed !== m.id) {
-            armed = m.id;
-            await drawList();
-            $('recent').querySelector('.confirm')?.focus();
-            setTimeout(() => {
-              if (armed === m.id) {
-                armed = null;
-                drawList();
-              }
-            }, 3000);
-            return;
-          }
-          armed = null;
-          await deleteMeetingAndStop(m.id);
-          await renderRecent();
-          $('q').focus();
-        };
-        row.append(del);
-      }
-      return row;
+      return a;
     })
   );
 }
-
-$('q').oninput = drawList;
-
-function selectTab(b) {
-  document.querySelectorAll('#tabs [role=tab]').forEach((x) => {
-    x.setAttribute('aria-selected', String(x === b));
-    x.tabIndex = x === b ? 0 : -1;
-  });
-  document.querySelectorAll('[role=tabpanel]').forEach((p) => (p.hidden = p.id !== b.dataset.pane));
-}
-document.querySelectorAll('#tabs [role=tab]').forEach((b) => {
-  b.onclick = () => selectTab(b);
-  b.onkeydown = (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    const tabs = [...document.querySelectorAll('#tabs [role=tab]')];
-    const i = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (tabs.indexOf(b) + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    selectTab(tabs[i]);
-    tabs[i].focus();
-  };
-});
-
-$('clearAll').onclick = async () => {
-  const b = $('clearAll');
-  if (b.dataset.armed !== '1') {
-    b.dataset.armed = '1';
-    b.classList.add('armed');
-    b.textContent = 'Click again to delete all';
-    setTimeout(() => {
-      b.dataset.armed = '';
-      b.classList.remove('armed');
-      b.textContent = 'Clear all';
-    }, 3000);
-    return;
-  }
-  const st = await getState();
-  for (const m of await listMeetingMetas({ counts: [] })) if (!(st.recording && st.meetingId === m.id)) await deleteMeetingAndStop(m.id);
-  b.dataset.armed = '';
-  b.classList.remove('armed');
-  b.textContent = 'Clear all';
-  renderRecent();
-};
 
 // What Debrief can read from the current page (asks the page script). Null when it cannot answer.
 async function readPage() {
@@ -331,22 +222,19 @@ async function detectCall() {
   if (inCall) $('callSite').textContent = `${r.site || 'Meeting'} · this tab`;
 }
 
-$('askAll').onclick = (e) => {
-  e.preventDefault();
-  chrome.tabs.create({ url: chrome.runtime.getURL('ask.html') });
-};
-$('askHome').onclick = $('askAll').onclick;
-$('openActions').onclick = (e) => {
-  e.preventDefault();
-  chrome.tabs.create({ url: chrome.runtime.getURL('actions.html') });
-};
+for (const [link, page] of [['openMeetings', 'meetings.html'], ['openActions', 'actions.html'], ['askAll', 'ask.html']]) {
+  $(link).onclick = (e) => {
+    e.preventDefault();
+    chrome.tabs.create({ url: chrome.runtime.getURL(page) });
+  };
+}
 // The count of open actions, after the popup has painted: it reads only the small meeting records.
 async function paintActionCount() {
   try {
     const n = allOpenActions(await listMeetingMetas({ counts: [] })).length;
     $('actionsN').textContent = String(n);
-    $('openActions').setAttribute('aria-label', `Open actions, ${n} open`);
-    show('openActions', n > 0);
+    $('openActions').setAttribute('aria-label', `Actions, ${n} open`);
+    show('actionsN', n > 0);
   } catch {}
 }
 

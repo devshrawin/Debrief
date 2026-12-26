@@ -279,7 +279,7 @@ Model IDs follow each provider's naming; `gemini-3.5-transcribe` and `nova-3` ar
 | Red "API limit reached" | A model's free quota is spent. The audio is kept. Wait, add another project's key, or enable billing. |
 | Red "API key rejected" | The key is invalid or lacks access. Re-paste it in Settings. |
 | Malayalam comes out as English letters | Set **Meeting language** to *Malayalam + English*. |
-| Minutes never appeared | Open the meeting from the popup's Meetings tab: the job state and any error are shown there. A held countdown waits for **Write minutes**. |
+| Minutes never appeared | Open the meeting from the Meetings page: the job state and any error are shown there. A held countdown waits for **Write minutes**. |
 | Test email says "set up for a different Debrief install" | Copy the script again from Settings → Email, paste it over the old one, deploy a new version. |
 
 **Settings → Get started → Check my setup** lists what is ready and what isn't (keys, quota, microphone, mute button, email relay, voices, your last meeting) without showing any secret.

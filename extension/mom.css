@@ -356,3 +356,8 @@ body.has-playbar { scroll-padding-bottom: 112px; } /* paging and scrollIntoView 
   .timebtn { background: none; color: inherit; padding: 0; margin: 0; font-weight: inherit; }
   #transcript .tline[aria-current="true"] { background: none; box-shadow: none; }
 }
+
+/* Send: opened from the button at the top, gone when closed */
+#shareBox:not([open]) { display: none; }
+.share-body h3 { margin: 0; font-size: 14px; }
+.share-body hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }

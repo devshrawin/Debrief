@@ -12,18 +12,14 @@
   <script src="theme.js"></script>
 </head>
 <body class="popup">
-  <!-- Idle: Home and Meetings -->
+  <!-- Idle: record, the latest meetings, and the way to the full pages -->
   <div id="idleView">
     <header class="top">
       <h1 class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span><strong>Debrief</strong><span class="tag">Minutes for every meeting</span></span></h1>
       <a href="#" id="openSettings" class="icon-btn" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
     </header>
-    <div class="tabs" id="tabs" role="tablist" aria-label="Popup sections">
-      <button role="tab" id="tabHome" aria-selected="true" aria-controls="paneRec" data-pane="paneRec">Home</button>
-      <button role="tab" id="tabMeet" aria-selected="false" aria-controls="paneMeet" data-pane="paneMeet" tabindex="-1">Meetings <span class="chip" id="meetCount">0</span></button>
-    </div>
 
-    <div class="stack" id="paneRec" role="tabpanel" aria-labelledby="tabHome">
+    <div class="stack">
       <div id="setup" class="banner err hidden" role="status">
         <div style="flex:1">
           <strong class="blk" id="setupMsg">Add your free Gemini key first.</strong>
@@ -60,30 +56,24 @@
       </button>
       <p class="hint" id="shortcutHint" style="text-align:center">Tell people you are recording.</p>
 
-      <div class="box hidden" id="lastBox">
-        <p class="lbl">Last meeting</p>
-        <div class="ttl trunc" id="lastTitle"></div>
-        <div class="meta"><span class="hint" id="lastWhen"></span><span class="chip brand hidden" id="lastMail">Emailed</span><span class="sp"></span><a href="#" class="btn sm plain" id="lastOpen">Open minutes</a></div>
-      </div>
-
-      <div class="linkrow">
-        <a href="#" id="askHome"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg>Ask a question</a>
-        <a href="#" id="openActions" class="hidden">Open actions <span class="badge tint" id="actionsN"></span></a>
-        <a href="#" id="openTour">Take the tour</a>
-        <button id="diagnose" class="btn sm plain" aria-expanded="false" aria-controls="diagResult">Check page detection</button>
-      </div>
-      <div id="diagResult" role="region" aria-label="What Debrief can read from this page" aria-live="polite" class="hidden"></div>
+      <section aria-labelledby="hRecent">
+        <h2 class="lbl" id="hRecent">Latest meetings</h2>
+        <div id="recent"><div class="empty"><strong>No meetings yet</strong><p class="hint" style="margin:0">Recorded meetings and their minutes appear here.</p></div></div>
+      </section>
+      <details id="helpBox">
+        <summary>Something not working?</summary>
+        <div class="linkrow">
+          <button id="diagnose" class="btn sm plain" aria-expanded="false" aria-controls="diagResult">Check this page</button>
+          <a href="#" id="openTour">Take the tour</a>
+        </div>
+        <div id="diagResult" role="region" aria-label="What Debrief can read from this page" aria-live="polite" class="hidden"></div>
+      </details>
     </div>
-
-    <div class="stack" id="paneMeet" role="tabpanel" aria-labelledby="tabMeet" hidden style="gap:8px">
-      <label for="q" class="sr">Search meetings</label>
-      <div class="searchwrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><input id="q" type="search" aria-label="Search meetings" placeholder="Search titles and people" autocomplete="off"></div>
-      <div id="recent"><div class="empty"><strong>No meetings yet</strong><p class="hint" style="margin:0">Recorded meetings and their minutes appear here.</p></div></div>
-      <div class="linkrow" style="margin-top:6px">
-        <a href="#" id="askAll">Ask a question across all meetings</a>
-      </div>
-      <button class="btn ghost hidden" id="clearAll">Clear all</button>
-    </div>
+    <nav class="popnav" aria-label="Main">
+      <a href="#" id="openMeetings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Meetings <span class="badge" id="meetCount">0</span></span></a>
+      <a href="#" id="openActions"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6h9M11 12h9M11 18h9M3.5 6l1.5 1.5L8 4.5M3.5 12l1.5 1.5L8 10.5M3.5 18l1.5 1.5L8 16.5"/></svg><span>Actions <span class="badge tint hidden" id="actionsN"></span></span></a>
+      <a href="#" id="askAll"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Ask</span></a>
+    </nav>
   </div>
 
   <!-- Recording -->

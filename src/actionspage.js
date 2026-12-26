@@ -1,5 +1,6 @@
 // The Open actions page: every open action from every meeting, to tick off. Reads only the meetings' small records.
 // All text on the page comes from meetings (written by people and models), so it is only ever set as text.
+import './topnav.js';
 import { openActionsAcrossMeetings, setActionDone } from './jobs.js';
 import { listMeetingMetas, getSettings } from './store.js';
 import * as L from './actionslogic.js';

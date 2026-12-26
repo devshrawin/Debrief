@@ -1,3 +1,4 @@
+import './topnav.js';
 import { renderMd, decorateMinutes as decorateMd } from './md.js';
 import { cleanTranscript, makeDeduper, isLegacyCapture } from './sttclean.js';
 import { renderMinutesHtml, isTemplateMd, setOrg, parseDirectory } from './orgtemplate.js';
@@ -48,10 +49,17 @@ function renderMom() {
   if (meeting.mom && !isTemplateMd(meeting.mom)) decorateMinutes($('mom'));
   if (meeting.mom) afterMinutes($('mom')); // play buttons on [mm:ss], tick boxes on the action table (screen only)
   $('mom').classList.remove('streaming');
-  $('gen').textContent = meeting.mom ? 'Rewrite minutes' : 'Write minutes';
+  paintGen();
   syncState();
   syncExports();
   if (meeting) paintFormat();
+}
+
+// Without minutes, writing them is the main step; with minutes, sending them is.
+function paintGen() {
+  $('gen').textContent = meeting.mom ? 'Rewrite minutes' : 'Write minutes';
+  $('gen').classList.toggle('primary', !meeting.mom);
+  $('shareOpen').classList.toggle('primary', !!meeting.mom);
 }
 
 // Copy, .md, Word, Print, Edit and Email me work on minutes that exist and are not being rewritten right now.
@@ -762,7 +770,7 @@ async function finishJob() {
     paintMailButton();
   }
   $('reread').classList.toggle('hidden', !meeting.extract);
-  $('gen').textContent = meeting.mom ? 'Rewrite minutes' : 'Write minutes';
+  paintGen();
 }
 
 // Keeps an eye on a job that runs elsewhere: shows its stage, notices when it ends, and takes over here if its runner died.
@@ -1041,7 +1049,7 @@ function setEditing(on) {
     renderMom();
     renderChips();
     paintMailButton();
-    if (meeting.editedAt) $('mailStatus').textContent = 'Saved. Press Email me, or open Share, to send the corrected minutes.';
+    if (meeting.editedAt) $('mailStatus').textContent = 'Saved. Press Send to email the corrected minutes.';
     return;
   }
   if (exportsOff()) return;
@@ -1116,7 +1124,7 @@ $('copy').onclick = async () => {
     }),
   ]);
   $('copy').textContent = 'Copied ✓';
-  setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
+  setTimeout(() => ($('copy').textContent = 'Copy the minutes'), 1500);
 };
 // the notes about the shared screen are added by transcriptFile, as "[mm:ss] ON SCREEN (name): …"
 $('dlTxt').onclick = () => download(`Transcript ${fileBase().slice(4)}.txt`, 'text/plain', transcriptFile(formatTranscript(meeting, settings.myName, { ...nameCtx(), screens: [] }).split('\n'), meeting));
@@ -1127,6 +1135,7 @@ $('dlJson').onclick = async () => {
     const f = await exportJson(meeting);
     download(f.name, 'application/json', f.text);
   } catch (e) {
+    showTab($('tabTr'));
     $('trInfo').textContent = `Could not export: ${e.message}`;
   }
 };
@@ -1135,7 +1144,7 @@ $('del').onclick = async () => {
   if (ok?.value !== 'yes') return;
   runner.abort(id); // a job running in this page (no background runner) stops too
   await deleteMeetingAndStop(id);
-  window.close();
+  location.replace('meetings.html');
 };
 $('title').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())); // a title is one line of text, however long
 $('title').onchange = async () => {
@@ -1213,10 +1222,21 @@ $('failRetry').onclick = () => runGenerate();
 
 $('nameGo').onclick = () => showTab($('tabSp'), true);
 $('shareOpen').onclick = () => {
+  showTab($('tabMom')); // the Send box is on the Minutes tab
   $('shareBox').open = true;
   $('shareBox').scrollIntoView({ block: 'nearest' });
-  $('shareTo').focus();
+  (meeting.mom && !meeting.emailedAt ? $('mail') : $('shareTo')).focus();
 };
+
+// Menus close after a choice, on a click elsewhere and on Escape.
+const menus = [...document.querySelectorAll('details.menu')];
+document.addEventListener('click', (e) => menus.forEach((d) => (!d.contains(e.target) || e.target.closest('.menu-list button')) && (d.open = false)));
+document.addEventListener('keydown', (e) => {
+  const d = e.key === 'Escape' && menus.find((x) => x.open);
+  if (!d) return;
+  d.open = false;
+  d.querySelector('summary').focus();
+});
 
 // Tabs: click, or arrow keys / Home / End on the tab list (roving tabindex).
 const tabBtns = [...document.querySelectorAll('.tabs button')];
@@ -1286,7 +1306,7 @@ tabBtns.forEach((b, i) => {
   }
   if (meeting.mom) {
     paintFormat();
-    $('gen').textContent = 'Rewrite minutes';
+    paintGen();
     $('reread').classList.toggle('hidden', !meeting.extract);
     if (live) {
       applyJob(meeting.job);

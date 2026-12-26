@@ -187,6 +187,7 @@ a:hover { text-decoration-thickness: 2px; }
 .menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 200px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-2); display: grid; gap: 1px; }
 .menu-list button, .menu-list a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; background: none; border-radius: var(--radius-sm); text-align: left; color: var(--text); text-decoration: none; cursor: pointer; font-size: 13.5px; }
 .menu-list button:hover, .menu-list a:hover { background: var(--surface-2); }
+.menu-list button.danger { color: var(--rec-text); }
 .menu-list hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 
 /* ---------- 4. Forms ---------- */
@@ -292,10 +293,14 @@ details.card[open] > summary .chev { transform: rotate(90deg); }
 .brand { display: inline-flex; align-items: center; gap: 9px; font: 700 15px/1 var(--font-sans); color: var(--text); text-decoration: none; }
 .topbar { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
 .topbar-inner { max-width: 1240px; margin: 0 auto; height: 56px; padding: 0 24px; display: flex; align-items: center; gap: 12px; }
-.crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; color: var(--text-2); }
-.crumbs > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crumbs .sep { color: var(--text-3); }
-.crumbs [aria-current] { color: var(--text); font-weight: 550; }
+.mainnav { display: flex; align-self: stretch; gap: 4px; margin-left: 12px; }
+.mainnav a { display: inline-flex; align-items: center; padding: 0 12px; color: var(--text-2); font: 550 14px/1 var(--font-sans); text-decoration: none; border-block: 2px solid transparent; }
+.mainnav a:hover { color: var(--text); }
+.mainnav a[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
+.recchip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--rec-soft); color: var(--rec-text); font: 600 13px/1 var(--font-sans); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; }
+.recdot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); flex: none; }
+.recchip.hidden { display: none; }
+@media (max-width: 599px) { .mainnav { margin-left: 0; } .mainnav a { padding: 0 9px; } .topbar-inner { gap: 6px; } }
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .tabs { display: flex; gap: 4px; }
 .tabs [role="tab"] { height: 42px; padding: 0 12px; border: 0; background: none; color: var(--text-2); font: 550 14px/1 var(--font-sans); border-bottom: 2px solid transparent; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; white-space: nowrap; }
@@ -323,7 +328,7 @@ details.card[open] > summary .chev { transform: rotate(90deg); }
 .with-rail { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
 .rail-stack { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 80px; }
 @media (max-width: 1039px) { .with-rail { grid-template-columns: minmax(0, 1fr); } .rail-stack { position: static; } }
-@media (max-width: 599px) { .crumbs .sep, .crumbs a { display: none; } .toolbar .tabs { overflow-x: auto; max-width: 100%; scrollbar-width: none; } .page { padding: 20px 16px 48px; } .topbar-inner { padding: 0 12px; } .t-display { font-size: 24px; line-height: 31px; } .hide-sm { display: none !important; } }
+@media (max-width: 599px) { .toolbar .tabs { overflow-x: auto; max-width: 100%; scrollbar-width: none; } .page { padding: 20px 16px 48px; } .topbar-inner { padding: 0 12px; } .t-display { font-size: 24px; line-height: 31px; } .hide-sm { display: none !important; } }
 
 /* ---------- 11. Popup ---------- */
 body.popup { width: 380px; min-width: 360px; max-width: 400px; min-height: 520px; display: flex; flex-direction: column; background: var(--bg); }

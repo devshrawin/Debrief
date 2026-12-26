@@ -11,7 +11,7 @@ import { attendanceMarkdown, setEmailNames } from '../src/attendance.js';
 
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const EXT = path.resolve('extension');
-const OUT = path.resolve('docs/img');
+const OUT = path.resolve(process.env.OUT || 'docs/img');
 mkdirSync(OUT, { recursive: true });
 const profile = mkdtempSync(path.join(tmpdir(), 'debrief-shots-'));
 
@@ -408,6 +408,10 @@ try {
   await store('store-3-tour', `chrome-extension://${id}/welcome.html?restart=1`);
   await store('store-4-ask', `chrome-extension://${id}/ask.html`, `document.querySelector('#askBox input')?.focus()`);
 
+  // ---- the Meetings page
+  const mt = await openPage(`chrome-extension://${id}/meetings.html`, { width: 1100, height: 760 });
+  await mt.shot('meetings', { full: false, clip: { x: 0, y: 0, width: 1100, height: 640 } });
+
   // ---- the popup, as it looks outside a meeting
   const p = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 760, scale: 2 });
   // a popup opened as a page cannot record its own tab: show the idle popup as it looks on a meeting tab
@@ -451,9 +455,6 @@ try {
       await pop.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style>#modeBox{display:block !important}#cantRecord{display:none !important}</style>'); document.getElementById('start').disabled = false;`);
       await sleep(600);
       await pop.popupShot(`audit/${theme}-popup-home`);
-      await pop.evaluate(`document.getElementById('tabMeet').click()`);
-      await sleep(600);
-      await pop.popupShot(`audit/${theme}-popup-meetings`);
       await opts.evaluate(`chrome.storage.session.set({ rec: { recording: true, meetingId: 'demo1', tabId: 1, startedAt: Date.now() - 754000, mic: true, micOn: true, micWanted: true, meetCode: 'abc-defg-hij' }, levels: { tab: 0.22, mic: 0.05, ctx: 'running', at: Date.now() } })`);
       const pr = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 760, scale: 2 });
       await sleep(1200);

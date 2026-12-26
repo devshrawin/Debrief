@@ -1,0 +1,135 @@
+// The Meetings page, the home of Debrief: every meeting, what state it is in, and one search box to find or ask.
+// Titles and names come from people and models, so they are only ever set as text.
+import './topnav.js';
+import { listMeetingMetas, getState, getSettings, sttReady, llmReady, deleteMeetingAndStop } from './store.js';
+import { meetingStatus, matchesMeeting, groupMeetings, openCount } from './meetingslogic.js';
+import { make } from './dom.js';
+
+const $ = (id) => document.getElementById(id);
+const state = { all: [], rec: {}, filter: 'all', armed: null };
+const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const dayText = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const TRASH = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+
+function lengthOf(m) {
+  if (!m.endedAt) return '';
+  const min = Math.max(1, Math.round((m.endedAt - m.startedAt) / 60000));
+  return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`;
+}
+
+function rowEl(m) {
+  const st = meetingStatus(m, state.rec);
+  const n = openCount(m);
+  const live = st.key === 'recording' || st.key === 'finishing';
+  const people = (m.attendees || []).length;
+  const url = live ? `live.html?id=${encodeURIComponent(m.id)}` : `mom.html?id=${encodeURIComponent(m.id)}`;
+  const title = m.title || 'Untitled meeting';
+  const open = make('a', { class: 'mt-open', href: url },
+    make('span', { class: 'mt-title' }, title),
+    make('span', { class: 'mt-meta' }, [dayText(m.startedAt), clock(m.startedAt), lengthOf(m), people ? `${people} ${people === 1 ? 'person' : 'people'}` : ''].filter(Boolean).join(' · ')));
+  const side = make('div', { class: 'mt-side' },
+    n ? make('a', { class: 'mt-acts', href: `mom.html?id=${encodeURIComponent(m.id)}#actions` }, `${n} open action${n === 1 ? '' : 's'}`) : null,
+    make('span', { class: `badge ${st.tone}` }, st.label));
+  const li = make('li', { class: `mt-row${state.armed === m.id ? ' armed' : ''}` }, open, side);
+  li.dataset.id = m.id;
+  if (!live) {
+    const sure = state.armed === m.id;
+    const del = make('button', { type: 'button', class: sure ? 'btn sm danger mt-sure' : 'btn icon sm plain mt-del', 'aria-label': sure ? `Confirm: delete ${title}` : `Delete ${title}`, title: sure ? null : 'Delete this meeting' });
+    if (sure) del.textContent = 'Delete?';
+    else del.innerHTML = TRASH;
+    del.onclick = () => remove(m.id);
+    li.append(del);
+  }
+  return li;
+}
+
+let disarm = null;
+async function remove(id) {
+  clearTimeout(disarm);
+  if (state.armed !== id) {
+    state.armed = id;
+    render();
+    document.querySelector('.mt-sure')?.focus();
+    disarm = setTimeout(() => { state.armed = null; render(); }, 4000);
+    return;
+  }
+  state.armed = null;
+  await deleteMeetingAndStop(id);
+  await load();
+  $('q').focus();
+}
+
+const empty = (title, text) => make('div', { class: 'ac-empty' }, make('strong', {}, title), make('p', { class: 'hint' }, text));
+
+function render() {
+  const q = $('q').value.trim();
+  const todo = state.all.filter((m) => meetingStatus(m, state.rec).todo);
+  if (state.filter === 'todo' && !todo.length) state.filter = 'all';
+  $('todoN').textContent = todo.length || '';
+  $('filters').classList.toggle('hidden', !todo.length);
+  for (const b of $('filters').querySelectorAll('button')) {
+    const on = b.dataset.f === state.filter;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', String(on));
+  }
+  $('askRow').classList.toggle('hidden', !q || !state.all.length);
+  $('askRow').href = `ask.html?q=${encodeURIComponent(q)}`;
+  $('askText').textContent = `“${q}”`;
+  $('clearAll').classList.toggle('hidden', !state.all.length);
+  const list = (state.filter === 'todo' ? todo : state.all).filter((m) => matchesMeeting(m, q));
+  if (!state.all.length) return $('list').replaceChildren(empty('No meetings yet', 'Open your meeting tab, click the Debrief icon in the toolbar and press Start. The meeting and its minutes appear here.'));
+  if (!list.length) return $('list').replaceChildren(empty('No match', 'No meeting has that in its title, people or minutes. You can still ask it as a question.'));
+  $('list').replaceChildren(...groupMeetings(list).map((g, i) => {
+    const h = make('h2', { id: `g${i}` }, g.label);
+    return make('section', { class: 'mt-group', 'aria-labelledby': `g${i}` }, h, make('ul', { class: 'mt-list' }, ...g.items.map(rowEl)));
+  }));
+}
+
+// Minutes being written save a heartbeat every few seconds: only a change that shows on the page draws the list again.
+let drawn = '';
+async function load() {
+  const [all, rec] = await Promise.all([listMeetingMetas({ counts: [] }), getState()]);
+  const sig = JSON.stringify([all.map((m) => [m.id, m.title, m.startedAt, m.endedAt, m.attendees, m.mom?.length, openCount(m), meetingStatus(m, rec).key]), rec.meetingId]);
+  Object.assign(state, { all, rec });
+  if (sig === drawn) return;
+  drawn = sig;
+  render();
+}
+
+$('q').oninput = render;
+$('q').onkeydown = (e) => { if (e.key === 'Enter' && $('q').value.trim() && !$('list').querySelector('.mt-row') && state.all.length) location.href = $('askRow').href; };
+for (const b of $('filters').querySelectorAll('button')) b.onclick = () => { state.filter = b.dataset.f; render(); };
+
+let allTimer = null;
+$('clearAll').onclick = async () => {
+  const b = $('clearAll');
+  const reset = () => { b.dataset.armed = ''; b.textContent = 'Delete all meetings'; };
+  clearTimeout(allTimer);
+  if (b.dataset.armed !== '1') {
+    b.dataset.armed = '1';
+    b.textContent = `Click again to delete all ${state.all.length} meetings. This cannot be undone.`;
+    allTimer = setTimeout(reset, 5000);
+    return;
+  }
+  reset();
+  const rec = await getState();
+  for (const m of state.all) if (!(rec.recording && rec.meetingId === m.id)) await deleteMeetingAndStop(m.id);
+  await load();
+};
+
+let soon = null;
+chrome.storage.onChanged.addListener((c, area) => {
+  if (!(area === 'session' ? c.rec : Object.keys(c).some((k) => k.startsWith('meeting')))) return;
+  clearTimeout(soon);
+  soon = setTimeout(() => load().catch(() => {}), 300);
+});
+
+(async () => {
+  try {
+    await load();
+    const s = await getSettings();
+    $('setup').classList.toggle('hidden', sttReady(s) && llmReady(s));
+  } catch (e) {
+    $('list').replaceChildren(empty('Meetings could not be read', e.message));
+  }
+})();

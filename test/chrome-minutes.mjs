@@ -623,13 +623,13 @@ try {
   await seed(forActions);
   const pop = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 700, wait: 1800 });
   const pl = await pop.evaluate(`(() => { const a = document.getElementById('openActions'); return { hidden: a.classList.contains('hidden'), text: a.textContent.replace(/\\s+/g, ' ').trim(), label: a.getAttribute('aria-label') }; })()`);
-  check('the popup shows "Open actions" with the count of open actions', !pl.hidden && pl.text === 'Open actions 6' && pl.label === 'Open actions, 6 open', JSON.stringify(pl));
+  check('the Actions link in the popup carries the count of open actions', !pl.hidden && pl.text === 'Actions 6' && pl.label === 'Actions, 6 open', JSON.stringify(pl));
   await pop.shot('popup-actions-light-380');
   await pop.resize(380);
   await pop.close();
   await seed({ mn1: none });
   const pop2 = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 700, wait: 1800 });
-  check('with nothing open the link is not shown', await pop2.evaluate(`document.getElementById('openActions').classList.contains('hidden')`));
+  check('with nothing open the link has no count', await pop2.evaluate(`document.getElementById('actionsN').classList.contains('hidden')`));
   await pop2.close();
   if (SHOTS) {
     await seed(forActions);

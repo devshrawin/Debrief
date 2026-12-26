@@ -325,8 +325,8 @@ async function start() {
     $('chip').classList.add('hidden');
     const e = $('empty');
     e.textContent = 'Nothing is being recorded right now. ';
-    const a = h('a', null, 'Search your meetings');
-    a.href = 'ask.html';
+    const a = h('a', null, 'See your meetings');
+    a.href = 'meetings.html';
     e.append(a, '.');
     for (const x of ['sumGo']) $(x).disabled = true;
     mountAsk($('askBox'), { getMeetings: async () => [], getCtx: () => ({}), placeholder: 'Nothing is being recorded' });

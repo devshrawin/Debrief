@@ -226,7 +226,7 @@ const ALL = [
           h('div', { class: 'cols' },
             h('div', { class: 'mini' }, h('b', {}, 'Start or stop'), kbd(shortcuts['toggle-recording'] || 'Alt+Shift+M'), ' or the toolbar icon'),
             h('div', { class: 'mini' }, h('b', {}, 'My voice in or out'), kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), ' or the popup switch'),
-            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings tab'),
+            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings'),
             h('div', { class: 'mini' }, h('b', {}, 'Change anything'), 'Popup → Settings')),
           h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html', target: '_blank' }, 'Open Settings'))),
       ];
@@ -482,7 +482,7 @@ const ALL = [
           h('div', { class: 'cols' },
             h('div', { class: 'mini' }, h('b', {}, 'Start or stop'), kbd(shortcuts['toggle-recording'] || 'Alt+Shift+M'), ' or the toolbar icon'),
             h('div', { class: 'mini' }, h('b', {}, 'My voice in or out'), kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), ' or the popup switch'),
-            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings tab'),
+            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings'),
             h('div', { class: 'mini' }, h('b', {}, 'Change anything'), 'Popup → Settings')),
           h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html', target: '_blank' }, 'Open Settings'))),
         h('div', { class: 'callout' }, p('Next: join an online meeting in Chrome, click the Debrief icon, and press Start recording this tab. You can reopen this tour any time from the popup (Take the tour).')),

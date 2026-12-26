@@ -1,3 +1,4 @@
+import './topnav.js';
 import { getSettings, listMeetings, llmReady } from './store.js';
 import { parseDictionary } from './dictionary.js';
 import { modelLabel } from './llm.js';
@@ -111,4 +112,9 @@ const span = (sec) => {
     placeholderNarrow: 'Ask about your meetings',
     suggestions: ['What action items are still open?', 'What did we decide about the budget?', 'Which risks came up recently?', 'Who agreed to do what this week?'],
   });
+  // a question typed on the Meetings page is filled in; it is sent only when the person presses Ask
+  const q = new URLSearchParams(location.search).get('q');
+  const input = $('askBox').querySelector('input');
+  if (q) input.value = q;
+  input.focus();
 })();

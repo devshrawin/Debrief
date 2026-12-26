@@ -90,7 +90,7 @@ const cases = [
   ['4K, small window', { width: 1200, screen: 3840 }, 1],
   ['4K, 150% OS scaling (ratio 1.5)', { width: 2560, screen: 2560, dpr: 1.5 }, 1],
 ];
-for (const page of ['options.html', 'welcome.html', 'actions.html', 'ask.html', 'live.html']) {
+for (const page of ['options.html', 'welcome.html', 'meetings.html', 'actions.html', 'ask.html', 'live.html']) {
   for (const [name, o, want] of cases) {
     const p = await openPage(page, o);
     const z = await zoomOf(p);
