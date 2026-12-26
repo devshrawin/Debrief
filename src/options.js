@@ -1255,13 +1255,20 @@ chrome.storage.onChanged.addListener(async (changes) => {
       stored[k] = fresh[k] || '';
       renderSecret(k);
     } else if (f.type === 'checkbox') f.checked = !!fresh[k];
-    else setValue(f, fresh[k]);
+    else {
+      const was = f.value;
+      setValue(f, fresh[k]);
+      // the tables drawn over these two hidden textareas follow (only on a new value: a half-typed row is kept)
+      if (f.value !== was && (k === 'peopleDirectory' || k === 'shareList')) f.dispatchEvent(new Event(k === 'shareList' ? 'rec-refresh' : 'dir-refresh'));
+    }
     // what the field now reads as, not the stored value: a number field reads "10" for a stored 10, a colour field reads
     // "#000000" for none. Comparing with the stored form would leave the page "changed" right after every save.
     loaded[k] = SECRETS.includes(k) ? fresh[k] : read()[k];
   }
-  $('shareAuto').checked = fresh.shareMode === 'auto';
-  loaded.shareMode = fresh.shareMode;
+  if (same(read().shareMode, loaded.shareMode)) {
+    $('shareAuto').checked = fresh.shareMode === 'auto';
+    loaded.shareMode = fresh.shareMode;
+  }
   fmtSeg();
   if (same(read().meetingLanguages, loaded.meetingLanguages)) {
     setLanguages(fresh);
