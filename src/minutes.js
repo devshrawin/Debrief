@@ -28,7 +28,7 @@ import { attendanceMarkdown } from './attendance.js';
 import { isLocalBase } from './local.js';
 import { languagesOf, joinNames } from './languages.js';
 import { gapLabel, gapMinutes } from './coverage.js';
-import { structuredSystem, structuredUser, structuredFixSystem, structuredFixUser, parseStructuredReply, guardStructured, assignIds, renderMinutes, itemsFromMarkdown, itemsFromTemplate, countsOf, withCarry } from './structured.js';
+import { structuredSystem, structuredUser, structuredFixSystem, structuredFixUser, parseStructured, parseStructuredReply, guardStructured, assignIds, renderMinutes, itemsFromMarkdown, itemsFromTemplate, countsOf, withCarry } from './structured.js';
 import { normalizeReview, parseReview } from './actions.js';
 import { updatesSystem, updatesUser, parseUpdates, fillRoster, updatesMarkdown, insertUpdates, rosterOf } from './meetingtypes.js';
 

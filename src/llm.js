@@ -1,7 +1,7 @@
 // LLM providers. generate() streams text deltas to onText and resolves with the full text.
 // onMeta (optional) hears { truncated: true } when the reply stopped at the model's output limit (it is then incomplete).
 import { geminiChainFetch, modelChain } from './gemini.js';
-import { httpError } from './store.js';
+import { errorDetail } from './store.js';
 import { record } from './usage.js';
 
 // Models that support adaptive thinking, effort and server-side refusal fallbacks.
@@ -92,6 +92,14 @@ async function readSse(res, onEvent) {
       onEvent(ev); // outside the try: an error event's throw must reach the caller
     }
   }
+}
+
+async function httpError(res, provider) {
+  let detail = '';
+  try {
+    detail = errorDetail(await res.text()).slice(0, 400);
+  } catch {}
+  return Object.assign(new Error(`${provider} HTTP ${res.status}: ${detail}`), { status: res.status });
 }
 
 // Network failures, rate limits and overloaded servers are worth another try; bad keys are not.

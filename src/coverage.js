@@ -5,6 +5,8 @@
 //   3. lists the stretches of a finished transcript that have no text at all (findGaps), and says them in words.
 import { SR, rms, VOICED_RMS } from './chunker.js';
 
+export { VOICED_RMS };
+
 export const MIN_JUDGED_SEC = 20; // less speech than this is not judged: a few words are a few words
 export const FLOOR_CHARS_PER_SEC = 3; // real speech in the languages we handle runs at 8-15 characters per voiced second
 export const GAP_CHARS_PER_SEC = 1.5; // still below this after a re-read: the stretch is reported as a gap

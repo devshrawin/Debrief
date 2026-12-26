@@ -67,28 +67,17 @@ export function foldToken(w) {
   return out;
 }
 
-const folded = new Map(); // word -> skeleton: meetings repeat the same few thousand words, and folding is the slow part
-const foldOnce = (w) => {
-  let f = folded.get(w);
-  if (f === undefined) folded.set(w, (f = foldToken(w)));
-  return f;
-};
-
-// How often each term of the question is in a text, and how many tokens the text has. A text is indexed under each word plus
-// its skeleton marked with "~". Only the question's terms are counted: thousands of chunks are read for one question.
-function countTerms(text, terms) {
-  const tf = new Map();
-  let length = 0;
-  const count = (k) => {
-    length++;
-    if (terms.has(k)) tf.set(k, (tf.get(k) || 0) + 1);
-  };
+// Tokens a chunk is indexed under: each word, plus its skeleton marked with "~".
+function indexTokens(text) {
+  const out = [];
   for (const w of tokenize(text)) {
-    count(w);
-    const f = w.length >= 2 ? foldOnce(w) : '';
-    if (f.length >= 2) count(`~${f}`);
+    out.push(w);
+    if (w.length >= 2) {
+      const f = foldToken(w);
+      if (f.length >= 2) out.push(`~${f}`);
+    }
   }
-  return { tf, length };
+  return out;
 }
 
 const when = (m) => new Date(m.startedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -191,14 +180,15 @@ function queryTerms(question, expansion) {
 export function rankChunks(chunks, question, limit = 16, expansion = '') {
   const q = queryTerms(question, expansion);
   if (!q.size) return chunks.slice(0, limit);
-  const docs = chunks.map((c) => countTerms(c.text, q));
+  const docs = chunks.map((c) => indexTokens(c.text));
   const avg = docs.reduce((a, d) => a + d.length, 0) / Math.max(1, docs.length);
   const df = new Map();
-  for (const d of docs) for (const w of d.tf.keys()) df.set(w, (df.get(w) || 0) + 1);
+  for (const d of docs) for (const w of new Set(d)) df.set(w, (df.get(w) || 0) + 1);
   const n = docs.length;
   const scored = chunks.map((c, i) => {
     const d = docs[i];
-    const { tf } = d;
+    const tf = new Map();
+    for (const w of d) tf.set(w, (tf.get(w) || 0) + 1);
     let score = 0;
     for (const [w, weight] of q) {
       const f = tf.get(w) || 0;

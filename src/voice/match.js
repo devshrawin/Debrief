@@ -55,24 +55,21 @@ export function unpack(b64) {
   return normalize(out);
 }
 
-// A person: { id, name, centroid: b64, windows: [b64...] }. Unpacked copies are cached beside the object, never on it
-// (it is saved as it is), and made again if its prints have changed since.
-const cache = new WeakMap();
+// A person: { id, name, centroid: b64, windows: [b64...] }. Unpacked copies are cached on the object.
 function prepared(person) {
-  let p = cache.get(person);
-  if (!p || p.centroid !== person.centroid || p.windows !== person.windows) {
-    p = { centroid: person.centroid, windows: person.windows, c: unpack(person.centroid), w: (person.windows || []).map(unpack) };
-    cache.set(person, p);
+  if (!person._c) {
+    person._c = unpack(person.centroid);
+    person._w = (person.windows || []).map(unpack);
   }
-  return p;
+  return person;
 }
 
 // How well one fingerprint matches a person: the average voice plus the closest single sample, so a person
 // who sounds different between a calm and an animated stretch is still recognised.
 export function personScore(emb, person) {
   const p = prepared(person);
-  const c = cosine(emb, p.c);
-  const best = p.w.length ? Math.max(...p.w.map((w) => cosine(emb, w))) : c;
+  const c = cosine(emb, p._c);
+  const best = p._w.length ? Math.max(...p._w.map((w) => cosine(emb, w))) : c;
   return 0.6 * c + 0.4 * best;
 }
 

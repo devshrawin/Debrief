@@ -2,10 +2,7 @@
 // The settings stay as text (shareList: default people; shareGroups: "Words from the title | a@x.com, b@y.com" per line),
 // because the sender and the script allow-list read them in that form. This table reads and writes those two text fields,
 // kept in hidden textareas, so saving, Undo and "copy the script with these people allowed" work unchanged.
-import { make } from './dom.js';
-
-// Not from the middle of a longer word: o'brien@x.com (the relay script takes no quotes) must be left out, not become brien@x.com.
-const EMAIL = /(?<![A-Za-z0-9._%+'-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 export const emailsIn = (text) => [...new Set((String(text || '').match(EMAIL) || []).map((x) => x.toLowerCase()))];
 const looksValid = (x) => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(String(x).trim());
 
@@ -38,6 +35,16 @@ export function mountRecipients(host, listTa, groupsTa) {
   if (!host || !listTa) return;
   let rows = [];
   const blank = () => ({ email: '', group: '' });
+  const make = (tag, props = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e[k] = v;
+      else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
+    }
+    e.append(...kids.filter((x) => x != null));
+    return e;
+  };
   const emit = () => {
     const t = textsFrom(rows);
     listTa.value = t.list;

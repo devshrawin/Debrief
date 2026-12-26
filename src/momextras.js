@@ -8,7 +8,7 @@ import { transcribeDetailed } from './stt.js';
 import { encodeWav } from './wav.js';
 import { exportMeeting } from './backup.js';
 import { setActionDone } from './jobs.js';
-import { getMeeting, getMeetingMeta, editMeetingList, sttReady, fmtTime } from './store.js';
+import { getMeeting, getMeetingMeta, replaceMeetingList, sttReady, fmtTime } from './store.js';
 import * as L from './actionslogic.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -357,6 +357,8 @@ export function paintKeepHint(settings) {
     };
   }
 }
+// called when the Transcript tab is shown (the hint no longer retires itself)
+export function transcriptShown() {}
 
 // ---- 2. read a stretch again -----------------------------------------------------------------------------------------
 
@@ -500,8 +502,12 @@ async function readAgain(from, to, settings, progress, stopped) {
 }
 
 async function applyReplace(from, to, fresh) {
-  if (!(await editMeetingList(ctx.id, 'segments', (now) => L.replaceLines(now, from, to, fresh)))) throw new Error('The meeting is no longer stored.');
-  await editMeetingList(ctx.id, 'gaps', (now) => L.gapsOutside(now, from, to));
+  const latest = await getMeeting(ctx.id);
+  if (!latest) throw new Error('The meeting is no longer stored.');
+  const next = L.replaceLines(latest.segments, from, to, fresh);
+  if (!(await replaceMeetingList(ctx.id, 'segments', next))) throw new Error('The meeting is no longer stored.');
+  const gaps = L.gapsOutside(latest.gaps, from, to);
+  if (gaps.length !== (latest.gaps || []).length) await replaceMeetingList(ctx.id, 'gaps', gaps);
   const again = await getMeeting(ctx.id); // a copy that knows what is stored, so a later save of the page's copy cannot undo this
   const m = ctx.getMeeting();
   Object.assign(m, { segments: again.segments, gaps: again.gaps });

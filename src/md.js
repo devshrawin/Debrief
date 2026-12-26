@@ -1,9 +1,8 @@
 // The one markdown renderer for everything shown or sent: minutes, answers, emails.
 import { fmtDue } from './datefmt.js';
 import { marked } from 'marked';
-import { escapeHtml } from './dom.js';
 
-export { escapeHtml };
+export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // Anything a speaker or the model slips in is neutralised: no raw HTML, no images (an image address can
 // carry data out to anyone's server), and only web or mail links.

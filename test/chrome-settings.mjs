@@ -4,7 +4,7 @@
 // A copy of the extension that already holds 127.0.0.1 is loaded, so the permission prompt resolves at once.
 // Usage: node test/chrome-settings.mjs   (SHOTS=<dir> also writes full-page screenshots, light and dark, at 1280 and 420 px)
 import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -436,8 +436,7 @@ try {
     await sleep(500);
     caps = await wp.ev(`(() => { const k = [...document.querySelectorAll('kbd')]; return { n: k.length, texts: k.map((x) => x.textContent), joined: k.length ? k[0].parentElement.textContent : '' }; })()`);
   }
-  const mac = caps.n >= 1 && caps.texts.every((t) => /^[⌃⌥⇧⌘]+[A-Z]$/.test(t)); // Chrome on a Mac names a shortcut ⌥⇧M: symbols without "+", one keycap
-  check('U10 the tour draws "Alt+Shift+M" as separate keycaps, not one wide one', mac || (caps.n >= 3 && caps.texts.every((t) => !t.includes('+')) && /Alt\+Shift\+M|Alt\+Shift\+K/.test(caps.joined)), JSON.stringify(caps));
+  check('U10 the tour draws "Alt+Shift+M" as separate keycaps, not one wide one', caps.n >= 3 && caps.texts.every((t) => !t.includes('+')) && /Alt\+Shift\+M|Alt\+Shift\+K/.test(caps.joined), JSON.stringify(caps));
   await send('Target.closeTarget', { targetId: wp.targetId });
 
   // ---- 9. no page scrolls sideways, none logs an error ----

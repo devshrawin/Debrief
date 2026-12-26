@@ -80,8 +80,7 @@ export function upsertPerson(list, { id, name, lang, print }) {
   const i = list.findIndex((p) => p.id === rec.id);
   if (i < 0) return [...list, rec];
   const next = [...list];
-  // recorded by hand: no longer a learned voice, so it is used from now on and learning never changes it
-  next[i] = { ...next[i], ...rec, auto: false, created: next[i].created, updated: Date.now() };
+  next[i] = { ...next[i], ...rec, created: next[i].created, updated: Date.now() };
   return next;
 }
 
@@ -95,7 +94,7 @@ export function addRecording(list, id, { lang, print }) {
   const windows = [...(p.windows || []), ...print.windows].slice(-ENROL.maxWindows * 2);
   const langs = [...new Set([...(p.langs || [p.lang || 'en']), lang])];
   const next = [...list];
-  next[i] = { ...p, ...(p.auto ? { confirmed: true } : {}), centroid: pack(c), windows, langs, secs: (p.secs || 0) + Math.round(print.speechSec), updated: Date.now() };
+  next[i] = { ...p, centroid: pack(c), windows, langs, secs: (p.secs || 0) + Math.round(print.speechSec), updated: Date.now() };
   return next;
 }
 

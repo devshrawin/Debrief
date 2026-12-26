@@ -67,6 +67,7 @@ textarea.mono { font: 13px/1.6 ui-monospace, Consolas, monospace; min-height: 76
 }
 .callout p { margin: 0; font-size: 13.5px; }
 
+
 /* code block with Copy */
 .code { border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); overflow: hidden; }
 .code > .code-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); }
@@ -201,6 +202,11 @@ details.guide .steps li { margin: 10px 0; }
 .levelbox .lh .l { display: flex; gap: 8px; align-items: center; }
 #enrolTime { font-variant-numeric: tabular-nums; font-weight: 600; }
 #enrolLevel { width: 0; transition: width 0.08s; }
+.msgbox { padding: 10px 14px; border-radius: 10px; font-size: 13.5px; background: var(--sunk); color: var(--text); border: 1px solid var(--line); }
+.msgbox.info { background: var(--info-bg); border-color: var(--info-line); }
+.msgbox.warn { background: var(--amber-bg); border-color: var(--amber-line); color: var(--amber-ink); }
+.msgbox.bad { background: var(--rec-bg); border-color: var(--rec-line); color: var(--rec-ink); }
+.msgbox.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
 /* every card title looks the same, whichever element carries it */
 .page .lbl { font: var(--t-headline); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--label); }
 .page .card.danger-zone .lbl { color: var(--rec-ink); }
@@ -209,6 +215,7 @@ details.guide .steps li { margin: 10px 0; }
 .more-details > summary { cursor: pointer; font-weight: 600; color: var(--tint); padding: 6px 0; }
 .detail-grid { margin-top: 8px; }
 .vprofile { font: var(--t-footnote); color: var(--label-2); margin: 2px 0 0; }
+.name-row.with-details { flex-direction: column; align-items: stretch; }
 .ulist .detail-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 /* people directory table */
 .dir-table { display: flex; flex-direction: column; gap: 6px; container-type: inline-size; }
@@ -256,6 +263,8 @@ details.guide .steps li { margin: 10px 0; }
 .ulist .ut { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .ulist .name-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .ulist .name-row input { flex: 1 1 200px; width: auto; }
+
+
 
 /* ---- Harbor shell (rail, pages, save bar) ---- */
 .settings-page { display: none; }

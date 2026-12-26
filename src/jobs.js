@@ -23,7 +23,7 @@ import { renderMd } from './md.js';
 import { attributeMixed } from './mixer.js';
 import { ACTIVE, isActive, STALE_MS, COUNTDOWN_MS, stuckJobs } from './jobstate.js';
 import { findGaps, mergeGaps } from './coverage.js';
-import { previousInSeries, applyReview, allOpenActions, setActionStatus, keepStatuses, reviewItems, tickItems } from './actions.js';
+import { previousInSeries, openActions, applyReview, allOpenActions, setActionStatus, keepStatuses, reviewItems, tickItems } from './actions.js';
 import { guardAutoShare, splitRecipients, shareWarning, heldStatus } from './guard.js';
 import { runWebhook, validWebhook } from './webhook.js';
 
@@ -125,17 +125,7 @@ export function ensureAttendees(meeting, settings, cache) {
 }
 
 // Re-transcribes audio chunks that failed during the meeting. Returns how many are still failing.
-// One at a time per meeting (the job and the minutes page, or two tabs, would send and store the same pieces twice).
-export async function retryPendingAudio(opts) {
-  const run = () => retryLocked(opts);
-  return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(`debrief-retry-${opts.id}`, run) : run();
-}
-
-async function retryLocked({ id, meeting, settings, onProgress = () => {}, transcribeFn = transcribe }) {
-  // lines another holder of the lock stored since this copy was read belong in it too, or the minutes miss them
-  const key = (s) => `${s.t}|${s.src}|${s.text}`;
-  const have = new Set(meeting.segments.map(key));
-  meeting.segments.push(...((await IO.getMeeting(id))?.segments || []).filter((s) => s.recovered && !have.has(key(s))));
+export async function retryPendingAudio({ id, meeting, settings, onProgress = () => {}, transcribeFn = transcribe }) {
   let pending = await listPending(id);
   let lastError = null;
   let done = 0;
@@ -490,7 +480,6 @@ export function createJobRunner(deps = {}) {
       },
     };
     try {
-      const cutShort = meeting.job?.state === 'emailing'; // the last runner stopped somewhere in the sending
       await setJob({ state: 'queued', error: null, held: false, countdownEnd: null, aborted: false });
       if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Set up an LLM in Settings first.' });
       if (!meeting.segments.length && !(await listPending(id)).length) return await setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.' });
@@ -567,13 +556,7 @@ export function createJobRunner(deps = {}) {
           }
           await setJob({ state: 'done', error: null, stats: result.stats });
         }
-      } else {
-        // resumed after the email went but before the automatic share was recorded: it may or may not have gone, so it is not
-        // sent again, and the page says so
-        if (cutShort && meeting.emailedAt && !meeting.sharedAt && settings.shareMode === 'auto' && parseAddresses((meeting.shareTo || recipientsFor(meeting, settings).list).join(',')).length)
-          await patch({ shareStatus: 'The automatic share may not have happened: Debrief was interrupted while sending. Press Share to send it (check first whether it already arrived).' }).catch(() => {});
-        await setJob({ state: 'done', error: null, stats: result.stats });
-      }
+      } else await setJob({ state: 'done', error: null, stats: result.stats });
     } catch (e) {
       if (!gone) await setJob({ state: 'failed', error: e.message }).catch(() => {});
     } finally {

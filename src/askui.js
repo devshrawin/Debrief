@@ -4,8 +4,13 @@ import { getSettings, llmReady } from './store.js';
 import { generate, isRetryable } from './llm.js';
 import { askMeetings, SUGGESTIONS } from './ask.js';
 import { renderMd } from './md.js';
-import { h } from './dom.js';
 
+const h = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // One stylesheet for both pages that mount the box (minutes page, ask page), tokens from style.css.
@@ -276,7 +281,7 @@ export function mountAsk(root, opts) {
         },
       });
       fill(aEl, r.answer, r.sources, r.searchWords);
-      const entry = { q: question, a: r.answer, sources: r.sources, searchWords: r.searchWords || '', at: Date.now() };
+      const entry = { q: question, a: r.answer, sources: r.sources.slice(0, 8), searchWords: r.searchWords || '', at: Date.now() };
       history.push(entry);
       opts.onEntry?.(entry);
       setBusy('');
