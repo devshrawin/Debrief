@@ -14,7 +14,7 @@ export function classifyError(err) {
     return {
       kind: 'mic',
       title: 'Your microphone is silent',
-      detail: 'Debrief has heard nothing from your microphone for a minute. Check the right microphone is chosen in Settings \u2192 General \u2192 Microphone and that Windows lets Chrome use it. Other people are still being recorded.',
+      detail: 'Debrief has heard nothing from your microphone for a minute. Check the right microphone is chosen in Chrome\'s microphone settings and that Windows lets Chrome use it. Other people are still being recorded.',
     };
   }
   if (/\b429\b|quota|rate.?limit|RESOURCE_EXHAUSTED/i.test(e)) {

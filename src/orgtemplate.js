@@ -17,7 +17,7 @@ const LEGACY_MARKER = '<!-- debrief-format: amnex -->'; // minutes saved before 
 // ---- the organisation template: whose name, footer line and colour the official format carries ----
 // Nothing here is Amnex-specific by default. AMNEX_PRESET (a button in Settings) fills in the Amnex values.
 export const AMNEX_PRESET = { orgName: 'Amnex Infotechnologies', orgConfidential: 'Amnex Infotechnologies Pvt Ltd | Confidential', orgAccent: '#0c2461', myOrgDomains: 'amnex.com' };
-const GENERIC_ACCENT = '#334155';
+export const GENERIC_ACCENT = '#334155';
 let ORG = { name: '', confidential: 'Confidential', accent: GENERIC_ACCENT, domains: [] };
 export function setOrg(settings = {}) {
   ORG = {

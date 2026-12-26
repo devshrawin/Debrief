@@ -4,6 +4,7 @@ import { roomFor, modeHint, isMeetingUrl } from './room.js';
 import { allOpenActions } from './actions.js';
 import { meetingStatus } from './meetingslogic.js';
 import { getSettings, setSetting, sttReady, llmReady, getState, getMeetingMeta, listMeetingMetas, fmtTime } from './store.js';
+import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -263,6 +264,7 @@ for (const [id, value] of [['modeOnline', false], ['modeRoom', true]]) {
     paintMode();
   };
 }
+radioKeys($('modeSeg'));
 
 // The first time ever, recording asks for one more tap: the person confirms they will tell the others on the call.
 let noticeAck = null;

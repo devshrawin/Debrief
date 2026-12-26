@@ -342,7 +342,7 @@ await test('vision, OpenAI-compatible: image_url data URL; a 400 means no vision
   assert.deepEqual(await V.describeScreen(jpeg, oa), { text: 'Agenda: 1. Budget 2. Hiring' });
   assert.equal(requests[0].url, 'http://localhost:1234/v1/chat/completions');
   assert.deepEqual(requests[0].body.messages[1].content[1], { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${jpegB64}` } });
-  assert.ok(usage.some((u) => u.kind === 'vision' && u.provider === 'openai' && u.req === 1));
+  assert.ok(usage.some((u) => u.kind === 'vision' && u.provider === 'local' && u.req === 1)); // the server is on localhost, so it is counted as free
   reply = () => new Response('{"error":"this model does not support images"}', { status: 400 });
   requests = [];
   const no = await V.describeScreen(jpeg, oa, { onNote: (n) => notes.push(n) });

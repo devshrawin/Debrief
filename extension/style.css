@@ -433,7 +433,9 @@ body.popup { width: 380px; min-width: 360px; max-width: 400px; min-height: 520px
   .settings[data-view="page"] .settings-rail { display: none; }
   .settings[data-view="home"] .settings-main { display: none; }
   .settings-main { padding: 0 16px 48px; }
-  .settings-back { display: flex; position: sticky; top: 0; z-index: 5; margin: 0 -16px 20px; padding: 8px; background: var(--solid); border-bottom: 1px solid var(--border); }
+  /* two classes: it is also a .btn.plain, which would make it see-through */
+  .btn.settings-back { display: flex; position: sticky; top: 0; z-index: 5; margin: 0 -16px 20px; padding: 8px; border-radius: 0; background: var(--solid); border-bottom: 1px solid var(--border); }
+  .btn.settings-back:hover { background: var(--solid); }
 }
 
 /* ---------- 14. Onboarding ---------- */

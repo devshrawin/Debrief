@@ -281,7 +281,7 @@
         <div class="tiles">
           <div class="tile"><strong>Stays in this browser</strong><span>Recognition runs on your computer. No voice is sent to Google, Claude or anyone else.</span></div>
           <div class="tile"><strong>256 numbers per person</strong><span>A voiceprint is a list of numbers. It can't be played back as speech.</span></div>
-          <div class="tile"><strong>Gone in one click</strong><span>Delete one person below, or everyone at the bottom of this page.</span></div>
+          <div class="tile"><strong>Gone in one click</strong><span>Delete one person below, or everyone on the Backup and reset page.</span></div>
         </div>
         <p class="hint">The recording you make here is kept in memory while this page is open, so you can play it back, and is never uploaded. Apart from the optional short samples of voices (learned, named or recorded by you), only a fingerprint is stored, in this browser's local extension storage, and it cannot be turned back into your voice. The speaker model (WeSpeaker ResNet34, 26 MB, CC-BY-4.0) is part of the extension, so nothing is downloaded and no audio is sent to any service for this. <b>Forget all voices</b> deletes every fingerprint, including the ones kept with past meetings.</p>
       </section>
@@ -537,7 +537,7 @@
     </section>
 
     <section class="settings-page page" id="page-email" data-page="email">
-      <header><h1>Email</h1><p class="lede">Get the minutes in your inbox the moment they are written. The email is sent from your own Google account through a small script you control. No Debrief server is involved.</p></header>
+      <header><h1>Email and sharing</h1><p class="lede">Get the minutes in your inbox the moment they are written. The email is sent from your own Google account through a small script you control. No Debrief server is involved.</p></header>
 
       <section class="card" aria-labelledby="hConn">
         <h2 id="hConn" class="lbl">Connect and send</h2>
@@ -651,7 +651,7 @@
         <section class="card">
           <label for="usageLimits" class="lbl">Daily limits</label>
           <textarea id="usageLimits" class="mono" placeholder="gemini-3.8-flash=20" rows="5"></textarea>
-          <p class="hint">One <code>model=requests per day</code> per line. Debrief also learns limits from Google's quota errors, and warns you in the popup at 80%. Days roll over at midnight Pacific time, which is about 12:30 pm in India.</p>
+          <p class="hint">One <code>model=requests per day</code> per line. Debrief also learns limits from Google's quota errors, and warns you in the popup at 80%. Days roll over at midnight Pacific time, which is 12:30 pm or 1:30 pm in India, depending on the season.</p>
           <div class="trow"><div class="tx"><label for="quotaWarnings">Warn me near a daily limit</label><p class="hint" id="quotaWarnings-d">Turn off if your key is on a paid plan with no daily limit.</p></div><input type="checkbox" class="sw" role="switch" id="quotaWarnings" aria-describedby="quotaWarnings-d" checked></div>
         </section>
         <section class="card">
@@ -686,7 +686,7 @@
 
       <section class="card" aria-labelledby="hShareV">
         <h2 id="hShareV" class="lbl">Share voices with a colleague</h2>
-        <p class="hint">Export saves the voiceprints (numbers, no audio) as a file a teammate can import, so their Debrief recognises the same people. Debrief checks that the same speaker model was used. Each person also has their own export in the list above.</p>
+        <p class="hint">Export saves the voiceprints (numbers, no audio) as a file a teammate can import, so their Debrief recognises the same people. Debrief checks that the same speaker model was used. Each person also has their own export on the Voices page, under More.</p>
         <div class="callout warnc"><p>Only share a person's voice if they have agreed, and only with someone you trust. A voiceprint identifies someone, like a photo does.</p></div>
         <div class="btnrow"><button type="button" id="voiceExport" class="btn">Export voices…</button><button type="button" id="voiceImport" class="btn">Import a file…</button><input type="file" id="voiceImportFile" accept=".json,application/json" hidden><span id="voiceShareMsg" class="hint" role="status"></span></div>
       </section>
@@ -694,10 +694,11 @@
       <section class="card danger-zone" aria-labelledby="hForget">
         <div class="forget-text"><h2 id="hForget" class="lbl">Forget</h2><p class="hint tight-top">Deletes every enrolled voice and every voice fingerprint saved with past meetings. Transcripts and minutes are not touched.</p></div>
         <button type="button" id="voiceForget" class="btn danger">Forget all voices…</button>
+        <span class="status" id="voiceForgetMsg" role="status"></span>
       </section>
 
       <section class="card danger-zone" aria-labelledby="hReset">
-        <div><h2 id="hReset" class="lbl">Reset</h2><p class="hint tight-top">Clears these numbers only. Meetings and settings are kept.</p></div>
+        <div><h2 id="hReset" class="lbl">Reset</h2><p class="hint tight-top">Clears the counters on the Usage page only. Meetings and settings are kept.</p></div>
         <button type="button" id="usageReset" class="btn danger">Reset counters…</button>
       </section>
     </section>

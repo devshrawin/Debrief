@@ -126,6 +126,12 @@ main { display: block; }
 .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols { grid-template-columns: 1fr; }
 @media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } .foot { flex-wrap: wrap; } #next { flex: 1; } }
+/* a narrow window: the three buttons stay on one row; a wrapped bar with a 999px radius is a tall oval over the text */
+@media (max-width: 420px) {
+  .foot { flex-wrap: nowrap; gap: 6px; border-radius: var(--radius-lg); }
+  .foot .btn { padding: 0 12px; white-space: nowrap; }
+  #next { min-width: 0; }
+}
 /* the status line under a field (the shared .status is a round marker; here it is a line of text) */
 .wrap .status { width: auto; height: auto; border: 0; border-radius: 0; background: none; display: flex; place-items: normal; font: 400 13.5px/1.45 var(--font-sans); color: var(--text-2); }
 .wrap .status.ok { color: var(--ok-text); font-weight: 600; }

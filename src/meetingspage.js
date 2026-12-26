@@ -4,6 +4,7 @@ import './topnav.js';
 import { listMeetingMetas, getState, getSettings, sttReady, llmReady, deleteMeetingAndStop } from './store.js';
 import { meetingStatus, matchesMeeting, groupMeetings, openCount } from './meetingslogic.js';
 import { make } from './dom.js';
+import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { all: [], rec: {}, filter: 'all', armed: null };
@@ -99,6 +100,7 @@ async function load() {
 $('q').oninput = render;
 $('q').onkeydown = (e) => { if (e.key === 'Enter' && $('q').value.trim() && !$('list').querySelector('.mt-row') && state.all.length) location.href = $('askRow').href; };
 for (const b of $('filters').querySelectorAll('button')) b.onclick = () => { state.filter = b.dataset.f; render(); };
+radioKeys($('filters'));
 
 let allTimer = null;
 $('clearAll').onclick = async () => {
