@@ -394,6 +394,18 @@ export function replaceMeetingList(id, list, items) {
   });
 }
 
+// Read-modify-write of one whole list under the meeting's lock, so a line stored meanwhile is not lost: fn(items) returns the new list.
+export function editMeetingList(id, list, fn) {
+  checkList(list);
+  return locked(id, async () => {
+    const tx = await begin(id);
+    if (!tx) return false;
+    writeList(tx, list, fn(await readList(tx, list)));
+    await commit(tx);
+    return true;
+  });
+}
+
 export function trimMeetingList(id, list, max) {
   checkList(list);
   return locked(id, async () => {

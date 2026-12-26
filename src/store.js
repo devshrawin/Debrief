@@ -167,7 +167,7 @@ export function llmReady(s) {
 }
 
 // Meetings live in src/meetingstore.js (META plus chunked lists); these names stay importable from here.
-export { LISTS, CAPS, getMeeting, getMeetingMeta, saveMeeting, patchMeeting, updateMeetingMeta, appendMeeting, editMeetingTail, replaceMeetingList, trimMeetingList, listMeetings, listMeetingMetas, addMeetingId, editMeetingIds, stampLoaded, withWireStamps } from './meetingstore.js';
+export { LISTS, CAPS, getMeeting, getMeetingMeta, saveMeeting, patchMeeting, updateMeetingMeta, appendMeeting, editMeetingTail, editMeetingList, replaceMeetingList, trimMeetingList, listMeetings, listMeetingMetas, addMeetingId, editMeetingIds, stampLoaded, withWireStamps } from './meetingstore.js';
 
 export async function deleteMeeting(id) {
   await editMeetingIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : null));
