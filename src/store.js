@@ -145,7 +145,7 @@ export async function getSettings() {
   // Names learned from past meetings (not part of what the user typed) are used as spelling hints.
   const learnedNames = cleanTerms(Object.entries(learned?.names || {}).sort((a, b) => a[1] - b[1]).map(([n]) => n)).slice(-80);
   // Enrolled voice fingerprints ride along for matching but are never saved into the settings.
-  return { ...DEFAULTS, ...(settings || {}), learnedNames, voices: voices || [] };
+  return { ...DEFAULTS, ...(settings || {}), learnedNames, voices: (voices || []).map(noCache) };
 }
 
 export async function saveSettings(s) {
@@ -258,9 +258,11 @@ export async function ensureEmailSecret() {
 }
 
 // ---- enrolled voices: fingerprints only (numbers), never audio ----
+// Older versions saved their matching cache (_c, _w) with a voice, where it outlived a re-recording.
+const noCache = ({ _c, _w, ...p }) => p;
 export async function getVoices() {
   const { voices } = await chrome.storage.local.get('voices');
-  return voices || [];
+  return (voices || []).map(noCache);
 }
 
 // plain(): typed arrays become ordinary arrays (chrome.storage cannot hold them); it lives with the meeting store.
@@ -278,7 +280,7 @@ export function findTyped(v, path = '', seen = new Set()) {
 }
 
 export async function saveVoices(list) {
-  await chrome.storage.local.set({ voices: plain(list) });
+  await chrome.storage.local.set({ voices: plain(list.map(noCache)) });
 }
 
 // Deletes every enrolled voice, and the voice fingerprints kept inside saved meetings.
