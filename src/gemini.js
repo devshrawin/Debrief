@@ -50,6 +50,16 @@ export function resetCooldowns() {
   keyCount.clear();
 }
 
+// A cooldown belongs to the keys that hit the limit. Whoever saves new Gemini keys (Settings, the tour, a restored backup), every
+// open page and the service worker forget the old ones here. A recording keeps the keys it started with, and their cooldowns.
+const settingsEvents = typeof chrome !== 'undefined' && chrome.storage?.onChanged; // none in the offscreen document
+settingsEvents?.addListener?.((changes) => {
+  const { oldValue, newValue } = changes?.settings || {};
+  if (!newValue || keyOrder(oldValue || {}).join() === keyOrder(newValue).join()) return;
+  resetCooldowns();
+  chrome.storage.local.remove('modelCooldown');
+});
+
 // The models to try, leaving out any that are cooling. If all are cooling the list is returned as it is.
 export async function usable(models) {
   await loadCool();

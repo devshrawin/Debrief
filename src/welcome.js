@@ -2,7 +2,6 @@
 // (the Gemini key, the microphone, the email relay) so the user finds out now, not in the middle of a meeting.
 import { getSettings, setSetting, DEFAULTS, ensureEmailSecret } from './store.js';
 import { generate } from './llm.js';
-import { resetCooldowns } from './gemini.js';
 import { mountRecipients } from './recipients.js';
 import { sendMail, mailReady, scriptWithAllowList, scriptWithSecret, parseAddresses, WEBAPP_URL } from './mailer.js';
 import scriptText from '../apps-script/Code.gs';
@@ -59,10 +58,6 @@ async function patch(obj) {
   for (const [k, v] of Object.entries(clean)) if (JSON.stringify(v) === JSON.stringify(S[k])) delete clean[k];
   S = { ...S, ...obj };
   await setSetting(clean);
-  if ('geminiKey' in clean || 'geminiBackups' in clean) {
-    resetCooldowns(); // a cooldown belongs to the key that hit the limit
-    await chrome.storage.local.remove('modelCooldown');
-  }
 }
 // This page has one backup-key box: it is the first of the backup keys; any further ones (added in Settings) stay as they are.
 function withFirstBackup(typed) {
