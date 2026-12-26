@@ -1,4 +1,5 @@
 import { DEFAULTS, getSettings, saveSettings, ensureEmailSecret, AMNEX_PRESET, normalizeFormat, listMeetingMetas, getState } from './store.js';
+import { resetCooldowns } from './gemini.js';
 import { isLocalBase } from './local.js';
 import { generate } from './llm.js';
 import { sendMail, mailReady, parseAddresses, parseGroups, scriptWithAllowList, scriptWithSecret, allowListLines } from './mailer.js';
@@ -593,7 +594,12 @@ async function save() {
   const out = { ...(await getSettings()) };
   for (const k of Object.keys(vals)) if (!same(vals[k], loaded[k])) out[k] = vals[k];
   await requestOrigins(out);
+  const newKeys = ['geminiKey', 'geminiBackups'].some((k) => !same(vals[k], loaded[k]));
   await saveSettings(out);
+  if (newKeys) {
+    resetCooldowns(); // a cooldown belongs to the key that hit the limit
+    await chrome.storage.local.remove('modelCooldown');
+  }
   loaded = vals;
   for (const k of SECRETS) if ($(k)) stored[k] = vals[k];
   removed.clear();
