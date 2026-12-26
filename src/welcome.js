@@ -56,8 +56,14 @@ async function patch(obj) {
   const { shareAutoFlag, ...clean } = obj; // shareAutoFlag is only a view of shareMode
   // only what differs from what this page holds: an old tab must not write its stale values over newer ones
   for (const [k, v] of Object.entries(clean)) if (JSON.stringify(v) === JSON.stringify(S[k])) delete clean[k];
+  const before = S;
   S = { ...S, ...obj };
-  await setSetting(clean);
+  try {
+    await setSetting(clean);
+  } catch (e) {
+    S = before; // not stored: the next try must see these values as changed again
+    throw e;
+  }
 }
 // This page has one backup-key box: it is the first of the backup keys; any further ones (added in Settings) stay as they are.
 function withFirstBackup(typed) {
@@ -510,7 +516,15 @@ function renderNav() {
 
 async function go(i) {
   const cur = visibleSteps()[tour.step];
-  if (cur?.save && $('stage').children.length) await cur.save().catch(() => {});
+  if (cur?.save && $('stage').children.length) {
+    try {
+      await cur.save();
+    } catch (e) {
+      $('saveError')?.remove();
+      $('stage').append(h('p', { id: 'saveError', class: 'status bad', role: 'alert' }, `Could not save this step: ${e.message}`));
+      return; // stay here, so nothing typed is lost
+    }
+  }
   if (cur && !tour.visited.includes(tour.step)) tour.visited.push(tour.step);
   tour.step = Math.max(0, Math.min(visibleSteps().length - 1, i));
   if (tour.step === visibleSteps().length - 1) tour.done = true;
