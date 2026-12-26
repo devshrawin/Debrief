@@ -27,6 +27,10 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     transition: box-shadow .28s ease, border-color .28s ease; }
   .sr { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; } /* spoken to screen readers, never drawn */
   .pill:active { cursor:grabbing; }
+  .wrap { position:relative; }
+  .float { position:absolute; right:0; top:calc(100% + 8px); display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none; }
+  .float > * { pointer-events:auto; }
+  .wrap.up .float { top:auto; bottom:calc(100% + 8px); }
   /* Calm breathing edge while recording (border-beam "pulse" idea, CSS only so nothing is injected into the page) */
   .pill::after { content:""; position:absolute; inset:-1px; border-radius:inherit; pointer-events:none;
     box-shadow:0 0 0 1px rgba(138,184,244,.0), 0 0 14px 0 rgba(138,184,244,.0); animation:breathe 3.2s ease-in-out infinite; }
@@ -63,7 +67,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .toggle { display:flex; align-items:center; gap:10px; min-height:32px; margin:0; padding:0; border:0; border-radius:999px; background:none; color:inherit; font:inherit; line-height:1; cursor:inherit; white-space:nowrap; }
   .toggle:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
 
-  .panel { width:288px; padding:14px 16px 16px; border-radius:20px; color:var(--ink);
+  .panel { width:288px; overflow-y:auto; padding:14px 16px 16px; border-radius:20px; color:var(--ink);
     background:var(--glass-thick);
     border:1px solid var(--line); box-shadow:0 18px 44px rgba(0,0,0,.4); font-size:12.5px;
     transform-origin: bottom right; animation: pop .28s cubic-bezier(.2,.9,.3,1.1); }
@@ -167,6 +171,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   let closeBtn;
   let hiddenFor = null; // startedAt of the recording whose pill was closed with the cross
   let panel;
+  let floating; // holds the card and the panel beside the capsule
   let status;
   let expanded = false;
   let lastSentMute;
@@ -194,7 +199,10 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   function flip() {
     if (!host || !wrap) return;
     const r = host.getBoundingClientRect();
-    wrap.classList.toggle('up', r.top + r.height / 2 > innerHeight / 2);
+    const up = r.top + r.height / 2 > innerHeight / 2;
+    wrap.classList.toggle('up', up);
+    panel.style.maxHeight = (up ? r.top : innerHeight - r.bottom) - 16 + 'px'; // a capsule near the middle: the panel scrolls
+    floating.style.right = Math.min(0, r.right - 296) + 'px'; // a capsule near the left edge: the 288px panel stays in the window
   }
   // Keep the capsule on screen after a resize.
   function clampIn() {
@@ -261,7 +269,9 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     closeBtn.setAttribute('aria-label', 'Hide this pill');
     closeBtn.title = 'Hide this pill. The recording keeps going; stop it from the Debrief button on the toolbar.';
     pill.append(toggle, micBtn, closeBtn);
-    wrap.append(status, card, panel, pill);
+    floating = el('div', 'float');
+    floating.append(card, panel);
+    wrap.append(status, floating, pill);
     root.append(style, wrap);
     document.documentElement.appendChild(host);
 
@@ -440,6 +450,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     // The reminder is its own setting: its card shows even when the pill is switched off.
     host.style.display = pillOn || cardOn ? '' : 'none';
     pill.classList.toggle('hidden', !pillOn);
+    flip(); // the capsule may have just appeared, at a position saved earlier
     if (!pillOn) {
       panel.classList.add('hidden');
       return;
