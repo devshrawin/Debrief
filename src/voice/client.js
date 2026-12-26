@@ -15,6 +15,7 @@ export function createVoiceClient({ workerUrl, modelUrl, wasmPaths, modelDownloa
   worker.onmessage = (e) => {
     const m = e.data;
     if (m.ready) return ready();
+    if (m.error && m.id === undefined) return readyFail(new Error(m.error)); // the model did not load
     const p = pending.get(m.id);
     if (!p) return;
     pending.delete(m.id);
