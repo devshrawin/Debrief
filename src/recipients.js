@@ -4,7 +4,8 @@
 // kept in hidden textareas, so saving, Undo and "copy the script with these people allowed" work unchanged.
 import { make } from './dom.js';
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// Not from the middle of a longer word: o'brien@x.com (the relay script takes no quotes) must be left out, not become brien@x.com.
+const EMAIL = /(?<![A-Za-z0-9._%+'-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 export const emailsIn = (text) => [...new Set((String(text || '').match(EMAIL) || []).map((x) => x.toLowerCase()))];
 const looksValid = (x) => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(String(x).trim());
 
