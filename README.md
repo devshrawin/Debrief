@@ -83,7 +83,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 
 ### The look
 
-The Harbor design: a calm blue-grey background, solid blue buttons, red only for recording and danger, system fonts, no blur and no moving effects. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one top bar, one page header, one card, one list of rows. The minutes document is an opaque reading surface; printed, Word and email output stay plain. Text contrast is at least 4.5:1 and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer). Your computer's reduced-motion, high-contrast and forced-colours settings are honoured.
+The Glass design: see-through panes over a slow coloured current that moves by itself, follows your pointer and picks up with the sound while a meeting is recorded. Blue buttons, red only for recording and danger, system fonts. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one floating menu, one page header, one card, one list of rows. The minutes sit on the densest pane; printed, Word and email output stay plain. Text contrast is at least 4.5:1 over every colour the background can take, and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer) and the background (Lively, Calm or Still). Your computer's reduced-motion, reduced-transparency, high-contrast and forced-colours settings are honoured.
 
 ---
 

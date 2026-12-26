@@ -1,49 +1,68 @@
-# Debrief · Harbor design system
+# Debrief · Glass design system
 
 ## Principles
 
-1. **Solid, not glass.** Opaque surfaces, hairline borders and soft shadows. No blur and no background gradients.
+1. **Glass over a living background.** Panes let a slow coloured current show through. The more there is to read, the denser the pane; menus, dialogs and tables of numbers are opaque.
 2. **One loud thing per view.** One blue primary button per view. Red (`rec`) only ever means recording or danger.
 3. **Rows, not paragraphs.** A setting is a label, one sentence and a control. Longer explanations move behind Advanced or a link.
-4. **Same rhythm everywhere.** One top bar, one page header (title, meta, actions on the right), one card and one row list.
+4. **Same rhythm everywhere.** One floating dock, one page header (title, meta, actions on the right), one card and one row list.
 5. **Centred.** Content sits in a centred column at every width; nothing hugs the left edge of a wide window.
 6. **Say what happened.** Status is a badge or a banner: the fact in bold, then what happens next.
 
 ## Colour
 
-Light is the default. Dark applies through `prefers-color-scheme`, or `data-theme="dark"` on `<html>`. Every text pair is at least 4.5:1, and every control border and focus ring at least 3:1.
+Light is the default. Dark applies through `prefers-color-scheme`, or `data-theme="dark"` on `<html>`. Every text pair is at least 4.5:1 over every colour the background can take (`test/pro-backdrop.mjs` works it out, `test/chrome-backdrop.mjs` measures the real pages), and every control border and focus ring at least 3:1.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `bg` | `#eef2f6` | `#0f1620` | Page background behind cards and documents. |
-| `surface` | `#ffffff` | `#16202c` | Cards, popup body, the minutes document (opaque reading surface). |
-| `surface-2` | `#e6ecf3` | `#1c2836` | Rails, table headers, segmented track, hover fill. |
-| `border` | `#d8e0ea` | `#263445` | Hairline borders and dividers. |
-| `border-strong` | `#8496ab` | `#5b6f87` | Input and control borders (3:1 against surface). |
-| `text` | `#142233` | `#e6edf5` | Primary text on bg, surface and surface-2. |
-| `text-2` | `#4a5b70` | `#a3b3c6` | Secondary text: meta, descriptions, hints. 4.5:1 on surface-2. |
-| `text-3` | `#7d8ca0` | `#6d7f94` | Disabled text and placeholders only. Not for content. |
-| `primary` | `#1f5fbf` | `#6aa5f0` | Main button fill. One per view. |
-| `primary-hover` | `#194f9f` | `#8ab8f4` | Main button hover. |
-| `on-primary` | `#ffffff` | `#0b1420` | Text and icons on primary. |
-| `accent` | `#1f5fbf` | `#6aa5f0` | Brand accent: links, selected nav, focus ring, active tab. |
-| `accent-text` | `#1d58b3` | `#8ab8f4` | Accent used as text on surface (4.5:1). |
-| `accent-soft` | `#e4eefb` | `#1a3352` | Selected nav background, info banner, accent badge fill. |
-| `focus` | `#1f5fbf` | `#8ab8f4` | Focus ring (3:1 against bg and surface). |
-| `rec` | `#c4271b` | `#d92d20` | Recording: Start recording fill, record dot, Stop. |
+| `bg` | `#dfeaf3` | `#0a0f16` | Page ground under the moving background. |
+| `pane` | `rgba(255, 255, 255, 0.55)` | `rgba(20, 29, 43, 0.55)` | Glass panes: cards, lists, the dock, the settings menu. |
+| `read` | `rgba(255, 255, 255, 0.76)` | `rgba(17, 24, 36, 0.72)` | The denser pane for long text: the minutes, floating bars. |
+| `solid` | `#f7fafd` | `#162030` | Opaque: menus, dialogs, tables of numbers. |
+| `surface` | `rgba(255, 255, 255, 0.72)` | `rgba(255, 255, 255, 0.11)` | Controls on a pane: buttons, inputs, the selected item. |
+| `surface-2` | `rgba(30, 70, 120, 0.09)` | `rgba(255, 255, 255, 0.07)` | Tint on a pane: segmented track, hover, table headers. |
+| `border` | `rgba(30, 60, 100, 0.15)` | `rgba(255, 255, 255, 0.13)` | Hairline borders and dividers. |
+| `border-strong` | `#64758a` | `#8296ae` | Input and control borders (3:1 on a pane). |
+| `text` | `#10151c` | `#f2f6fa` | Primary text. |
+| `text-2` | `#262e38` | `#d2dbe5` | Secondary text. 4.5:1 on every pane and on the bare background. |
+| `text-3` | `#66727f` | `#94a3b4` | Disabled text and placeholders only. Not for content. |
+| `primary` | `#0a5cc8` | `#1b69d6` | Main button fill. One per view. |
+| `primary-hover` | `#084fae` | `#2470dc` | Main button hover. |
+| `on-primary` | `#ffffff` | `#ffffff` | Text and icons on primary. |
+| `accent` | `#0a5cc8` | `#7db4f7` | Brand accent: links, selected nav, focus ring, active tab. |
+| `on-accent` | `#ffffff` | `#0b1420` | Text on a solid accent fill. |
+| `accent-text` | `#073a80` | `#a5cdfb` | Accent used as text (4.5:1). |
+| `accent-soft` | `#d9e8fb` | `#1a3352` | Selected nav background, info banner, accent badge fill. |
+| `focus` | `#0a5cc8` | `#a5cdfb` | Focus ring (3:1 against bg and surface). |
+| `on` | `#1b8241` | `#2a9c4e` | A switch that is on. |
+| `rec` | `#c9101f` | `#d3202c` | Recording: Start recording fill, record dot, Stop. |
 | `on-rec` | `#ffffff` | `#ffffff` | Text on rec. |
-| `rec-text` | `#b42318` | `#ff8a80` | Recording and danger as text. |
-| `rec-soft` | `#fdecea` | `#3a1512` | Recording and danger banner fill. |
-| `warn-text` | `#8a4b00` | `#f5b759` | Warning text and icon. |
-| `warn-soft` | `#fff4e0` | `#2e2210` | Warning banner fill (quota, free tier). |
-| `warn-border` | `#efc27d` | `#5c4317` | Warning banner border. |
-| `ok-text` | `#116b37` | `#5cd08a` | Success text and icon: Saved, Emailed, Present. |
-| `ok-soft` | `#e6f4ea` | `#12291b` | Success badge fill. |
+| `rec-text` | `#800c07` | `#ffbab5` | Recording and danger as text. |
+| `rec-soft` | `#fbe2df` | `#3f1614` | Recording and danger banner fill. |
+| `warn-text` | `#6e2f00` | `#f8c477` | Warning text and icon. |
+| `warn-soft` | `#fdeccf` | `#33260f` | Warning banner fill (quota, free tier). |
+| `warn-border` | `#e0ae62` | `#6b4f1d` | Warning banner border. |
+| `ok-text` | `#0a5128` | `#7ee2a4` | Success text and icon: Saved, Emailed, Present. |
+| `ok-soft` | `#d7efdf` | `#133020` | Success badge fill. |
 | `pill-bg` | `#132031` | `#1a2839` | In-call pill and its card. Always dark: it floats over Google Meet. |
 | `pill-text` | `#eef3f9` | `#eef3f9` | Text on the pill. |
-| `scrim` | `rgba(15, 30, 50, 0.4)` | `rgba(0, 0, 0, 0.6)` | Modal backdrop. |
+| `scrim` | `rgba(20, 40, 66, 0.35)` | `rgba(0, 0, 0, 0.55)` | Modal backdrop. |
+| `dye-a` | `#7dbcf2` | `#0e4a8a` | Background colour 1. |
+| `dye-b` | `#86d3df` | `#0f505c` | Background colour 2. |
+| `dye-c` | `#b9b4f3` | `#362f7a` | Background colour 3. |
 
 `text-3` is only for placeholders and disabled text.
+
+## The moving background
+
+- `src/fluid.js` is a small WebGL fluid (a port of Pavel Dobryakov's, MIT). `src/backdrop.js` runs it on every page; `src/backdroppalette.js` holds its colours, the same as `--dye-a/b/c` and `--bg`.
+- What it draws is always a mix of those four colours, darkened at most by `shade`. To change a colour, change it in both places and run the tests.
+- It moves by itself, follows the pointer, answers a click, and runs faster with the sound while a meeting is recorded. **Settings → Appearance → Background:** Lively, Calm, Still.
+- It costs little: 30 frames a second at most, 15 when the window is not in front, none when the tab is hidden, and a lower resolution on a slow graphics chip (then the blur goes too, `html.glass-lite`).
+- It gives way: one still picture with reduced motion; solid panes and no drawing with reduced transparency, more contrast or forced colours; the still gradient in `style.css` without a graphics chip. It is never printed.
+- Red is not a background colour: it means recording.
+
+A new pane goes into the one list of panes in `style.css`. A pane is a containing block, so nothing with `position: fixed` may live inside one.
 
 ## Type
 
@@ -51,7 +70,7 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 
 | Class | Size / line | Weight | Use |
 |---|---|---|---|
-| `.t-display` | 28/36 (24/31 under 600px) | 700 | Page titles, tour steps |
+| `.t-display` | 32/40 (24/31 under 600px) | 700 | Page titles, tour steps |
 | body | 14/21 | 400 | Default |
 | `.t-small` | 13/19 | 400 | Descriptions, meta |
 | `.doc p` | 15/25, max 72ch | 400 | Minutes and transcript |
@@ -59,10 +78,10 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 ## Space, radius, depth, motion
 
 - **Space:** 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48.
-- **Radius:** `--radius-sm` 8 (badges, small buttons) · `--radius-md` 10 (buttons, inputs) · `--radius-lg` 16 (cards, rows, modals) · pill 999.
-- **Controls:** 38px default, 30px small, 46px large.
+- **Radius:** `--radius-sm` 12 · `--radius-md` 16 (inputs, banners) · `--radius-lg` 26 (panes, modals) · `--radius-pill` 999 (buttons, badges, the dock).
+- **Controls:** 40px default, 32px small, 50px large.
 - **Shadow:** `--shadow-1` resting cards · `--shadow-2` menus, toasts · `--shadow-3` modals.
-- **Motion:** 140ms `cubic-bezier(.2,.7,.2,1)`, hover and toggle only. All motion is off under `prefers-reduced-motion`.
+- **Motion:** 160ms `cubic-bezier(.2,.7,.2,1)`, hover, press and toggle; the background is described above. All motion is off under `prefers-reduced-motion`.
 
 ## Components (all in `style.css`)
 
@@ -81,7 +100,7 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 | Table | `.table` |
 | Empty | `.empty > h + p + action` |
 | Loading | `.progress > i` (`.ok` `.warn`) |
-| Chrome | `.topbar > .topbar-inner`, `.brand`, `.mark`, `.crumbs`, `.tabs [role=tab]` |
+| Chrome | `.topbar > .topbar-inner`, `.mainnav.dock`, `.livebar`, `.brand`, `.mark`, `.crumbs`, `.tabs [role=tab]` |
 | Page | `.page` (`.narrow`), `.page-head`, `.with-rail` + `.rail-stack` |
 | Settings | `.settings > .settings-rail + .settings-main > .settings-page`, `.setup-card`, `.danger-zone` |
 | Tour | `body.welcome` (layout in `welcome.css`) |
@@ -90,10 +109,12 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 
 ## Layout rules
 
-- **Top bar** (`.topbar-inner`) and **page** (`.page`) share one centred 1240px column, so the logo lines up with the title.
+- **Top bar** (`.topbar-inner`) and **page** (`.page`) share one centred 1360px column, so the logo lines up with the title.
+- **Minutes:** from 1240px the list of meetings (`.side-list`, 272px) stands on the left.
+- **Live:** the transcript is large text straight on the background, the newest line largest, with the control bar at the bottom while recording.
 - **Minutes, Live:** document plus a 320px side column of tools at 1040px and wider; below that the tools sit under the document.
 - **Actions, Ask:** a single centred 880px column (`.page.narrow`). Ask centres its heading.
-- **Settings:** a 280px menu that is always as tall as the window, with its groups spread to fill it (`justify-content: space-between`), and the setup card and help at the bottom. The content is a centred 760px column. Under 760px the menu becomes the Settings home page.
+- **Settings:** a floating 280px menu as tall as the window, with its groups spread to fill it (`justify-content: space-between`), and the setup card and help at the bottom. The content is a centred 760px column. Under 760px the menu becomes the Settings home page.
 - **Tour:** a centred 620px column with the step tracker above one card.
 - **Popup:** 380px (works 360–400px), header, body, footer; one filled control per state.
 

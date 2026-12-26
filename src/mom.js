@@ -3,6 +3,7 @@ import { renderMd, decorateMinutes as decorateMd } from './md.js';
 import { cleanTranscript, makeDeduper, isLegacyCapture } from './sttclean.js';
 import { renderMinutesHtml, isTemplateMd, setOrg, parseDirectory } from './orgtemplate.js';
 import { mountAsk } from './askui.js';
+import { mountSideList } from './sidelist.js';
 import { fmtDay } from './datefmt.js';
 import { mountEditor } from './mdedit.js';
 import { modal } from './modal.js';
@@ -1319,6 +1320,7 @@ tabBtns.forEach((b, i) => {
   initShare();
   mountAskBox();
   initAskRail();
+  mountSideList(id).catch(() => {}); // only a way to other meetings: this page works without it
   renderMeta();
   renderErrors();
   renderTranscript();

@@ -177,7 +177,7 @@ async function openPage(url, { width = 1100, height = 800, scale = 1.5 } = {}) {
   const popupShot = async (name) => {
     // the real popup scrolls inside 600 px; the picture shows all of it, so nothing is cut at the bottom
     await evaluate(`document.body.style.maxHeight = 'none'; document.body.style.overflowY = 'visible'`);
-    const h = await evaluate(`Math.ceil(Math.max(document.body.scrollHeight, document.documentElement.scrollHeight))`); // the whole document, so the capture window never shows a scrollbar the real popup does not have
+    const h = await evaluate(`Math.ceil(document.body.scrollHeight)`); // the whole document, so the capture window never shows a scrollbar the real popup does not have
     await send('Emulation.setDeviceMetricsOverride', { width: 380, height: h, deviceScaleFactor: scale, mobile: false }, sessionId);
     await evaluate(`document.fonts.ready.then(() => true)`);
     await sleep(800);
@@ -213,6 +213,7 @@ try {
     ];
     await chrome.storage.local.set({
       schema: 3,
+      uiTheme: 'light', // the pictures do not follow the theme of the computer they are made on
       settings: ${JSON.stringify(SETTINGS)},
       voices,
       'meeting:demo1': { ...meeting, mom: ${JSON.stringify(officialMd)}, model: 'Gemini · gemini-3.8-flash', emailedAt: Date.now() - 3000000, emailedTo: 'alex.rivera@northwind.example', attendees: ['Dana Whitfield', 'Marcus Hale', 'Alex Rivera', 'Priya Nair', 'Ravi Menon'], presence: ${JSON.stringify(presence)}, segments: [{ t: 12, src: 'others', text: 'Six of the eight depots are live on the new fare system.' }, { t: 58, src: 'me', text: 'We will take the last two live before the month end.' }], decided: true, format: 'amnex', job: { state: 'done', beat: Date.now() } },
@@ -390,10 +391,10 @@ try {
   await dk.shot('minutes-dark', { full: false, clip: { x: 0, y: 0, width: 1100, height: 800 } });
   const dp = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 640, scale: 2 });
   await sleep(900);
-  await dp.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style>#modeBox{display:block !important}#cantRecord{display:none !important}</style>'); document.getElementById('start').disabled = false;`);
+  await dp.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style>#modeBox{display:block !important}#keepRow{display:flex !important}#cantRecord{display:none !important}</style>'); document.getElementById('start').disabled = false; document.getElementById('startLabel').textContent = 'Start recording this tab';`);
   await sleep(400);
   await dp.popupShot('popup-dark');
-  await opts.evaluate(`chrome.storage.local.remove('uiTheme')`);
+  await opts.evaluate(`chrome.storage.local.set({ uiTheme: 'light' })`);
   await sleep(300);
 
   // ---- Chrome Web Store screenshots, exactly 1280 x 800
@@ -415,7 +416,7 @@ try {
   // ---- the popup, as it looks outside a meeting
   const p = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 760, scale: 2 });
   // a popup opened as a page cannot record its own tab: show the idle popup as it looks on a meeting tab
-  await p.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style>#modeBox{display:block !important}#cantRecord{display:none !important}</style>'); document.getElementById('modeOnline')?.click(); document.getElementById('modeHint').textContent = 'Online meeting: the call is recorded from this tab and your voice from your microphone.'; document.getElementById('start').disabled = false;`);
+  await p.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style>#modeBox{display:block !important}#keepRow{display:flex !important}#cantRecord{display:none !important}</style>'); document.getElementById('modeOnline')?.click(); document.getElementById('modeHint').textContent = 'Online meeting: the call is recorded from this tab and your voice from your microphone.'; document.getElementById('start').disabled = false; document.getElementById('startLabel').textContent = 'Start recording this tab';`);
   await sleep(500);
   await p.popupShot('popup');
 
@@ -435,7 +436,7 @@ try {
   if (process.env.AUDIT) {
     mkdirSync(path.join(OUT, 'audit'), { recursive: true });
     for (const theme of ['light', 'dark']) {
-      await opts.evaluate(theme === 'dark' ? `chrome.storage.local.set({ uiTheme: 'dark' })` : `chrome.storage.local.remove('uiTheme')`);
+      await opts.evaluate(theme === 'dark' ? `chrome.storage.local.set({ uiTheme: 'dark' })` : `chrome.storage.local.set({ uiTheme: 'light' })`);
       await sleep(500);
       for (const tab of ['start', 'general', 'speech', 'minutes', 'email', 'voices', 'usage', 'appearance']) {
         const pg = await openPage(`chrome-extension://${id}/options.html`, { width: 1280, height: 900 });
@@ -452,7 +453,7 @@ try {
         await tr.shot(`audit/${theme}-tour-${step + 1}`, { maxHeight: 2000 });
       }
       const pop = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 760, scale: 2 });
-      await pop.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style>#modeBox{display:block !important}#cantRecord{display:none !important}</style>'); document.getElementById('start').disabled = false;`);
+      await pop.evaluate(`document.head.insertAdjacentHTML('beforeend', '<style>#modeBox{display:block !important}#keepRow{display:flex !important}#cantRecord{display:none !important}</style>'); document.getElementById('start').disabled = false; document.getElementById('startLabel').textContent = 'Start recording this tab';`);
       await sleep(600);
       await pop.popupShot(`audit/${theme}-popup-home`);
       await opts.evaluate(`chrome.storage.session.set({ rec: { recording: true, meetingId: 'demo1', tabId: 1, startedAt: Date.now() - 754000, mic: true, micOn: true, micWanted: true, meetCode: 'abc-defg-hij' }, levels: { tab: 0.22, mic: 0.05, ctx: 'running', at: Date.now() } })`);
@@ -475,7 +476,7 @@ try {
       await sleep(700);
       await tx.shot(`audit/${theme}-minutes-transcript`, { maxHeight: 1800 });
     }
-    await opts.evaluate(`chrome.storage.local.remove('uiTheme')`);
+    await opts.evaluate(`chrome.storage.local.set({ uiTheme: 'light' })`);
   }
 } catch (e) {
   console.error('FAILED', e.stack);

@@ -1,4 +1,4 @@
-/* Settings on Harbor. Tokens and shared controls come from style.css and compat.css. */
+/* Settings. Tokens and shared controls come from style.css and compat.css. */
 /* Settings shell. Tokens, buttons, fields, chips, meters, tables and dialogs all come from style.css. */
 
 /* ---- sidebar ---- */
@@ -71,7 +71,7 @@ textarea.mono { font: 13px/1.6 ui-monospace, Consolas, monospace; min-height: 76
 .code { border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); overflow: hidden; }
 .code > .code-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); }
 .code pre { box-shadow: none; background: transparent; border-radius: 0; margin: 0; padding: 12px; font: 12.5px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 190px; overflow: auto; }
-details.guide > summary { cursor: pointer; font-weight: 600; color: var(--brand); padding: 4px 0; }
+details.guide > summary { cursor: pointer; font-weight: 600; color: var(--tint); padding: 4px 0; }
 details.guide > summary:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; border-radius: 6px; }
 details.guide[open] > summary { margin-bottom: 8px; }
 details.guide .steps li { margin: 10px 0; }
@@ -165,7 +165,7 @@ details.guide .steps li { margin: 10px 0; }
 .tilde-note { display: flex; gap: 8px; align-items: center; }
 .usage-left .hint { margin-top: 4px; }
 .usage-left .hint.low { color: var(--amber-ink); }
-#usageTotals { display: flex; gap: 8px 24px; flex-wrap: wrap; align-items: baseline; padding: 14px 22px; background: var(--sunk); border-radius: 0 0 14px 14px; }
+#usageTotals { display: flex; gap: 8px 24px; flex-wrap: wrap; align-items: baseline; padding: 14px 22px; background: var(--sunk); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 #usageTotals .quota-note { margin-left: auto; }
 #usageTotals .paid { font-weight: 400; flex-basis: 100%; }
 .tilde { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: var(--tint-soft); color: var(--tint); font-weight: 800; flex: none; }
@@ -183,7 +183,7 @@ details.guide .steps li { margin: 10px 0; }
 .vwho .vtop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .vwho .vn { overflow-wrap: anywhere; }
 .vacts { display: flex; gap: 6px; flex-wrap: wrap; flex: 0 0 100%; padding-left: 54px; }
-.menu { position: absolute; right: 0; top: calc(100% - 8px); z-index: 5; width: 230px; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 12px 30px -10px rgba(20, 22, 40, 0.35); }
+.menu { position: absolute; right: 0; top: calc(100% - 8px); z-index: 5; width: 230px; padding: 6px; border-radius: 20px; background: var(--solid); border: 0; box-shadow: 0 12px 30px -10px rgba(20, 22, 40, 0.35); }
 .menu button { width: 100%; justify-content: flex-start; text-align: left; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; font-weight: 500; }
 .menu button:hover, .menu button:focus-visible { background: var(--sunk); }
 .menu button.danger { color: var(--rec-ink); font-weight: 600; }
@@ -257,7 +257,7 @@ details.guide .steps li { margin: 10px 0; }
 .ulist .name-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .ulist .name-row input { flex: 1 1 200px; width: auto; }
 
-/* ---- Harbor shell (rail, pages, save bar) ---- */
+/* ---- Shell (rail, pages, save bar) ---- */
 .settings-page { display: none; }
 .settings-page.active { display: flex; flex-direction: column; gap: 20px; margin-bottom: 96px; }
 .settings-page > header h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 700; }
@@ -272,7 +272,7 @@ details.guide .steps li { margin: 10px 0; }
 .rail-search { margin-bottom: 0; }
 .settings-rail .rail-search .input { height: 36px; }
 .nav-group.hidden-by-search, .nav a.hidden-by-search { display: none; }
-.savebar { position: sticky; bottom: 16px; z-index: 10; margin: auto auto 16px; align-self: center; width: fit-content; max-width: 100%; padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-2); display: flex; align-items: center; gap: 12px; }
+.savebar { position: sticky; bottom: 16px; z-index: 10; margin: auto auto 16px; align-self: center; width: fit-content; max-width: 100%; padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--read); display: flex; align-items: center; gap: 12px; }
 .savebar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); flex: none; }
 .savebar.dirty .dot { background: var(--warn-text); }
 .savebar.saved .dot { background: var(--ok-text); }

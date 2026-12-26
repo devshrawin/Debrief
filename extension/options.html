@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="compat.css">
   <link rel="stylesheet" href="options.css">
   <script src="theme.js"></script>
+  <script src="dist/backdrop.js" defer></script>
   <script src="uiscale.js"></script>
 </head>
 <body class="ui-scale">
@@ -704,7 +705,7 @@
     <section class="settings-page page" id="page-appearance" data-page="appearance">
       <header><h1>Appearance</h1><p class="lede">How Debrief looks. These apply at once, on every Debrief page, and are kept on this computer.</p></header>
 
-      <section class="card" aria-labelledby="hTheme" data-keywords="theme dark light colour color mode">
+      <section class="card" aria-labelledby="hTheme" data-keywords="theme dark light colour color mode background moving motion animation battery">
         <h2 id="hTheme" class="lbl">Colour</h2>
         <div class="fld">
           <span class="lab" id="uiThemeLab">Theme</span>
@@ -714,6 +715,15 @@
             <button type="button" role="radio" data-v="dark" aria-checked="false">Dark</button>
           </div>
           <p class="hint">Match my computer follows your system setting. Light and Dark stay as chosen.</p>
+        </div>
+        <div class="fld">
+          <span class="lab" id="uiBackdropLab">Background</span>
+          <div class="seg-ctl" id="uiBackdrop" role="radiogroup" aria-labelledby="uiBackdropLab">
+            <button type="button" role="radio" data-v="lively" aria-checked="true">Lively</button>
+            <button type="button" role="radio" data-v="calm" aria-checked="false">Calm</button>
+            <button type="button" role="radio" data-v="still" aria-checked="false">Still</button>
+          </div>
+          <p class="hint">Lively moves by itself, follows your pointer and picks up with the sound while a meeting is recorded. Still is one picture and uses the least battery. If your computer asks for less motion, it always stands still.</p>
         </div>
       </section>
 

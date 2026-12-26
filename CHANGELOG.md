@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- New look: Glass on every page and in the popup, in light and dark. See-through panes over a coloured current that moves by itself, follows the pointer and gets livelier with the sound while a meeting is recorded. Settings, Appearance, Background: Lively, Calm or Still. It stands still when your computer asks for less motion, and pauses when the tab is hidden.
+- New: on a wide window your meetings are listed beside the minutes, with a search box.
+- New: the live page has the time, the sound, and the microphone, Pause and Stop buttons in a bar at the bottom. Its transcript is larger.
+- Fix: a long meeting title on the minutes page was cut off after the first line. The red box around "The minutes couldn't be written" had no fill.
 - New: download a meeting's recording as an MP3 (minutes page, Export, Recording). It is made on your computer, and its times match the transcript. It needs *Keep the recording*, which now also has a switch in the popup; it is still off until you turn it on.
 - New: a Meetings page, one main menu on every page, a one-screen popup, and one Send box for the minutes.
 

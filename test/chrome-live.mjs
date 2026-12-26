@@ -224,7 +224,7 @@ try {
   const narrow = await p.evaluate(`(() => { const chip = document.querySelector('#askBox .chipbtn'); const panel = document.querySelector('.lv-side .card'); return { holder: document.querySelector('#askBox input').placeholder, radius: getComputedStyle(chip).borderTopLeftRadius, align: getComputedStyle(chip).textAlign, panelBg: getComputedStyle(panel).backgroundColor }; })()`);
   check('U6 at 360 px the Ask placeholder is the short one (not cut off mid-word)', narrow.holder === 'Ask about this meeting', JSON.stringify(narrow));
   check('U7 a suggestion chip that wraps is a rounded chip with its text at the start, not a tall pill', narrow.radius === '16px' && /^(start|left)$/.test(narrow.align), JSON.stringify(narrow));
-  check('U10 the "Summary so far" panel is an opaque reading surface', /^rgb\(/.test(narrow.panelBg) || /, 1\)$/.test(narrow.panelBg), narrow.panelBg);
+  check('U10 the "Summary so far" panel is a pane dense enough to read on (its contrast is checked in chrome-backdrop)', +(narrow.panelBg.match(/, ([\d.]+)\)$/)?.[1] ?? 1) >= 0.5, narrow.panelBg);
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }, p.sessionId);
   await sleep(300);
   check('U6 at 1280 px the long example placeholder is shown', (await p.evaluate(`document.querySelector('#askBox input').placeholder`)).startsWith('e.g.'));

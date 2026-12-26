@@ -1,4 +1,4 @@
-/* First-run tour on Harbor. Tokens and shared controls come from style.css and compat.css; .sw and .rec-* are defined at the bottom. */
+/* First-run tour. Tokens and shared controls come from style.css and compat.css; .sw and .rec-* are defined at the bottom. */
 .shell { display: flex; min-height: 100vh; }
 
 .rail .brand { padding: 0 8px; }
@@ -27,7 +27,7 @@
 .wrap { max-width: 720px; display: flex; flex-direction: column; gap: 20px; }
 .wrap h1 { margin: 6px 0 6px; font-size: 32px; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .wrap h1:focus { outline: none; }
-.kicker { color: var(--brand); }
+.kicker { color: var(--tint); }
 .lede { margin: 0; font-size: 16px; color: var(--muted); overflow-wrap: anywhere; }
 .wrap .card { padding: 24px; display: flex; flex-direction: column; gap: 14px; overflow-wrap: anywhere; }
 .wrap > .card, .wrap > .callout { margin: 0; }
@@ -98,7 +98,7 @@ pre#script { max-height: 150px; overflow: auto; }
 
 @media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } .foot { flex-wrap: wrap; } #next { flex: 1; } }
 
-/* Harbor: one centred column, the step tracker above one card */
+/* One centred column, the step tracker above one card */
 body.welcome { display: block; }
 .shell { display: block; max-width: 652px; margin: 0 auto; padding: 0 16px; }
 .rail { display: flex; flex-direction: column; gap: 14px; padding: 24px 0 8px; }
@@ -122,11 +122,11 @@ main { display: block; }
 .wrap h1 { font-size: 26px; line-height: 34px; font-weight: 700; }
 .wrap .card { padding: 22px; }
 .wrap .card.tight { padding: 4px 22px; }
-.foot { position: sticky; bottom: 16px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-2); display: flex; align-items: center; gap: 8px; }
+.foot { position: sticky; bottom: 16px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border-radius: 999px; background: var(--read); display: flex; align-items: center; gap: 8px; }
 .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols { grid-template-columns: 1fr; }
 @media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } .foot { flex-wrap: wrap; } #next { flex: 1; } }
-/* the status line under a field (Harbor's .status is a round marker; here it is a line of text) */
+/* the status line under a field (the shared .status is a round marker; here it is a line of text) */
 .wrap .status { width: auto; height: auto; border: 0; border-radius: 0; background: none; display: flex; place-items: normal; font: 400 13.5px/1.45 var(--font-sans); color: var(--text-2); }
 .wrap .status.ok { color: var(--ok-text); font-weight: 600; }
 .wrap .status.bad { color: var(--rec-text); font-weight: 600; }
@@ -141,7 +141,7 @@ main { display: block; }
 .steps-nav button { display: inline-flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; }
 .sw { position: relative; width: 40px; height: 22px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: var(--border-strong); flex: none; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform var(--dur) var(--ease); }
-.sw[aria-checked="true"] { background: var(--accent); }
+.sw[aria-checked="true"] { background: var(--on); }
 .sw[aria-checked="true"]::after { transform: translateX(18px); }
 .rec-table { display: flex; flex-direction: column; gap: 6px; max-width: none; }
 .rec-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 8px; align-items: end; }

@@ -355,7 +355,13 @@ $('settingsSearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter')
     paintSize(b.dataset.v);
     store.set({ uiSize: b.dataset.v }); // read by extension/uiscale.js on every full-tab page
   }));
-  store.get(['uiTheme', 'uiPanel', 'uiSize']).then((r) => {
+  const paintBackdrop = (v) => document.querySelectorAll('#uiBackdrop > button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
+  document.querySelectorAll('#uiBackdrop > button').forEach((b) => b.addEventListener('click', () => {
+    paintBackdrop(b.dataset.v);
+    store.set({ uiBackdrop: b.dataset.v }); // read by src/backdrop.js on every page
+  }));
+  store.get(['uiTheme', 'uiPanel', 'uiSize', 'uiBackdrop']).then((r) => {
+    paintBackdrop(r.uiBackdrop || 'lively');
     paintTheme(r.uiTheme || 'auto');
     paintSize(r.uiSize || 'auto');
     if ($('uiPanel')) $('uiPanel').checked = r.uiPanel !== false;

@@ -27,9 +27,9 @@
 
   const paint = (ui) => {
     const dark = ui.uiTheme === 'dark' || (ui.uiTheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-    const tint = dark ? '#0f1620' : '#eef2f6';
+    const tint = dark ? '#0a0f16' : '#dfeaf3';
     css.textContent = `
-      .box { position: relative; box-sizing: border-box; width: 360px; max-width: calc(100vw - 24px); height: 460px; max-height: calc(100vh - 24px); border-radius: 18px; overflow: hidden;
+      .box { position: relative; box-sizing: border-box; width: 360px; max-width: calc(100vw - 24px); height: 460px; max-height: calc(100vh - 24px); border-radius: 26px; overflow: hidden;
         background: ${tint}; border: 1px solid ${dark ? '#263445' : '#d8e0ea'};
         box-shadow: 0 18px 44px rgb(0 0 0 / ${dark ? '.55' : '.28'});
         animation: in .18s cubic-bezier(.2, .8, .2, 1); transform-origin: top right; }

@@ -1,5 +1,5 @@
 // The live page: the transcript as it arrives, a summary so far, and questions, while the meeting is still going on.
-// It only looks. Pause and stop stay in the popup and the pill.
+// The bar at the bottom has the same controls as the popup: microphone, pause, stop.
 // Lines come from the background's broadcast AND from re-reading the stored meeting every few seconds, so the page is
 // right even when every broadcast is missed or the service worker restarts.
 import { getSettings, llmReady, getMeeting, getMeetingMeta, getState, fmtTime } from './store.js';
@@ -11,6 +11,7 @@ import { renderMd, decorateMinutes } from './md.js';
 import { mountAsk } from './askui.js';
 import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, atBottom, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
 import { h } from './dom.js';
+import { mountLiveBar } from './livebar.js';
 
 const $ = (id) => document.getElementById(id);
 const BATCH = 150; // rows drawn per step when a long meeting is first opened
@@ -355,6 +356,7 @@ async function start() {
     suggestions: ['What has been decided so far?', 'What action items have come up?', 'Who said what about the budget?', 'Summarise the last ten minutes'],
   });
 
+  mountLiveBar(id);
   await pull();
   firstLoaded = true;
   armLog();

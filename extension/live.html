@@ -10,12 +10,13 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="compat.css">
   <script src="theme.js"></script>
+  <script src="dist/backdrop.js" defer></script>
   <script src="uiscale.js"></script>
 </head>
 <body class="ui-scale">
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="meetings.html" aria-label="Debrief, all meetings"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1F5FBF"/><path d="M18.79 18.26 L41.21 25.74 Q45.00 27.00 45.00 31.00 L45.00 69.00 Q45.00 73.00 41.21 74.26 L18.79 81.74 Q15.00 83.00 15.00 79.00 L15.00 21.00 Q15.00 17.00 18.79 18.26 Z" fill="#FFFFFF"/><path d="M58.79 25.74 L81.21 18.26 Q85.00 17.00 85.00 21.00 L85.00 79.00 Q85.00 83.00 81.21 81.74 L58.79 74.26 Q55.00 73.00 55.00 69.00 L55.00 31.00 Q55.00 27.00 58.79 25.74 Z" fill="#A9C7F5"/></svg><span class="hide-sm">Debrief</span></a>
-<nav class="mainnav" aria-label="Main"><a href="meetings.html" aria-current="true">Meetings</a><a href="actions.html">Actions</a><a href="ask.html">Ask</a></nav>
+<nav class="mainnav dock" aria-label="Main"><a href="meetings.html" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Meetings</a><a href="actions.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.5 2.5 4.6-5"/></svg>Actions</a><a href="ask.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.4A7.5 7.5 0 1 1 20 11.5z"/></svg>Ask</a></nav>
 <div class="topbar-actions">
 <a class="recchip hidden" id="recChipSelf" href="live.html"><span class="recdot" aria-hidden="true"></span><span></span></a>
 <a class="btn icon sm plain" href="options.html" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></a>
@@ -30,8 +31,8 @@
 </div>
 <div class="actions"><a id="minutesLink" class="btn primary hidden" href="mom.html">Open minutes</a></div></header>
 <div class="stack" style="--gap:16px">
-<section class="card" aria-label="Transcript"><div class="card-head"><h2>Transcript</h2></div>
-  <div id="log" class="card-body lv-log" aria-label="Transcript so far" tabindex="0"><p id="empty" class="lv-empty">Looking for the meeting…</p></div>
+<section aria-label="Transcript"><h2 class="sr-only">Transcript</h2>
+  <div id="log" class="lv-log" aria-label="Transcript so far" tabindex="0"><p id="empty" class="lv-empty">Looking for the meeting…</p></div>
   <button id="newLines" class="btn primary lv-new hidden" type="button">New lines <span aria-hidden="true">↓</span></button>
 </section>
 </div></div>
@@ -54,6 +55,13 @@
     <p class="hint" id="privacy" style="margin-top:12px">Your question and the transcript so far go to the model you chose for the minutes. No audio is sent. Answers can be wrong.</p>
   </div></section>
 </aside></div></main>
+<div class="livebar hidden" id="liveBar" role="group" aria-label="Recording controls">
+  <span class="time" id="lbTime"></span>
+  <span class="wave" id="lbWave" aria-hidden="true"></span>
+  <button type="button" class="btn" id="lbMic" aria-pressed="false">Mic on</button>
+  <button type="button" class="btn" id="lbPause">Pause</button>
+  <button type="button" class="btn rec" id="lbStop">Stop</button>
+</div>
 <script src="dist/live.js"></script>
 </body>
 </html>
