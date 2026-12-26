@@ -185,6 +185,7 @@ function checkFile(data, mode) {
   if (!isObj(data) || data.app !== 'debrief') throw new Error('This is not a Debrief backup.');
   if (!Number.isInteger(data.version) || data.version < 1 || data.version > BACKUP_VERSION) throw new Error('This backup was made by a newer version of Debrief.');
   if (mode !== 'merge' && mode !== 'replace') throw new Error('Unknown import mode.');
+  if (data.meetings === undefined && data.meeting !== undefined) throw new Error('This file is one exported meeting, not a backup, so it cannot be restored. Nothing was changed.');
   if (data.meetings !== undefined && !Array.isArray(data.meetings)) throw new Error('The meetings in this backup are damaged.');
   if ((data.meetings || []).length > LIMITS.meetings) throw new Error(`This backup has more than ${LIMITS.meetings} meetings.`);
   checkSizes(data);
@@ -345,7 +346,7 @@ export async function importAll(data, { mode = 'merge', acceptRouting = [] } = {
   await ensureMigrated();
   const incomingIds = new Set(incoming.map((m) => m.id));
   // replace: an old meeting with the id of a new one goes first (its records are rewritten); the others only after the new ones are saved
-  const old = mode === 'replace' ? before.filter((m) => m.id !== live) : [];
+  const old = mode === 'replace' && data.meetings ? before.filter((m) => m.id !== live) : []; // a file without a list of meetings removes none
   for (const m of old) if (incomingIds.has(m.id)) await deleteMeetingAndStop(m.id);
   // every new id is listed before its record is written: a record that is not listed would be invisible
   await editMeetingIds((listed) => [...incoming.map((m) => m.id).filter((id) => !listed.includes(id)), ...listed]);
