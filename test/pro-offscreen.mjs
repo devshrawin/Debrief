@@ -66,7 +66,7 @@ globalThis.AudioContext = class {
 // every track ever handed out, to see that none is left running after a failed or stopped start
 let tracks = [];
 const fakeStream = () => {
-  const mine = [{ addEventListener() {}, readyState: 'live', muted: false, enabled: true, stop() { this.stopped = true; } }];
+  const mine = [{ heard: [], addEventListener(type, f) { if (type === 'ended') this.heard.push(f); }, readyState: 'live', muted: false, enabled: true, stop() { this.stopped = true; } }];
   tracks.push(...mine);
   return { getAudioTracks: () => mine, getVideoTracks: () => [], getTracks: () => mine };
 };
@@ -515,6 +515,58 @@ await test('stop with discard: the pending audio is dropped, nothing is transcri
   await new Promise((res) => setTimeout(res, 50));
   assert.equal(requests.length, 0, 'nothing was sent to the speech service');
   assert.equal(sent.filter((m) => m.type === 'segment' || m.type === 'stt-error').length, 0);
+});
+
+// ---- a source that goes away ----
+const fire = (t) => ((t.readyState = 'ended'), t.heard.forEach((f) => f()));
+const of = (type) => sent.filter((m) => m.type === type);
+const plain = getUserMedia;
+
+await test('the microphone track ending is reported once and the tab audio is still transcribed; our own Stop reports nothing', async () => {
+  settings = { ...gemini, captureMic: true };
+  answer = () => words(100);
+  const made = [];
+  getUserMedia = async () => (made.push(fakeStream()), made.at(-1));
+  try {
+    sent = [];
+    nodes = [];
+    assert.equal((await rpc({ type: 'start', streamId: 's', settings, meetingId: 'ml1' })).ok, true);
+    fire(made[1].getAudioTracks()[0]);
+    feed(nodes[0], 20, 0.1);
+    await rpc({ type: 'stop' });
+    assert.deepEqual(of('mic-lost'), [{ target: 'bg', type: 'mic-lost', meetingId: 'ml1' }]);
+    assert.ok(of('segment').length >= 1);
+    sent = [];
+    await rpc({ type: 'start', streamId: 's', settings, meetingId: 'ml2' });
+    await rpc({ type: 'stop' });
+    made[3].getAudioTracks()[0].heard.forEach((f) => f()); // a late event after Stop says nothing either
+    assert.equal(of('mic-lost').length, 0);
+  } finally {
+    getUserMedia = plain;
+  }
+});
+
+await test('a tab that closed while the start was still running stops the recording; a live tab does so only when it ends', async () => {
+  settings = gemini;
+  let tab;
+  getUserMedia = async () => (tab = fakeStream());
+  addModule = async () => fire(tab.getAudioTracks()[0]);
+  try {
+    sent = [];
+    await rpc({ type: 'start', streamId: 's', settings, meetingId: 'te1' });
+    assert.deepEqual(of('stop'), [{ target: 'bg', type: 'stop' }]);
+    await rpc({ type: 'stop' });
+    addModule = async () => {};
+    sent = [];
+    await rpc({ type: 'start', streamId: 's', settings, meetingId: 'te2' });
+    assert.equal(of('stop').length, 0);
+    fire(tab.getAudioTracks()[0]);
+    assert.equal(of('stop').length, 1);
+    await rpc({ type: 'stop' });
+  } finally {
+    addModule = async () => {};
+    getUserMedia = plain;
+  }
 });
 
 console.log(`\n${passed} passed`);

@@ -1,3 +1,4 @@
+import { chunkSecs } from './chunker.js';
 import { nearLimit, parseLimits, quotaCheck, nextQuotaReset, istClock } from './usage.js';
 import { isMeetingSite, platformHint } from './adapters/index.js';
 import { roomFor, modeHint, isMeetingUrl } from './room.js';
@@ -42,6 +43,7 @@ function whenOf(m) {
 }
 const openMinutes = (id) => chrome.tabs.create({ url: chrome.runtime.getURL(`mom.html?id=${id}`) });
 
+let loaded = {}; // the settings as read when the popup opened
 async function refresh() {
   const st = await getState();
   const recording = st.recording && !st.stopping;
@@ -68,7 +70,7 @@ async function refresh() {
   $('micStateT').textContent = wanted && !st.micOn ? 'Paused: you are muted in the call' : wanted ? (st.meetMuted === false ? 'Your voice goes into the transcript (unmuted in the call)' : st.meetMuted == null ? 'Your voice goes into the transcript (the mute button in the call was not found, so your mic is always on)' : 'Your voice goes into the transcript') : 'Your voice is ignored';
   $('micState').className = `hint ${!wanted ? 'off' : !st.micOn ? 'paused' : st.meetMuted == null ? 'unknown' : ''}`;
   show('micWarn', !!(recording && st.micError));
-  $('micWarn').textContent = st.micError ? `Only other participants are being recorded. ${st.micError}` : '';
+  $('micWarn').textContent = st.micError ? `${st.room ? 'Nothing is being recorded: a room is heard only through your microphone.' : 'Only other participants are being recorded.'} ${st.micError}` : '';
 
   const a = recording ? st.alert : null;
   show('alert', !!a);
@@ -94,7 +96,10 @@ async function refresh() {
     const errs = m?.counts.errors || 0;
     const info = $('segInfo');
     const spans = [pieces(n), `${errs} error${errs === 1 ? '' : 's'}`];
-    if (!n) spans.push('First one lands after about 2 to 3 min.');
+    if (!n) {
+      const { maxSec } = chunkSecs(loaded); // pieces differ by speech service and by the "fewer requests" choice
+      spans.push(`First one lands after about ${maxSec < 90 ? `${maxSec} seconds` : `${Math.ceil(maxSec / 60)} minutes`}.`);
+    }
     info.replaceChildren(...spans.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
     info.title = errs ? 'Failed chunks are kept and can be retried from the minutes page.' : '';
     if (st.stopping) $('finInfo').textContent = `${pieces(n)} so far. Then the minutes are written, about 30 s. You can close this popup.`;
@@ -370,6 +375,7 @@ for (const id of ['openSettings', 'openSettings1']) {
     $('keepToggle').setAttribute('aria-checked', String(on));
     await setSetting({ keepAudio: on });
   };
+  loaded = s;
   const ready = sttReady(s) && llmReady(s);
   show('setup', !ready);
   const needGemini = (s.sttProvider === 'gemini' || s.llmProvider === 'gemini') && !s.geminiKey;
@@ -391,9 +397,15 @@ for (const id of ['openSettings', 'openSettings1']) {
   syncOnline();
   addEventListener('online', syncOnline);
   addEventListener('offline', syncOnline);
-  const cmd = (await chrome.commands.getAll()).find((c) => c.name === 'toggle-recording');
-  $('shortcutHint').innerHTML = cmd?.shortcut
-    ? `Tell people you are recording. <kbd>${cmd.shortcut.split('+').join('</kbd>+<kbd>')}</kbd> also starts and stops, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> mutes your mic.`
+  const cmds = await chrome.commands.getAll(); // the keys as this computer and this person have them
+  const keys = (name) => {
+    const k = cmds.find((c) => c.name === name)?.shortcut;
+    return k ? `<kbd>${k.split('+').join('</kbd>+<kbd>')}</kbd>` : '';
+  };
+  const startKeys = keys('toggle-recording');
+  const micKeys = keys('toggle-mic');
+  $('shortcutHint').innerHTML = startKeys
+    ? `Tell people you are recording. ${startKeys} also starts and stops${micKeys ? `, ${micKeys} mutes your mic` : ''}.`
     : 'Tell people you are recording. Set a start/stop shortcut at chrome://extensions/shortcuts.';
   await refresh();
   usageWarning();

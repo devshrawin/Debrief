@@ -109,10 +109,10 @@ export class LiveStore {
 export function reduceState({ id, broadcast = null, rec = null, meta = null, prev = null } = {}) {
   const startedAt = broadcast?.startedAt ?? (rec?.meetingId === id ? rec.startedAt : null) ?? meta?.startedAt ?? prev?.startedAt ?? null;
   if (meta?.endedAt) return { phase: 'ended', startedAt, endedAt: meta.endedAt };
-  if (rec && rec.recording && rec.meetingId === id) return { phase: rec.paused ? 'paused' : 'recording', startedAt };
+  if (rec && rec.recording && rec.meetingId === id) return { phase: rec.stopping ? 'finishing' : rec.paused ? 'paused' : 'recording', startedAt };
   if (broadcast) {
     if (broadcast.recording === false) return { phase: 'ended', startedAt };
-    return { phase: broadcast.paused ? 'paused' : 'recording', startedAt };
+    return { phase: broadcast.stopping ? 'finishing' : broadcast.paused ? 'paused' : 'recording', startedAt };
   }
   // the background answered and this meeting is not what it records: it is over, even when no end time was stored
   if (rec && meta) return { phase: 'ended', startedAt };
@@ -123,6 +123,7 @@ export function reduceState({ id, broadcast = null, rec = null, meta = null, pre
 export function chipText(state, now = Date.now()) {
   if (state.phase === 'recording') return `Recording · ${Number.isFinite(state.startedAt) ? fmtTime((now - state.startedAt) / 1000) : '--:--'}`;
   if (state.phase === 'paused') return 'Paused';
+  if (state.phase === 'finishing') return 'Finishing transcription…';
   if (state.phase === 'ended') return 'Ended';
   return 'Status unknown';
 }

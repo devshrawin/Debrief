@@ -59,8 +59,8 @@ header.recbar .recdot { width: 10px; height: 10px; }
 #alert .body { flex: 1; font-size: 13px; line-height: 1.55; min-width: 0; overflow-wrap: anywhere; }
 #alert strong { display: block; }
 #alert a { font-weight: 700; color: inherit; }
-#alert .x { align-self: flex-start; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: inherit; border-radius: 8px; font-size: 18px; line-height: 1; cursor: pointer; }
-#alert .x:hover { background: rgba(0, 0, 0, .08); }
+#alert .x, #quotaWarn .x, #usageWarn .x { align-self: flex-start; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: inherit; border-radius: 8px; font-size: 18px; line-height: 1; cursor: pointer; box-shadow: none; flex: none; }
+#alert .x:hover, #quotaWarn .x:hover, #usageWarn .x:hover { background: rgba(0, 0, 0, .08); }
 
 .lv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: 13px; }
 .lv b { font-weight: 600; }

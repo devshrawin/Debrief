@@ -219,7 +219,8 @@ await test('live feed: segments and screen notes are broadcast; states on pause 
   assert.equal(typeof liveLog[0].item.startedAt, 'number');
   liveLog.length = 0;
   await send({ type: 'stop' }, OWN);
-  assert.deepEqual(liveLog.map((m) => [m.kind, m.meetingId, m.item.recording]), [['state', 'mt', false]]);
+  // first that it is finishing (the last pieces are being transcribed), then that it is over
+  assert.deepEqual(liveLog.map((m) => [m.kind, m.meetingId, m.item.recording, m.item.stopping]), [['state', 'mt', true, true], ['state', 'mt', false, false]]);
   // nobody is listening: the call is rejected, or throws at once
   for (const mode of ['reject', 'throw']) {
     liveMode = mode;
@@ -616,7 +617,7 @@ const BG = await import('../src/background.js'); // the same module the harness 
 const EXPOSURE = {
   start: false, stop: true, discard: true, 'window-fullscreen': true, mic: true, pause: true, 'mic-refresh': false, 'meet-mute': true, whoami: true, level: false,
   'meet-ended': true, 'mic-silent': false, 'learn-voices': false, 'job-run': false, 'job-hold': false, 'job-abort': false, 'offscreen-idle': false, notify: false, store: false,
-  dbg: false, segment: false, 'screen-note': false, 'live-state': false, 'notice-result': true, presenting: true, 'nudge-dismiss': true, 'set-nudge': true, 'stt-error': false,
+  'mic-lost': false, dbg: false, segment: false, 'screen-note': false, 'live-state': false, 'notice-result': true, presenting: true, 'nudge-dismiss': true, 'set-nudge': true, 'stt-error': false,
   gap: false, silence: false, usage: false, 'meet-snap': true, 'in-call': true, 'voice-seg': false, 'dismiss-alert': true, 'set-follow': true, 'webhook-post': false, 'pill-state': true,
 };
 const handlerNames = () => {

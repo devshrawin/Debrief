@@ -85,7 +85,7 @@ function syncState() {
   const starting = !$('startCard').classList.contains('hidden'); // the start card has its own Write button
   const empty = !meeting.mom && !busy && !genFail && !starting;
   $('failBox').classList.toggle('hidden', !genFail || busy);
-  $('failText').textContent = genFail ? `${genFail} Your transcript is safe.` : '';
+  $('failText').textContent = genFail ? `${genFail}${meeting.segments.length ? ' Your transcript is safe.' : ''}` : '';
   $('emptyBox').classList.toggle('hidden', !empty);
   $('mom').hidden = !meeting.mom && !busy;
   syncExports();
@@ -794,7 +794,8 @@ async function runGenerate({ reread = false, confirmed = false } = {}) {
     $('genStatus').textContent = 'Set up an LLM in Settings first.';
     return;
   }
-  if (!meeting.segments.length) {
+  // audio that failed to transcribe is retried by the job, so a meeting with only that still has something to do
+  if (!meeting.segments.length && !(await listPending(id)).length) {
     $('genStatus').textContent = 'Nothing to summarise: the transcript is empty.';
     return;
   }

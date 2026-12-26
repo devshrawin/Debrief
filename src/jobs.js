@@ -504,11 +504,15 @@ export function createJobRunner(deps = {}) {
       }
 
       // audio that failed during the meeting is transcribed first, so nothing is missing (a rewrite leaves it: that has its own button)
+      let retried = null;
       if (!meeting.mom && (await listPending(id)).length) {
         await setJob({ state: 'transcribing-retry' });
-        await retryPendingAudio({ id, meeting, settings, transcribeFn: d.transcribeFn });
+        retried = await retryPendingAudio({ id, meeting, settings, transcribeFn: d.transcribeFn });
       }
-      if (!meeting.segments.length) return await setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.' });
+      if (!meeting.segments.length) {
+        const error = retried?.left ? `The audio could not be transcribed yet (${retried.lastError}). It is kept on this computer. Try again when the connection or the key works.` : 'Nothing to summarise: the transcript is empty.';
+        return await setJob({ state: 'failed', error });
+      }
 
       // the 10 s "before the minutes are written" countdown; touching the minutes page holds it
       if (!force && !meeting.decided && !meeting.mom) {

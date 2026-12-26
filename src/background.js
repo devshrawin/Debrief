@@ -45,12 +45,21 @@ try {
   chrome.storage.local.get('limitsFixed').then(({ limitsFixed }) => (limitsFixed ? 0 : chrome.storage.local.remove('learnedLimits').then(() => chrome.storage.local.set({ limitsFixed: true }))), () => {});
 } catch {}
 const setBadge = (tabId, text, color) => {
-  if (hideRecIcon && text && text !== '!') text = '';
+  const hidden = hideRecIcon && text && text !== '!';
+  if (hidden) text = '';
   const t = tabId == null ? {} : { tabId };
   if (color) quiet(chrome.action.setBadgeBackgroundColor({ ...t, color }));
-  quiet(chrome.action.setBadgeText({ ...t, text }));
+  // clearing a tab's badge means no text at all: '' would pin an empty badge there and hide the global REC
+  quiet(chrome.action.setBadgeText(tabId != null && !text && !hidden ? t : { ...t, text }));
 };
-const setTip = (tabId, title) => quiet(chrome.action.setTitle(tabId == null ? { title } : { tabId, title }));
+// Tabs that have a tooltip of their own: the global one does not show there, so it is written to them too.
+const tipTabs = new Set();
+const setTip = (tabId, title) => {
+  if (tabId != null) tipTabs.add(tabId);
+  return quiet(chrome.action.setTitle(tabId == null ? { title } : { tabId, title }));
+};
+// every place the recording tooltip belongs; a tab showing "a call is on" keeps saying so
+const tipPlaces = (tabId) => [...new Set([null, tabId, ...tipTabs])].filter((t) => !glowTabs.has(t));
 
 // Call-on glow: the icon image alternates between plain and glow every 600 ms (static under reduced motion
 // cannot be detected in a service worker, so it stays gentle: a halo, no movement). One shared interval, started
@@ -103,10 +112,8 @@ function paintRec() {
   if (!rec) return;
   const bad = rec.attention;
   const tip = bad ? TIP_ATTN : `${rec.paused ? 'Paused' : 'Recording'} · ${fmtElapsed(Date.now() - rec.startedAt)}`;
-  for (const t of [null, rec.tabId]) {
-    setBadge(t, bad ? '!' : rec.paused ? 'II' : 'REC', bad ? '#1d1f24' : rec.paused ? '#c25a00' : '#c8281c');
-    setTip(t, tip);
-  }
+  for (const t of [null, rec.tabId]) setBadge(t, bad ? '!' : rec.paused ? 'II' : 'REC', bad ? '#1d1f24' : rec.paused ? '#c25a00' : '#c8281c');
+  for (const t of tipPlaces(rec.tabId)) setTip(t, tip);
 }
 function showRec(tabId, startedAt, attention = false) {
   stopGlow(tabId); // the glow ends the moment recording starts
@@ -124,10 +131,8 @@ function hideRec(tabId) {
   clearInterval(recTimer);
   recTimer = null;
   rec = null;
-  for (const t of [null, tabId]) {
-    setBadge(t, '');
-    setTip(t, TIP_IDLE);
-  }
+  for (const t of [null, tabId]) setBadge(t, '');
+  for (const t of tipPlaces(tabId)) setTip(t, TIP_IDLE);
 }
 // After a service-worker restart in the middle of a recording, put the REC indicator back.
 getState().then((st) => {
@@ -166,7 +171,7 @@ function broadcast(meetingId, kind, item) {
     Promise.resolve(chrome.runtime.sendMessage({ target: 'live', type: 'live', meetingId, kind, item })).catch(() => {});
   } catch {}
 }
-const liveState = (st) => ({ recording: !!st.recording, paused: !!st.paused, startedAt: st.startedAt ?? null });
+const liveState = (st) => ({ recording: !!st.recording, paused: !!st.paused, stopping: !!st.stopping, startedAt: st.startedAt ?? null });
 
 // The keyboard shortcut for "record", as the browser has it now (the user may have changed it); asked at most once a minute.
 let shortcutCache = { at: 0, text: 'Alt+Shift+M' };
@@ -377,14 +382,48 @@ let starting = false;
 let startDone = null; // settles when the start in progress has finished: a Stop pressed meanwhile waits for it
 // When the worker wakes: a recorder left running without a state is stopped (a little later, so a start that woke the worker is not mistaken for one).
 setTimeout(() => {
-  reconcileOffscreen().catch(() => {});
+  const reconciled = reconcileOffscreen().catch(() => {});
   // a stop that was cut off when the worker died: finished here, so it never blocks the next start
   (async () => {
     const st = await getState();
     if (!st.recording || starting || stopping) return;
     if (st.stopping) await stop({ background: true });
-  })().catch(() => {});
+  })()
+    .catch(() => {})
+    .then(() => reconciled)
+    .then(endInterrupted)
+    .catch(() => {});
 }, 3000)?.unref?.();
+// A browser crash, a restart or an extension reload takes the recorder and its state with it: the meeting would read "still
+// being recorded" for ever. It is ended at the last moment something was heard or seen; a recent one also gets its minutes.
+const INTERRUPTED_MINUTES_MS = 24 * 3600 * 1000; // older ones only get their end time: no emails out of the blue
+async function endInterrupted() {
+  if (starting || stopping) return;
+  const st = await getState();
+  const { meetingIds = [] } = await chrome.storage.local.get('meetingIds');
+  const rows = await listMeetingMetas({ ids: meetingIds.slice(0, 30), counts: ['segments'] });
+  for (const row of rows) {
+    if (!row || row.endedAt || !Number.isFinite(row.startedAt) || (st.recording && st.meetingId === row.id)) continue;
+    const m = await getMeeting(row.id);
+    if (!m) continue;
+    const seen = [
+      ...(m.segments || []).map((s) => (s.c ?? s.t) + (s.dur || 0)),
+      ...Object.values(m.presence || {}).map((v) => v?.[1]),
+      ...(m.pauses || []).map((p) => p.to ?? p.from),
+    ];
+    const sec = seen.filter(Number.isFinite).reduce((a, b) => Math.max(a, b), 0);
+    const now = await getState();
+    if (starting || stopping || (now.recording && now.meetingId === row.id)) continue;
+    await updateMeetingMeta(row.id, (x) => {
+      x.endedAt = row.startedAt + Math.round(Math.max(1, sec) * 1000);
+      const open = (x.pauses || []).at(-1);
+      if (open && open.to == null) open.to = Math.round(sec);
+    });
+    await note(row.id, 'recording was interrupted (the browser or the extension stopped): ended here, minutes written from what was heard');
+    if (!m.mom && !m.job && Date.now() - row.startedAt < INTERRUPTED_MINUTES_MS) await startJob(row.id);
+  }
+}
+
 async function start(msg) {
   // The popup button and the keyboard shortcut can both fire while the microphone prompt is open.
   if (starting) return { ok: false, error: 'A recording is already starting.' };
@@ -420,12 +459,24 @@ async function startInner(msg) {
     stt: settings.sttProvider,
   });
 
-  let r;
-  try {
-    await ensureOffscreen();
-    r = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId: msg.streamId, settings: { ...settings, roomMode: room, captureMic: settings.captureMic || room }, meetingId: id }).catch((e) => ({ ok: false, error: e.message }));
-  } catch (e) {
-    r = { ok: false, error: e.message };
+  const startRecorder = async (streamId, screenNotes) => {
+    try {
+      await ensureOffscreen();
+      return await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId, settings: { ...settings, screenNotes, roomMode: room, captureMic: settings.captureMic || room }, meetingId: id });
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  };
+  let r = await startRecorder(msg.streamId, settings.screenNotes);
+  if (!r?.ok && settings.screenNotes) {
+    // sound must never be lost because of the picture: once more without it, with a new stream id (the first one is used up)
+    try {
+      const again = await startRecorder(await chrome.tabCapture.getMediaStreamId({ targetTabId: msg.tabId }), false);
+      if (again?.ok) {
+        r = again;
+        await note(id, 'screen notes: could not capture the tab picture');
+      }
+    } catch {}
   }
   if (!r?.ok) {
     await closeOffscreen({ failedStart: true }).catch(() => {});
@@ -444,6 +495,8 @@ async function startInner(msg) {
   // A tab-specific badge (the Meet reminder) would hide the global one on that tab, so showRec sets both.
   showRec(msg.tabId, t0);
   broadcast(id, 'state', liveState({ recording: true, startedAt: rec.startedAt }));
+  // in a room the microphone is the meeting: said here too, so a start from the keyboard shortcut is warned as well
+  if (room && !r.mic) raiseAlert(id, 'ROOM_NO_MIC').catch(() => {});
   return { ok: true };
 }
 
@@ -544,11 +597,16 @@ function stop(opts = {}) {
   stopping ||= (async () => {
     if (starting && startDone) await startDone; // Stop during a start (the voice model loading, the mic prompt): it would find nothing recording yet and be dropped
     let st;
+    let stoppedAt; // when Stop was asked for: the meeting ends there, not after the last pieces are transcribed
     await mutateState((cur) => {
       st = cur;
-      return cur.recording && !cur.stopping ? { ...cur, stopping: true } : null;
+      stoppedAt = cur.stoppedAt; // a stop finished after a worker restart keeps its first time
+      if (!cur.recording || cur.stopping) return null;
+      stoppedAt = Date.now();
+      return { ...cur, stopping: true, stoppedAt };
     });
     if (!st?.recording) return { ok: true };
+    if (!opts.discard) broadcast(st.meetingId, 'state', liveState({ ...st, stopping: true }));
     try {
       await chrome.runtime.sendMessage({ target: 'offscreen', type: 'stop', discard: !!opts.discard }); // discard: the recorder drops its kept audio and queued pieces at once instead of finishing them
     } catch {}
@@ -561,12 +619,12 @@ function stop(opts = {}) {
       await deleteMeeting(st.meetingId).catch(() => {});
       await mutateState(() => ({ recording: false }));
       hideRec(st.tabId);
-      broadcast(st.meetingId, 'state', liveState({ startedAt: st.startedAt }));
+      broadcast(st.meetingId, 'state', { ...liveState({ startedAt: st.startedAt }), discarded: true });
       return { ok: true, discarded: true };
     }
     await endPresence(st.meetingId).catch(() => {});
     await updateMeetingMeta(st.meetingId, (m) => {
-      m.endedAt = Date.now();
+      m.endedAt = stoppedAt || Date.now();
       const open = (m.pauses || []).at(-1); // stopped while paused: the pause ends with the meeting
       if (open && open.to == null) open.to = Math.round((m.endedAt - st.startedAt) / 1000); // the same origin setPaused used (the recorder's clock)
     });
@@ -671,6 +729,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return { ok: true };
     },
     'mic-silent': () => raiseAlert(msg.meetingId, 'MIC_SILENT'),
+    'mic-lost': async () => {
+      if (starting && startDone) await startDone; // or the start would write mic:true over this
+      let lost = null;
+      await mutateState((st) => {
+        if (!st.recording || st.stopping || st.meetingId !== msg.meetingId) return null;
+        lost = st;
+        return { ...st, mic: false, micOn: false, micError: 'Your microphone was disconnected. Reconnect it, then stop and start the recording.' };
+      });
+      if (lost) notify('debrief-mic', { title: 'Debrief: your microphone was disconnected', message: lost.room ? 'Nothing is being recorded now. Reconnect it, then stop and start the recording.' : 'The call is still recorded, but not your voice.', priority: 2 });
+      return { ok: true };
+    },
     // the minutes page asks for this when voice learning left no trace for a meeting that has voice pieces
     'learn-voices': () => learnVoices(msg.id),
     'job-run': () => jobCommand('job-run', { id: msg.id, force: !!msg.force, reread: !!msg.reread }),
@@ -983,6 +1052,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   glowTabs.delete(tabId);
+  tipTabs.delete(tabId);
   endGlowTimer();
   const st = await getState();
   if (st.recording && st.tabId === tabId) stop();

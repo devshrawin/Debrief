@@ -122,7 +122,7 @@ export function verdict(r) {
 // text or none counts as a described frame; an error leaves the picture unseen so the same one is tried again at a later look,
 // after a wait that doubles (30 s ... 5 min) and does not count toward any cut-off.
 export class ScreenWatcher {
-  constructor({ video, everySec = 30, onFrame, now = Date.now, budgetOk = async () => true, onGiveUp = () => {}, makeCanvas, setTimer = setInterval, clearTimer = clearInterval, gate = new ScreenGate() }) {
+  constructor({ video, everySec = 30, onFrame, now = Date.now, budgetOk = async () => true, onGiveUp = () => {}, makeCanvas, setTimer = (f, ms) => setInterval(f, ms), clearTimer = (t) => clearInterval(t), gate = new ScreenGate() }) {
     Object.assign(this, { video, onFrame, now, budgetOk, onGiveUp, setTimer, clearTimer, gate });
     this.everySec = Math.max(5, Number(everySec) || 30);
     this.makeCanvas = makeCanvas || defaultCanvas;

@@ -467,7 +467,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     silentMsg.classList.toggle('hidden', !!fresh && !isPaused);
     const alert = rec.alert;
     warnChip.classList.toggle('show', !!alert);
-    warnChip.textContent = alert?.kind === 'key' ? 'API key' : 'Limit';
+    warnChip.textContent = alert?.kind === 'key' ? 'API key' : alert?.kind === 'mic' ? 'Mic' : 'Limit';
 
     const wanted = rec.micWanted ?? rec.micOn;
     const paused = wanted && !rec.micOn;
@@ -519,7 +519,9 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     else if (!wanted) panel.append(meter('Your mic', null, 'Ignored'));
     else panel.append(meter('Your mic', fresh ? lv.mic : null));
     const line = !rec.mic
-      ? "Debrief can't reach your microphone. The call is still recorded."
+      ? rec.room
+        ? "Debrief can't reach your microphone, so nothing in the room is being recorded."
+        : "Debrief can't reach your microphone. The call is still recorded."
       : paused
         ? 'Only the call is being recorded. Your mic comes back when you unmute.'
         : wanted
@@ -633,19 +635,25 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
 
   // Who is in the call and who is speaking, sampled once per second but only sent when it changes.
   let lastPeople = '';
+  let lastPeopleAt = 0;
   let lastCaps = new Map();
   let captionTries = 0;
   let sampledFor = null; // the recording the three above belong to
   function sampleMeeting() {
     if (!S.rec.recording || S.rec.stopping || S.rec.tabId !== myTab || !app.hasPeople) return;
-    if (sampledFor !== S.rec.meetingId) [sampledFor, lastPeople, lastCaps, captionTries] = [S.rec.meetingId, '', new Map(), 0];
+    if (sampledFor !== S.rec.meetingId) {
+      [sampledFor, lastPeople, lastCaps, captionTries] = [S.rec.meetingId, '', new Map(), 0];
+      lastPeopleAt = 0;
+    }
     const mode = S.captionMode || 'read';
     const t = Math.max(0, (Date.now() - S.rec.startedAt) / 1000);
     const people = app.readParticipants(document);
     const key = people.join('|');
     const payload = {};
-    if (key !== lastPeople) {
+    // sent on every change, and again every 15 s: the worker moves "last seen" only when a list arrives
+    if (key !== lastPeople || (people.length && t - lastPeopleAt >= 15)) {
       lastPeople = key;
+      lastPeopleAt = t;
       payload.names = people;
     }
     if (mode !== 'off') {

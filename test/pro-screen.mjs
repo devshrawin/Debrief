@@ -256,6 +256,27 @@ await test('watcher: many failures never disable it for the recording (no cut-of
   assert.equal(w.gate.noneRun, 1);
 });
 
+await test('watcher: the default timers are called the way a browser allows (no other object as `this`)', () => {
+  const real = { set: globalThis.setInterval, clear: globalThis.clearInterval };
+  let cleared = 0;
+  const strict = (f) =>
+    function (...a) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return f(...a);
+    };
+  globalThis.setInterval = strict(() => 5);
+  globalThis.clearInterval = strict(() => cleared++);
+  try {
+    const w = new S.ScreenWatcher({ video: video(), makeCanvas: () => null, onFrame: async () => ({ none: true }) });
+    w.start();
+    w.stop();
+    assert.equal(cleared, 1);
+  } finally {
+    globalThis.setInterval = real.set;
+    globalThis.clearInterval = real.clear;
+  }
+});
+
 await test('watcher: a legacy string answer still works (text or empty = none)', () => {
   assert.deepEqual([S.verdict('x').kind, S.verdict('').kind, S.verdict({ text: 'a' }).kind, S.verdict({ none: true }).kind, S.verdict({ error: 'e', retryable: false }), S.verdict(undefined).kind], ['text', 'none', 'text', 'none', { kind: 'error', retryable: false }, 'unknown']);
 });
@@ -435,6 +456,11 @@ const mkStream = (audio, vid) => {
 };
 let gum = async (c) => mkStream(!!c.audio, !!c.video);
 Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: { getUserMedia: (c) => (calls.push(c), gum(c)) } }, configurable: true });
+globalThis.MediaStream = class {
+  constructor(tracks) {
+    Object.assign(this, { getAudioTracks: () => tracks.filter((t) => t.kind === 'audio'), getVideoTracks: () => tracks.filter((t) => t.kind === 'video'), getTracks: () => tracks });
+  }
+};
 let video$ = null;
 globalThis.document = { createElement: () => (video$ = { videoWidth: 1280, videoHeight: 720, muted: false, srcObject: 'x', play: () => Promise.resolve() }) };
 let pixels = left(16, 16);
@@ -522,35 +548,48 @@ await test('screen notes off: the tab is asked for audio once, exactly as before
   assert.equal(video$, null);
 });
 
-await test('screen notes on: audio first as always, then the picture in its own call at 1 frame/s', async () => {
-  const r = await record({ ...baseSettings, screenNotes: true }, async (n) => feed(n, 3, 0.1));
-  assert.equal(r.ok, true);
-  assert.deepEqual(calls, [AUDIO_ONLY, { audio: false, video: VIDEO }]);
-  assert.ok(!dbg().some((d) => /could not capture/.test(d)));
-});
-
-await test('screen notes on, second call refused: one combined audio+video call supplies the picture, audio is the first stream', async () => {
-  let n = 0;
-  gum = async (c) => {
-    if (++n === 2) throw new Error('already in use');
+// Chrome lets a tab's stream id be used once: the fake refuses a second use, as the browser does
+const once = () => {
+  const used = new Set();
+  return async (c) => {
+    const id = c.audio?.mandatory?.chromeMediaSourceId || c.video?.mandatory?.chromeMediaSourceId;
+    if (used.has(id)) throw new Error('Error starting tab capture');
+    used.add(id);
     return mkStream(!!c.audio, !!c.video);
   };
+};
+const plainGum = gum;
+const BOTH = { audio: AUDIO_ONLY.audio, video: VIDEO };
+
+await test('screen notes on: exactly one call, for sound and picture together', async () => {
+  gum = once();
   try {
-    const r = await record({ ...baseSettings, screenNotes: true }, async (nd) => feed(nd, 3, 0.1));
+    const r = await record({ ...baseSettings, screenNotes: true }, async (n) => feed(n, 3, 0.1));
     assert.equal(r.ok, true);
-    assert.equal(calls.length, 3);
-    assert.deepEqual(calls[2], { audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: 'sid' } }, video: VIDEO });
+    assert.deepEqual(calls, [BOTH]);
+    assert.ok(video$, 'the picture is being sampled');
     assert.ok(!dbg().some((d) => /could not capture/.test(d)));
   } finally {
-    gum = async (c) => mkStream(!!c.audio, !!c.video);
+    gum = plainGum;
   }
 });
 
-await test('screen notes on, no picture available: one note, and audio carries on and is transcribed', async () => {
+await test('screen notes on, the combined call refused: the start fails, so the worker can try again for sound only', async () => {
   gum = async (c) => {
     if (c.video) throw new Error('no video');
     return mkStream(true, false);
   };
+  try {
+    const r = await record({ ...baseSettings, screenNotes: true });
+    assert.equal(r.ok, false);
+    assert.equal(calls.length, 1);
+  } finally {
+    gum = plainGum;
+  }
+});
+
+await test('screen notes on, no picture track: one note, and audio carries on and is transcribed', async () => {
+  gum = async () => mkStream(true, false);
   try {
     const r = await record({ ...baseSettings, screenNotes: true }, async (nd) => feed(nd, 20, 0.1));
     assert.equal(r.ok, true);
@@ -558,7 +597,7 @@ await test('screen notes on, no picture available: one note, and audio carries o
     assert.ok(sttRequests >= 1);
     assert.equal(sent.filter((m) => m.type === 'segment').length >= 1, true);
   } finally {
-    gum = async (c) => mkStream(!!c.audio, !!c.video);
+    gum = plainGum;
   }
 });
 

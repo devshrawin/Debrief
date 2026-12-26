@@ -247,7 +247,7 @@ await test('the amber call dot follows the page and is left alone while recordin
   await send({ type: 'in-call', on: true, site: 'Zoom (web client)' }, page(5));
   assert.equal(state.badge[5], '●');
   await send({ type: 'in-call', on: false }, page(5));
-  assert.equal(state.badge[5], '');
+  assert.equal(state.badge[5], undefined);
   live({ tabId: 5 });
   state.badge[5] = 'REC';
   await send({ type: 'in-call', on: true, site: 'Zoom' }, page(5));
@@ -265,7 +265,7 @@ await test('toolbar: call-on glows by swapping the icon, tooltip is the artboard
   await send({ type: 'in-call', on: false }, page(5));
   assert.equal(state.icon[5], 'icons/icon16.png');
   assert.equal(state.title[5], 'Debrief');
-  assert.equal(state.badge[5], '');
+  assert.equal(state.badge[5], undefined);
   state.icon[5] = 'untouched';
   await wait(1300);
   assert.equal(state.icon[5], 'untouched', 'no timer is left running after the last glow stops');
@@ -302,7 +302,7 @@ await test('toolbar: recording ends the glow, shows REC with a live tooltip, ! o
   await send({ type: 'segment', meetingId, seg: { t: 5, src: 'others', text: 'ok' } }, OFFSCREEN);
   assert.equal(state.badge[7], 'REC', 'attention clears when transcription resumes');
   await send({ type: 'stop' }, OWN);
-  assert.equal(state.badge[7], '');
+  assert.equal(state.badge[7], undefined);
   assert.equal(state.badge.g, '');
   assert.equal(state.title[7], 'Debrief');
 });
@@ -471,6 +471,104 @@ await test('a start that cannot even create the document fails cleanly too', asy
   assert.equal(r.ok, false);
   assert.match(r.error, /no document/);
   assert.deepEqual(state.mem.local.meetingIds || [], []);
+});
+
+await test('screen notes: a start that fails with the picture is tried once more for sound only, with a new stream id', async () => {
+  state.mem.local.settings = { screenNotes: true };
+  const real = chrome.runtime.sendMessage;
+  const starts = [];
+  chrome.runtime.sendMessage = async (m) => (m.target === 'offscreen' && m.type === 'start' ? (starts.push([m.streamId, m.settings.screenNotes]), m.settings.screenNotes ? { ok: false, error: 'Error starting tab capture' } : { ok: true, mic: true }) : real(m));
+  try {
+    assert.deepEqual(await send({ type: 'start', streamId: 'first', tabId: 7, title: 'T', url: 'https://meet.google.com/abc-defg-hij' }, OWN), { ok: true });
+    assert.deepEqual(starts, [['first', true], ['sid', false]]);
+    assert.match((await stored(state.mem.session.rec.meetingId)).debug.join(' '), /screen notes: could not capture the tab picture/);
+    await send({ type: 'discard' }, OWN);
+  } finally {
+    chrome.runtime.sendMessage = real;
+  }
+});
+
+await test('attendance: a later list with the same name moves "last seen"', async () => {
+  live();
+  for (const t of [1, 1800]) await send({ type: 'meet-snap', t, names: ['Priya Nair'] }, page(7));
+  await send({ type: 'stop' }, OWN);
+  assert.deepEqual((await stored('mt')).presence, { 'Priya Nair': [1, 1800, 2] });
+});
+
+await test('a lost microphone is said in the state and a notification; another meeting or a page script changes nothing', async () => {
+  live();
+  state.notes.length = 0;
+  await send({ type: 'mic-lost', meetingId: 'other' }, OFFSCREEN);
+  await send({ type: 'mic-lost', meetingId: 'mt' }, page(7));
+  assert.equal(state.mem.session.rec.mic, true);
+  assert.equal(state.notes.length, 0);
+  await send({ type: 'mic-lost', meetingId: 'mt' }, OFFSCREEN);
+  const r = state.mem.session.rec;
+  assert.deepEqual([r.mic, r.micOn, r.recording], [false, false, true]);
+  assert.match(r.micError, /disconnected/);
+  assert.equal(state.notes.length, 1);
+  assert.match(state.notes[0].message, /not your voice/);
+});
+
+await test('a room start without the microphone raises an alert; an online one does not', async () => {
+  const real = chrome.runtime.sendMessage;
+  chrome.runtime.sendMessage = async (m) => (m.target === 'offscreen' && m.type === 'start' ? { ok: true, mic: false, micError: 'x' } : real(m));
+  try {
+    for (const room of [true, false]) {
+      state.notes.length = 0;
+      await send({ type: 'start', streamId: 's', tabId: 7, title: 'T', url: 'https://example.com/', room }, OWN);
+      await wait(30);
+      assert.equal(state.mem.session.rec.alert?.kind, room ? 'mic' : undefined);
+      assert.equal(state.notes.length, room ? 1 : 0);
+      if (room) assert.equal(state.badge[7], '!');
+      await send({ type: 'discard' }, OWN);
+    }
+  } finally {
+    chrome.runtime.sendMessage = real;
+  }
+});
+
+await test('toolbar: a tab where a call ended keeps no empty badge of its own, and its tooltip says Recording', async () => {
+  await send({ type: 'in-call', on: true }, page(5));
+  await send({ type: 'in-call', on: false }, page(5));
+  await send({ type: 'start', streamId: 's', tabId: 7, title: 'T', url: 'https://meet.google.com/abc-defg-hij' }, OWN);
+  assert.equal(state.badge.g, 'REC');
+  assert.ok(!(5 in state.badge), 'tab 5 falls back to the global badge');
+  assert.match(state.title[5], /^Recording/);
+  await send({ type: 'discard' }, OWN);
+  assert.equal(state.title[5], 'Debrief');
+  state.mem.local.settings = { hideRecIcon: true };
+  for (const fn of globalThis.__changed) fn({ settings: { newValue: { hideRecIcon: true } } }, 'local');
+  await send({ type: 'start', streamId: 's', tabId: 7, title: 'T', url: 'https://meet.google.com/abc-defg-hij' }, OWN);
+  assert.ok(Object.values(state.badge).every((b) => !b), JSON.stringify(state.badge));
+  await send({ type: 'discard' }, OWN);
+  for (const fn of globalThis.__changed) fn({ settings: { newValue: {} } }, 'local');
+});
+
+await test('the meeting ends when Stop is pressed, not when the last pieces are done; discard says so to the live page', async () => {
+  const real = chrome.runtime.sendMessage;
+  const pushed = [];
+  chrome.runtime.sendMessage = async (m) => {
+    if (m.target === 'live' && m.kind === 'state') pushed.push(m.item);
+    if (m.target === 'offscreen' && m.type === 'stop') await wait(300);
+    return real(m);
+  };
+  try {
+    live();
+    const at = Date.now();
+    await send({ type: 'stop' }, OWN);
+    assert.ok(Math.abs((await stored('mt')).endedAt - at) < 50, String((await stored('mt')).endedAt - at));
+    assert.equal(pushed[0].stopping, true);
+    assert.equal(pushed.at(-1).recording, false);
+    live({ stopping: true, stoppedAt: at - 9000 }); // a worker restarted in the middle of a stop
+    await send({ type: 'stop' }, OWN);
+    assert.equal((await stored('mt')).endedAt, at - 9000);
+    live();
+    await send({ type: 'discard' }, OWN);
+    assert.equal(pushed.at(-1).discarded, true);
+  } finally {
+    chrome.runtime.sendMessage = real;
+  }
 });
 
 await test('one start time: the recorder\'s sample-clock origin is the meeting start, the state start and the base of the pauses', async () => {

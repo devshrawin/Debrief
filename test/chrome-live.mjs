@@ -258,6 +258,26 @@ try {
   check('"Summarise so far" waits until there is enough to summarise', await w.evaluate(`document.getElementById('sumGo').disabled`));
   files.push(await shot(w, 'live-waiting', { width: 1280, dark: true }));
 
+  // after Stop, discard and delete
+  const meetingLv4 = `{ 'meeting:lv4': { id: 'lv4', title: 'To go', startedAt: Date.now() - 60000, segments: [{ t: 3, src: 'others', text: 'SECRET line that should not stay.' }], errors: [] }, meetingIds: ['lv4', 'lv1', 'lv2'] }`;
+  const rec4 = (extra = '') => `chrome.storage.session.set({ rec: { recording: true, meetingId: 'lv4', tabId: 1, startedAt: Date.now() - 60000, mic: true, micOn: true, micWanted: true ${extra} } })`;
+  await opts.evaluate(`chrome.storage.local.set(${meetingLv4})`);
+  await opts.evaluate(rec4(', stopping: true'));
+  const q = await openPage(`chrome-extension://${id}/live.html?id=lv4`, 2500);
+  check('while the last pieces are transcribed the chip says so, not "Recording", and there is no "Open minutes"', await q.evaluate(`document.getElementById('chipText').textContent === 'Finishing transcription…' && !document.getElementById('chip').classList.contains('rec') && document.getElementById('minutesLink').classList.contains('hidden')`), await q.evaluate(`document.getElementById('chipText').textContent`));
+  const goneState = `JSON.stringify([document.querySelectorAll('.transcript-line').length, document.getElementById('minutesLink').classList.contains('hidden'), document.getElementById('chipText').textContent, document.getElementById('empty')?.textContent, document.getElementById('sumGo').disabled])`;
+  await bcast({ meetingId: 'lv4', kind: 'state', item: { recording: false, discarded: true } });
+  await sleep(500);
+  const discarded = JSON.parse(await q.evaluate(goneState));
+  check('a discard takes the transcript off the page and offers no minutes', discarded[0] === 0 && discarded[1] && discarded[2] === 'Deleted' && /discarded/.test(discarded[3]) && discarded[4], JSON.stringify(discarded));
+  await opts.evaluate(rec4());
+  const d = await openPage(`chrome-extension://${id}/live.html?id=lv4`, 2500);
+  await opts.evaluate(`chrome.storage.local.remove('meeting:lv4')`);
+  await until(() => d.evaluate(`document.getElementById('chipText').textContent === 'Deleted'`), 9000);
+  const deleted = JSON.parse(await d.evaluate(goneState));
+  check('a meeting deleted elsewhere is taken off the page at the next look', deleted[0] === 0 && deleted[1] && /was deleted/.test(deleted[3]), JSON.stringify(deleted));
+  await opts.evaluate(`chrome.storage.session.remove('rec')`);
+
   check('no errors on any page', errors.length === 0, errors.slice(0, 3).join(' | '));
   console.log('screenshots:\n' + files.join('\n'));
 } catch (e) {

@@ -343,4 +343,27 @@ await test('webhook: a slow webhook does not hold up the email', async () => {
   assert.deepEqual(order, ['hook-start', 'mail', 'hook-end']);
 });
 
+await test('nothing but failed audio: the job says it is kept, and a later run transcribes it and writes the minutes', async () => {
+  seed({ segments: [] });
+  const { savePending, listPending } = await import('../src/audiostore.js');
+  await savePending({ meetingId: 'm1', src: 'others', t: 0, wav: new Blob([new Uint8Array(44 + 32000)]), error: 'Failed to fetch' });
+  calls = 0;
+  const down = runner({ transcribeFn: async () => { throw new Error('Failed to fetch'); } });
+  down.run('m1', { force: true });
+  await down.whenIdle();
+  let m = await getMeeting('m1');
+  assert.equal(m.job.state, 'failed');
+  assert.match(m.job.error, /could not be transcribed yet \(Failed to fetch\)/);
+  assert.equal((await listPending('m1')).length, 1);
+  assert.equal(calls, 0);
+  const up = runner({ transcribeFn: async () => 'We agreed to ship on Friday.' });
+  up.run('m1', { force: true });
+  await up.whenIdle();
+  m = await getMeeting('m1');
+  assert.equal(m.job.state, 'done');
+  assert.deepEqual(m.segments.map((x) => [x.text, x.recovered]), [['We agreed to ship on Friday.', true]]);
+  assert.match(m.mom, /Ship on Friday/);
+  assert.equal((await listPending('m1')).length, 0);
+});
+
 console.log(`\n${passed} passed`);
