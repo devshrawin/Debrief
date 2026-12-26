@@ -950,15 +950,18 @@ async function retryPending() {
   if (retrying) return 0;
   retrying = true;
   $('retry').setAttribute('aria-disabled', 'true');
-  const r = await retryPendingAudio({
-    id, meeting, settings,
-    onProgress: (done, total) => ($('pendingText').textContent = `Transcribing ${total} audio piece${total > 1 ? 's' : ''} that failed during the meeting… (${done}/${total})`),
-  });
-  renderTranscript();
-  renderPending(r.pending, r.lastError);
-  $('retry').removeAttribute('aria-disabled');
-  retrying = false;
-  return r.left;
+  try {
+    const r = await retryPendingAudio({
+      id, meeting, settings,
+      onProgress: (done, total) => ($('pendingText').textContent = `Transcribing ${total} audio piece${total > 1 ? 's' : ''} that failed during the meeting… (${done}/${total})`),
+    });
+    renderTranscript();
+    renderPending(r.pending, r.lastError);
+    return r.left;
+  } finally {
+    $('retry').removeAttribute('aria-disabled');
+    retrying = false;
+  }
 }
 
 function renderPending(pending, lastError) {

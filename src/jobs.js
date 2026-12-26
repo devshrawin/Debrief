@@ -125,7 +125,17 @@ export function ensureAttendees(meeting, settings, cache) {
 }
 
 // Re-transcribes audio chunks that failed during the meeting. Returns how many are still failing.
-export async function retryPendingAudio({ id, meeting, settings, onProgress = () => {}, transcribeFn = transcribe }) {
+// One at a time per meeting (the job and the minutes page, or two tabs, would send and store the same pieces twice).
+export async function retryPendingAudio(opts) {
+  const run = () => retryLocked(opts);
+  return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(`debrief-retry-${opts.id}`, run) : run();
+}
+
+async function retryLocked({ id, meeting, settings, onProgress = () => {}, transcribeFn = transcribe }) {
+  // lines another holder of the lock stored since this copy was read belong in it too, or the minutes miss them
+  const key = (s) => `${s.t}|${s.src}|${s.text}`;
+  const have = new Set(meeting.segments.map(key));
+  meeting.segments.push(...((await IO.getMeeting(id))?.segments || []).filter((s) => s.recovered && !have.has(key(s))));
   let pending = await listPending(id);
   let lastError = null;
   let done = 0;
