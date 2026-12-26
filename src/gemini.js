@@ -72,10 +72,6 @@ const keyCount = new Map(); // "model|key position" -> requests made with that k
 const keyId = (model, pos) => `${model}|${pos}`;
 export const keyCoolingNow = (model, pos, now = Date.now()) => (keyCool.get(keyId(model, pos)) || 0) > now;
 export const keyUsage = () => Object.fromEntries(keyCount);
-export const resetKeyState = () => {
-  keyCool.clear();
-  keyCount.clear();
-};
 
 // A piece may spend only so many requests (keys x models x request-shape steps would otherwise multiply into dozens of
 // full-audio uploads). The budget is an { left } object the caller puts on settings._attempts.

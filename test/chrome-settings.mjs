@@ -4,7 +4,7 @@
 // A copy of the extension that already holds 127.0.0.1 is loaded, so the permission prompt resolves at once.
 // Usage: node test/chrome-settings.mjs   (SHOTS=<dir> also writes full-page screenshots, light and dark, at 1280 and 420 px)
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

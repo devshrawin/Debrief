@@ -3,12 +3,11 @@ import { cleanTranscript, makeDeduper, isLegacyCapture } from './sttclean.js';
 import { renderMinutesHtml, isTemplateMd, setOrg, parseDirectory } from './orgtemplate.js';
 import { mountAsk } from './askui.js';
 import { fmtDay } from './datefmt.js';
-import { attributeMixed } from './mixer.js';
 import { mountEditor } from './mdedit.js';
 import { modal } from './modal.js';
 import { stripReview } from './actions.js';
 import { getSettings, setSetting, getVoices, saveVoices, llmReady, getEmailNames, getMeeting, getMeetingMeta, saveMeeting, patchMeeting as patchStored, deleteMeetingAndStop, fmtTime, normalizeFormat } from './store.js';
-import { createJobRunner, labeledLinesFor, nameCtxFor, wantTranscript as wantT, ensureInvited as ensureInvitedFor, rememberEmailNames as rememberNamesFor, ensureAttendees as ensureAttendeesFor, retryPendingAudio, emailMinutes, shareMinutes, shareFailureText, transcriptGaps } from './jobs.js';
+import { createJobRunner, labeledLinesFor, nameCtxFor, wantTranscript as wantT, ensureInvited as ensureInvitedFor, rememberEmailNames as rememberNamesFor, ensureAttendees as ensureAttendeesFor, retryPendingAudio, emailMinutes, shareMinutes, shareFailureText, transcriptGaps, shareWarning } from './jobs.js';
 import { ACTIVE, isActive, STALE_MS } from './jobstate.js';
 import { parseDictionary, applyDictionary, suggestNames, learnAlias, replaceWord, learnFromMeeting, mergeLearned } from './dictionary.js';
 import { matchPeople, setEmailNames, personLabel } from './attendance.js';
@@ -20,9 +19,8 @@ import { listPending, deleteAllPending } from './audiostore.js';
 import { formatTranscript } from './prompt.js';
 import { normalizeTypes, pickType } from './meetingtypes.js';
 import { gapLabel, gapMinutes } from './coverage.js';
-import { mailReady, wordDocHtml, parseAddresses, recipientsFor, inviteeEmails } from './mailer.js';
-import { shareWarning } from './jobs.js';
-import { initExtras, afterMinutes, decorateRow, transcriptRendered, paintScreenRow, paintKeepHint, transcriptShown, paintCarried, extraWarnings, transcriptFile, exportJson } from './momextras.js';
+import { wordDocHtml, parseAddresses, recipientsFor, inviteeEmails } from './mailer.js';
+import { initExtras, afterMinutes, decorateRow, transcriptRendered, paintScreenRow, paintKeepHint, paintCarried, extraWarnings, transcriptFile, exportJson } from './momextras.js';
 import { withScreenRows } from './actionslogic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1226,7 +1224,6 @@ const showTab = (b, focus) => {
     x.tabIndex = x === b ? 0 : -1;
   });
   for (const id of ['momTab', 'trTab', 'spTab']) $(id).classList.toggle('hidden', b.dataset.tab !== id);
-  if (b.dataset.tab === 'trTab') transcriptShown();
   if (focus) b.focus();
 };
 tabBtns.forEach((b, i) => {

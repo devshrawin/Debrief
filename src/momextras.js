@@ -357,8 +357,6 @@ export function paintKeepHint(settings) {
     };
   }
 }
-// called when the Transcript tab is shown (the hint no longer retires itself)
-export function transcriptShown() {}
 
 // ---- 2. read a stretch again -----------------------------------------------------------------------------------------
 

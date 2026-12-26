@@ -8,7 +8,7 @@ import { learnAlias } from './dictionary.js';
 import { LANGUAGES, chosenLanguages, minutesLanguageOptions, joinNames } from './languages.js';
 import { initVoices } from './voices-ui.js';
 import { runCheckup, checkupText } from './checkup.js';
-import { summarize, parseLimits, parsePrices, estimateCost, paidCost, paidTotal, rupees, rate, nextQuotaReset, istClock } from './usage.js';
+import { summarize, parseLimits, parsePrices, estimateCost, paidCost, paidTotal, rupees, nextQuotaReset, istClock } from './usage.js';
 import { modal } from './modal.js';
 import { mountDirectoryTable } from './dirtable.js';
 import { mountRecipients } from './recipients.js';
@@ -406,7 +406,6 @@ let usageDays = 1;
 const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
 const KIND = { stt: 'Speech to text', llm: 'Minutes' };
 const RANGE = { 1: 'today', 7: 'in the last 7 days', 30: 'in the last 30 days' };
-const money = (usd) => (usd < 0.01 && usd > 0 ? usd.toFixed(4) : usd.toFixed(2));
 
 async function renderUsage() {
   const { usage, learnedLimits = {} } = await chrome.storage.local.get(['usage', 'learnedLimits']);

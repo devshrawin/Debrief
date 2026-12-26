@@ -23,7 +23,7 @@ import { renderMd } from './md.js';
 import { attributeMixed } from './mixer.js';
 import { ACTIVE, isActive, STALE_MS, COUNTDOWN_MS, stuckJobs } from './jobstate.js';
 import { findGaps, mergeGaps } from './coverage.js';
-import { previousInSeries, openActions, applyReview, allOpenActions, setActionStatus, keepStatuses, reviewItems, tickItems } from './actions.js';
+import { previousInSeries, applyReview, allOpenActions, setActionStatus, keepStatuses, reviewItems, tickItems } from './actions.js';
 import { guardAutoShare, splitRecipients, shareWarning, heldStatus } from './guard.js';
 import { runWebhook, validWebhook } from './webhook.js';
 

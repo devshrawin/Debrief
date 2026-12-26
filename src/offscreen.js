@@ -89,7 +89,6 @@ async function startVoice(meetingId, keepAudio = false, room = false, modelDownl
     wasmPaths: chrome.runtime.getURL('vendor/ort/'),
     modelDownloadUrl: modelDownloadUrl || undefined,
     ...(modelDownloadUrl ? { modelSha256: MODEL_SHA256 } : {}),
-    onModelProgress: () => {},
   });
   let guard;
   try {
