@@ -234,7 +234,9 @@ export async function shareMinutes({ meeting, settings, list, how, patch, ctxFor
   const withTr = wantTranscript(meeting, settings, true);
   const mail = buildEmail(meeting, { ...settings, emailTranscript: withTr }, renderMd, withTr ? formatTranscript(meeting, settings.myName, ctxFor()) : '');
   const r = await sendMail(mail, settings, { to: how === 'to' ? list.join(',') : '', cc: how === 'cc' ? list.join(',') : '', bcc: how === 'bcc' ? list.join(',') : '' });
-  const sent = [...(r.to && how === 'to' ? String(r.to).split(',') : []), ...(r.cc || []), ...(r.bcc || [])];
+  // only addresses the person asked for count: a script that refused them all mails its owner instead and says so in `to`
+  const wanted = new Set(list.map((a) => a.toLowerCase()));
+  const sent = [...(r.to && how === 'to' ? String(r.to).split(',') : []), ...(r.cc || []), ...(r.bcc || [])].map((a) => String(a).trim()).filter((a) => wanted.has(a.toLowerCase()));
   // addresses that were held back and are now sent no longer show as held (one the script refused stays held)
   const skipped = (r.skipped || []).map((x) => String(x).toLowerCase());
   const asked = new Set(list.map((a) => a.toLowerCase()).filter((a) => !skipped.includes(a)));
@@ -247,7 +249,8 @@ export async function shareMinutes({ meeting, settings, list, how, patch, ctxFor
     shareTo: list,
     ...(sent.length ? { sharedAt: Date.now(), sharedTo: sent } : {}),
     ...(meeting.shareHeld?.length ? { shareHeld: stillHeld, shareStatus: stillHeld.length ? heldStatus(stillHeld) : '' } : sent.length && meeting.shareStatus ? { shareStatus: '' } : {}),
-    ...(sent.length ? {} : { shareStatus: status }),
+    // a refusal is said even when some stay held or others got it (else "held back" would hide why)
+    ...(sent.length && !r.skipped?.length ? {} : { shareStatus: status }),
   });
   // manual sharing is never blocked: the page asks first (shareWarning) and shows these; with the guard off nothing is flagged
   const external = settings.shareExternalGuard === false ? [] : splitRecipients(list, settings).external;

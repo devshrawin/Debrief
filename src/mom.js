@@ -968,7 +968,8 @@ async function shareMom() {
     return;
   }
   // a mistyped address is not dropped without a word ('Name <a@b.c>' is fine)
-  const bad = $('shareTo').value.replace(/"[^"]*"/g, ' ').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)
+  // ('Surname, First <a@b.c>', as a mail program copies it, is one entry, not a wrong address before the comma)
+  const bad = $('shareTo').value.replace(/"[^"]*"/g, ' ').replace(/(^|[;\n]|,)\s*[^<>@,;\n]+,\s*[^<>@,;\n]+(?=<[^<>\s]+@[^<>\s]+>)/g, '$1 ').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)
     .flatMap((x) => (!parseAddresses(x).length ? [x] : x.split(/\s+/).filter((w) => w.includes('@') && !parseAddresses(w).length)));
   if (bad.length) {
     $('shareStatus').textContent = `Check this address: ${bad.join(', ')}.`;
@@ -1349,16 +1350,23 @@ async function fixName(wrong, right, remember) {
 $('fixApply').onclick = () => fixName($('fixWrong').value, $('fixRight').value, $('fixRemember').checked);
 // the notes box is saved as it is typed, so the job that writes by itself reads it too
 let notesTimer = null;
-function saveNotes() {
+function saveNotes(write = patchMeeting) {
   clearTimeout(notesTimer);
+  notesTimer = null;
   if (!meeting || $('notes').value === (meeting.notes || '')) return Promise.resolve();
-  return patchMeeting({ notes: $('notes').value });
+  return write({ notes: $('notes').value });
 }
 $('notes').addEventListener('input', () => {
   clearTimeout(notesTimer);
-  notesTimer = setTimeout(saveNotes, 500);
+  notesTimer = setTimeout(() => saveNotes(), 500);
 });
-$('notes').addEventListener('change', saveNotes);
+$('notes').addEventListener('change', () => saveNotes());
+// like the editor: what still waits for the timer is written at once when the person leaves the page
+function flushNotes() {
+  if (meeting && notesTimer) saveNotes(patchViaWorker).catch(() => {});
+}
+addEventListener('pagehide', flushNotes);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushNotes());
 
 $('attendees').onchange = async () => {
   await patchMeeting({ attendees: parseAttendees($('attendees').value) });
