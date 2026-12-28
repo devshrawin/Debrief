@@ -39,7 +39,7 @@ async function open(page, { width = 1280, wait = 1300 } = {}) {
   // SHOTS=<folder> keeps pictures of what was checked
   const shot = async (name) => { if (process.env.SHOTS) writeFileSync(path.join(process.env.SHOTS, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', {}, s)).data, 'base64')); };
   const size = (w) => send('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: false }, s);
-  return { ev, shot, size, front: () => send('Target.activateTarget', { targetId }), close: () => send('Target.closeTarget', { targetId }) };
+  return { ev, shot, size, cdp: (method, params) => send(method, params, s), front: () => send('Target.activateTarget', { targetId }), close: () => send('Target.closeTarget', { targetId }) };
 }
 
 const now = Date.now();
@@ -146,6 +146,20 @@ const after = await a.ev(`[window.asked.length, document.querySelectorAll('.ask-
 check('two quick presses send one question', after[0] === before[0] + 1 && after[1] === before[1] + 1, { before, after });
 await a.close();
 
+for (const title of ['_Weekly_ sync', '~~Old~~ plan', 'a \\\\ b', 'www.acme.com review']) {
+  await seed([{ ...base, id: 'm1', title, ...at(3), mom: '', segments: [{ t: 1, src: 'me', text: 'The budget was raised.' }] }]);
+  a = await askPage();
+  // the answer cites exactly the header that was sent, with a time added: the first answer only brings out the request
+  await askNow(a, 'what about the budget', 'fine');
+  await sleep(700);
+  const header = await a.ev(`(() => { const text = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(text).join('\\n') : ''); return /\\[([^\\[\\]\\n]*\\d{4})\\]/.exec(text(JSON.parse(window.asked.at(-1)).messages))?.[1] || ''; })()`);
+  await askNow(a, 'and the budget', `It was raised [${header}, 00:01].`);
+  await sleep(800);
+  const got = await a.ev(`(() => { const x = [...document.querySelectorAll('.ask-turn')].find((t) => t.textContent.includes('and the budget')).querySelector('.ask-a'); return [x.querySelectorAll(':scope > :not(.ask-src) a.src').length, [...x.querySelectorAll(':scope > p:not(.hint)')].map((e) => e.textContent).join()]; })()`);
+  check(`a citation of "${title}" becomes a chip`, !!header && got[0] === 1 && !got[1].includes('['), { header, got });
+  await a.close();
+}
+
 await seed([]);
 a = await askPage();
 await askNow(a, 'anything');
@@ -215,6 +229,25 @@ await sleep(900);
 check('no meeting had an action: the page does not claim they are done', (await emptyText()).includes('None of your meetings had an action'), await emptyText());
 await p.close();
 
+await seed([{ ...base, id: 'm1', title: 'One', ...at(3), mom: '# x', items: acts(2) }, { ...base, id: 'm2', title: 'Two', ...at(5), mom: '# y', items: acts(2) }]);
+p = await open('actions.html');
+await p.front();
+const where = () => p.ev(`(() => { const e = document.activeElement; return e.id || e.closest('.ac-row')?.dataset.key || e.getAttribute('href') || e.tagName; })()`);
+await p.ev(`document.querySelector('.ac-group h2 a[href="mom.html?id=m1#actions"]').focus()`);
+await patch('m2', { title: 'Two again' });
+await sleep(900);
+check('a focused heading link keeps the focus through an outside change', (await where()) === 'mom.html?id=m1#actions' && (await p.ev(`document.getElementById('list').textContent.includes('Two again')`)), await where());
+await p.ev(`document.querySelector('.ac-row[data-key="m2/a1"] input').focus(); document.dispatchEvent(new Event('visibilitychange'))`);
+await sleep(600);
+check('coming back to the tab keeps the focused box', (await where()) === 'm2/a1', await where());
+await drop('m2');
+await sleep(900);
+check('when the focused action is deleted elsewhere the search box has the focus', (await where()) === 'q', await where());
+await patch('m1', { title: 'One again' });
+await sleep(900);
+check('an outside change leaves the focus in the search box', (await where()) === 'q', await where());
+await p.close();
+
 // ---------------- Meetings ----------------
 await seed([{ ...base, id: 'm1', title: 'Vendor call', ...at(1), mom: '' }, { ...base, id: 'm2', title: 'Plain ready', ...at(2), mom: '# ok' }]);
 p = await open('meetings.html');
@@ -234,6 +267,18 @@ await type('plain');
 check('a match hidden by "Needs you" is pointed out', (await p.ev(`document.getElementById('list').textContent`)).includes('Choose All'), await p.ev(`document.getElementById('list').textContent`));
 await p.ev(`document.querySelector('[data-f=all]').click()`);
 check('All shows it', (await p.ev(`document.querySelectorAll('.mt-row').length`)) === 1);
+await p.ev(`document.querySelector('[data-f=todo]').click()`);
+await sleep(800);
+check('the result text follows the filter', (await found()) === 'No meeting found', await found());
+await p.ev(`document.querySelector('[data-f=all]').click()`);
+await sleep(800);
+check('and says what All shows', (await found()) === '1 meeting found', await found());
+await type('');
+await p.ev(`document.querySelector('[data-f=todo]').click()`);
+await sleep(800);
+check('with no search, changing the filter says nothing', (await found()) === '', await found());
+await p.ev(`document.querySelector('[data-f=all]').click()`);
+await type('plain');
 await type('zzzz');
 const enter = (composing) => p.ev(`document.getElementById('q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: ${composing} }))`);
 await enter(true);
@@ -275,6 +320,7 @@ await store.ev(`chrome.storage.session.set({ rec: { recording: true, meetingId: 
 p = await open('meetings.html');
 const text = await clear();
 check('delete all while recording says what is kept', text.includes('all 4 meetings') && text.includes('is kept'), text);
+await sleep(800);
 await clear();
 await sleep(1500);
 check('and keeps it', (await p.ev(`chrome.storage.local.get('meetingIds').then((x) => x.meetingIds.join())`)) === 'm0');
@@ -288,9 +334,50 @@ p = await open('meetings.html');
 const titles = () => p.ev(`[...document.querySelectorAll('.mt-title')].map((x) => x.textContent).join()`);
 check('a damaged stored record does not take the list down', (await titles()) === 'Good,Damaged' && !(await p.ev(`document.getElementById('list').textContent.includes('NaN')`)), await p.ev(`document.getElementById('list').textContent`));
 await p.ev(`document.querySelector('.mt-row[data-id=m2] .mt-del').click()`);
+await sleep(800);
 await p.ev(`document.querySelector('.mt-sure').click()`);
 await sleep(800);
 check('and can be deleted', (await titles()) === 'Good', await titles());
+await p.close();
+
+// real clicks and keys: one double-click or held key must not both ask and confirm
+await seed(Array.from({ length: 4 }, (_, i) => ({ ...base, id: `m${i}`, title: `M${i}`, ...at(i + 1), mom: '# ok' })));
+p = await open('meetings.html');
+await p.front();
+const left = () => p.ev(`chrome.storage.local.get('meetingIds').then((x) => x.meetingIds.length)`);
+const spot = (sel) => p.ev(`(() => { const e = document.querySelector('${sel}'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+const press = async (at, clickCount) => {
+  for (const type of ['mousePressed', 'mouseReleased']) await p.cdp('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount });
+};
+const double = async (sel) => { const xy = await spot(sel); await press(xy, 1); await sleep(120); await press(xy, 2); await sleep(700); };
+const enterKey = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
+const hold = async (sel) => {
+  await p.ev(`document.querySelector('${sel}').focus()`);
+  await p.cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enterKey, text: '\r' });
+  for (let i = 0; i < 30; i++) { await sleep(50); await p.cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enterKey, text: '\r', autoRepeat: true }); }
+  await p.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enterKey });
+  await sleep(500);
+};
+const question = () => p.ev(`[document.querySelector('.mt-sure')?.textContent || '', document.getElementById('clearAll').textContent]`);
+await double('.mt-row[data-id=m1] .mt-del');
+check('a double-click on a row Delete only asks', (await left()) === 4 && (await question())[0] === 'Delete?', [await left(), await question()]);
+await sleep(300);
+await press(await spot('.mt-sure'), 1);
+await sleep(700);
+check('a second press a second later deletes', (await left()) === 3, await left());
+await double('#clearAll');
+check('a double-click on Delete all only asks', (await left()) === 3 && (await question())[1].startsWith('Click again'), [await left(), await question()]);
+await sleep(5000);
+check('and unanswered, the question goes away', (await question())[1] === 'Delete all meetings', await question());
+await hold('.mt-row[data-id=m2] .mt-del');
+check('a held Enter on a row Delete deletes nothing', (await left()) === 3 && (await question())[0] === 'Delete?', [await left(), await question()]);
+await sleep(3000);
+check('and unanswered, that question goes away too', (await question())[0] === '', await question());
+await hold('#clearAll');
+check('a held Enter on Delete all deletes nothing', (await left()) === 3 && (await question())[1].startsWith('Click again'), [await left(), await question()]);
+await press(await spot('#clearAll'), 1);
+await sleep(1200);
+check('a second press on Delete all then deletes', (await left()) === 0, await left());
 await p.close();
 
 check('no page threw an error', !errors.length, errors);

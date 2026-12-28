@@ -94,7 +94,17 @@ function countTerms(text, terms) {
 const when = (m) => new Date(m.startedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // A square bracket, star or backtick in a title would stop its citation from being found in the answer.
-const plainTitle = (t) => String(t || 'Meeting').replace(/\[/g, '(').replace(/\]/g, ')').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim() || 'Meeting';
+// The same goes for what else Markdown changes: tildes, backslashes, underscores around a word and web addresses.
+const plainTitle = (t) =>
+  String(t || 'Meeting')
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
+    .replace(/[*`~\\]/g, '')
+    .replace(/(^|[^\p{L}\p{N}])_+|_+(?=[^\p{L}\p{N}]|$)/gu, '$1')
+    .replace(/https?:\/\//gi, '')
+    .replace(/(^|[^\p{L}\p{N}])(www)\./giu, '$1$2 ')
+    .replace(/\s+/g, ' ')
+    .trim() || 'Meeting';
 
 // meetingId -> the title used in source labels. Meetings of the same name and day also get their start time, so each label
 // means one meeting.

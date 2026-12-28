@@ -58,6 +58,7 @@ await p.ev(`chrome.storage.session.remove('rec')`);
 await sleep(500);
 await p.ev(`document.querySelector('.mt-row[data-id=m1] .mt-del').click()`);
 check('the first press on Delete only asks', (await p.ev(`document.activeElement.textContent`)) === 'Delete?' && (await p.ev(`chrome.storage.local.get('meetingIds').then((x) => x.meetingIds.length)`)) === 2);
+await sleep(800); // a confirming press that follows at once does not count
 await p.ev(`document.querySelector('.mt-sure').click()`);
 await sleep(700);
 check('the second press deletes that meeting only', (await rows()).map((x) => x[0]).join() === 'Pilot <b>review</b>', await rows());

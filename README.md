@@ -63,7 +63,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/img/minutes-standard.png" alt="Standard minutes with the attendance table"><br><sub><b>Standard layout</b> with an attendance table: invited, seen, joined and left.</sub></td>
- <td width="50%" valign="top"><img src="docs/img/ask.png" alt="Ask your meetings"><br><sub><b>Ask your meetings.</b> One search box; every point in the answer links to the meeting and the moment it came from.</sub></td>
+ <td width="50%" valign="top"><img src="docs/img/ask.png" alt="Ask your meetings"><br><sub><b>Ask your meetings.</b> One search box; every point in the answer links to its meeting, and to the moment when it came from the transcript.</sub></td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/img/voices.png" alt="Voices settings with Play sample buttons"><br><sub><b>Voices.</b> Name speakers by voice, on your computer. ▶ Play sample tells you who "Unnamed voice 1" is.</sub></td>

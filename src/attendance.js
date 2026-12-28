@@ -179,15 +179,22 @@ export function matchPeople(invited, presenceIn, { entries = [], myName = '' } =
   // is one person in the call, counted once, with the time span of both.
   const here = [];
   // two people who are both on the invite are two people, however alike their surnames (Patel and Patil)
-  const invitedNames = new Set((invited || []).flatMap((p) => {
+  // name -> which invitees go by it: one invitee can be spelled two ways (the calendar's name and the address)
+  const invitedNames = new Map();
+  (invited || []).forEach((p, i) => {
     const spelled = prettyFromEmail(p.email);
-    return [p.name, knownName(p.email), spelled?.includes(' ') ? spelled : ''];
-  }).filter(Boolean).map(norm));
+    for (const n of [p.name, knownName(p.email), spelled?.includes(' ') ? spelled : ''].filter(Boolean).map(norm)) invitedNames.set(n, (invitedNames.get(n) || new Set()).add(i));
+  });
+  const twoInvitees = (a, b) => {
+    const x = invitedNames.get(norm(a));
+    const y = invitedNames.get(norm(b));
+    return !!x && !!y && ![...x].some((i) => y.has(i));
+  };
   for (const h of hereAll) {
     const t = tokens(h.name);
     const twin = here.find((o) => {
       const u = tokens(o.name);
-      return !(invitedNames.has(norm(h.name)) && invitedNames.has(norm(o.name))) && t.length >= 2 && u.length === t.length && t[0] === u[0] && t[t.length - 1] !== u[u.length - 1] && lev1(t[t.length - 1], u[u.length - 1]) && t.slice(1, -1).join(' ') === u.slice(1, -1).join(' ');
+      return !twoInvitees(h.name, o.name) && t.length >= 2 && u.length === t.length && t[0] === u[0] && t[t.length - 1] !== u[u.length - 1] && lev1(t[t.length - 1], u[u.length - 1]) && t.slice(1, -1).join(' ') === u.slice(1, -1).join(' ');
     });
     if (!twin) here.push({ ...h });
     else {
