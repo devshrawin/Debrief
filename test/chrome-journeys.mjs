@@ -185,6 +185,70 @@ try {
   await sleep(150);
   check('leaving the field saves at once', (await stored('l-hidden')).mom.includes('BLURWORD'));
   await p.close();
+  // ===== typed and taken back, or added and left empty: not an edit =====
+  const untouched = async (q, mid, name) => {
+    await click(q, '#edit');
+    await sleep(500);
+    const got = await stored(mid);
+    const seen = await q.evaluate(`({ chips: document.getElementById('chips').textContent, status: document.getElementById('mailStatus').textContent })`);
+    check(name, got.mom === MOM && !got.editedAt && !/Edited by you/.test(seen.chips) && seen.status === '', JSON.stringify({ seen, editedAt: got.editedAt, mom: got.mom.slice(0, 90) }));
+  };
+  for (const [mid, view] of [['un-edit', 'edit'], ['un-text', 'text']]) {
+    p = await open(mid);
+    await click(p, '#edit');
+    if (view === 'text') {
+      await tab(p, 'text');
+      await set(p, `document.getElementById('mdEdit')`, `f.value + 'abc'`);
+      await set(p, `document.getElementById('mdEdit')`, `f.value.slice(0, -3)`);
+    } else {
+      await set(p, point, `'abc'`);
+      await click(p, '#edUndo');
+    }
+    await untouched(p, mid, `typing and ${view === 'text' ? 'deleting it again (Text view)' : 'Undo before any save'} is not an edit`);
+    await p.close();
+  }
+  p = await open('un-empty');
+  await click(p, '#edit');
+  await click(p, '#edBlocks .ed-list + .ed-add');
+  await sleep(900);
+  await untouched(p, 'un-empty', 'adding an empty point is not an edit');
+  await p.close();
+  p = await open('un-saved');
+  await click(p, '#edit');
+  await set(p, point, `'abc'`);
+  await sleep(1000);
+  const autosaved = (await stored('un-saved')).mom.includes('- abc');
+  await click(p, '#edUndo');
+  await click(p, '#edit');
+  await sleep(500);
+  m = await stored('un-saved');
+  check('undoing a change that was already autosaved writes the undone text', autosaved && m.mom.includes('140 of 180 validators') && !m.mom.includes('- abc') && !!m.editedAt, JSON.stringify(m.mom.slice(0, 90)));
+  await p.close();
+
+  // ===== notes, title and attendees: leaving right after typing keeps them =====
+  const typedBoxes = [['notes', (x) => x.notes], ['title', (x) => x.title], ['attendees', (x) => (x.attendees || []).join(' ')]];
+  for (const [field, read] of typedBoxes) {
+    for (const how of ['leaving the page', 'closing the tab']) {
+      const mid = `box-${field}-${how[0]}`;
+      p = await open(mid);
+      await set(p, `document.getElementById('${field}')`, `'ZQWORD'`);
+      await sleep(100);
+      if (how === 'leaving the page') await p.evaluate(`location.href = 'meetings.html'`);
+      else await p.close();
+      await sleep(1200);
+      m = await stored(mid);
+      check(`${how} 100 ms after typing keeps the ${field}`, String(read(m)).includes('ZQWORD'), JSON.stringify(read(m)));
+      if (how === 'leaving the page') await p.close();
+    }
+  }
+  const kept = { notes: 'Old note', attendees: ['Priya Nair', 'Ravi'] };
+  p = await open('box-none', { extra: kept });
+  await p.evaluate(`location.href = 'meetings.html'`);
+  await sleep(1200);
+  m = await stored('box-none');
+  check('leaving without typing changes neither notes, title nor attendees', m.notes === kept.notes && m.title === 'Fare system weekly sync' && JSON.stringify(m.attendees) === JSON.stringify(kept.attendees), JSON.stringify([m.notes, m.title, m.attendees]));
+  await p.close();
+
   // ===== printing =====
   p = await open('pr');
   await p.evaluate(`window.print = () => (window.__seen = document.getElementById('mom').getClientRects().length > 0)`);
@@ -210,6 +274,29 @@ try {
     check(`dark theme (${how}): the screen stays light on dark, paper gets dark text`, onScreen === 'rgb(242, 246, 250)' && c.every((x) => x[1] >= 4.5), JSON.stringify({ onScreen, c }));
     await p.media(features);
   }
+  await p.close();
+
+  // ===== the organisation template on paper: one page, no page title beside the document's own =====
+  const headRects = (q) => q.evaluate(`[document.querySelector('.page-head').getClientRects().length, document.querySelector('#title').getClientRects().length, document.querySelector('#meta').getClientRects().length]`);
+  p = await open('pr-tpl', { extra: { mom: TEMPLATE, format: 'template' } });
+  const { data } = await send('Page.printToPDF', { preferCSSPageSize: true, paperWidth: 8.27, paperHeight: 11.69, printBackground: true }, p.sessionId);
+  const pdf = Buffer.from(data, 'base64');
+  if (SHOTS) writeFileSync(path.join(SHOTS, 'template.pdf'), pdf);
+  const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+  check('template minutes print as one A4 page', pages === 1, `${pages} pages`);
+  await p.media([], 'print');
+  await sleep(300);
+  check('on paper the template carries its own title: the page title is left out', (await headRects(p))[0] === 0, JSON.stringify(await headRects(p)));
+  const corner = await p.evaluate(`(() => { const s = getComputedStyle(document.getElementById('mom')); return [s.borderTopLeftRadius, s.overflowX]; })()`);
+  check('on paper the template is neither rounded nor clipped', corner[0] === '0px' && corner[1] === 'visible', JSON.stringify(corner));
+  await click(p, '#tabTr');
+  await sleep(300);
+  check('printing the Transcript tab of a template meeting keeps the title', (await headRects(p)).every((n) => n > 0), JSON.stringify(await headRects(p)));
+  await p.close();
+  p = await open('pr-std');
+  await p.media([], 'print');
+  await sleep(300);
+  check('standard minutes still print with their title and date', (await headRects(p)).every((n) => n > 0), JSON.stringify(await headRects(p)));
   await p.close();
 
   // ===== the Preview looks like the minutes; the editor's add buttons keep their words =====

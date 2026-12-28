@@ -200,4 +200,20 @@ await test('removing with x leaves the focus on a neighbour, or on the add butto
   assert.equal(document.activeElement.textContent, '+ Add a row');
 });
 
+await test('removing a whole list, table or text keeps the focus near where it was, never on the page', () => {
+  const { root } = mount('<!-- note -->\n## A\n- one\n\nSome words.\n\n| X | Y |\n|---|---|\n| 1 | 2 |\n');
+  document.body.append(root);
+  const rm = (label) => click([...root.querySelectorAll('.ed-rm')].find((b) => b.textContent === label));
+  rm('Remove this list');
+  assert.equal(document.activeElement.value, 'Some words.', 'the block that took its place');
+  rm('Remove this table');
+  assert.equal(document.activeElement.value, 'Some words.', 'the last block removed: the one before it');
+  rm('Remove this text');
+  assert.equal(document.activeElement.value, 'A');
+  const only = mount('- one\n');
+  document.body.append(only.root);
+  click(only.root.querySelector('.ed-rm'));
+  assert.equal(document.activeElement.textContent, '+ Add a section');
+});
+
 console.log(`\n${passed} passed`);

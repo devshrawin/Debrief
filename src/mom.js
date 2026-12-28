@@ -1059,6 +1059,7 @@ let editBase = null;
 // The editor tidies the Markdown it writes back, so only a real change by the person is saved and marked as an edit.
 let edDirty = false;
 let edSaved = false; // something was saved since the editor was opened
+let edStart = null; // the untouched text as the editor writes it
 function saveEdit(write = patchMeeting) {
   clearTimeout(editTimer);
   editTimer = null;
@@ -1068,6 +1069,11 @@ function saveEdit(write = patchMeeting) {
     return Promise.resolve();
   }
   const mom = currentMd();
+  // typed and taken back, or an empty point added: nothing to write (once something was saved, taking it back is a change)
+  if (!edSaved && (mom === edStart || mom === editBase)) {
+    edDirty = false;
+    return Promise.resolve();
+  }
   if (mom === meeting.mom) return Promise.resolve();
   meeting.mom = mom;
   meeting.editedAt = Date.now();
@@ -1144,6 +1150,7 @@ function setEditing(on) {
   edSaved = false;
   editTab = 'edit';
   editor = mountEditor($('edBlocks'), meeting.mom || '', afterEdit);
+  edStart = editor.getMd();
   showEditTab('edit');
   $('editor').classList.remove('hidden');
   $('mom').classList.add('hidden');
@@ -1281,9 +1288,13 @@ $('del').onclick = async () => {
   }
 };
 $('title').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())); // a title is one line of text, however long
+const cleanTitle = () => $('title').value.replace(/\s*[\r\n]+\s*/g, ' ').trim() || 'Meeting';
+let titleTyped = false; // typed, and 'change' has not saved it yet
+$('title').addEventListener('input', () => (titleTyped = true));
 $('title').onchange = async () => {
+  titleTyped = false;
   // just the title: this page's copy may be older than the minutes and the email the job wrote meanwhile
-  await patchMeeting({ title: $('title').value.replace(/\s*[\r\n]+\s*/g, ' ').trim() || 'Meeting' });
+  await patchMeeting({ title: cleanTitle() });
   renderMeta();
 };
 
@@ -1361,20 +1372,30 @@ $('notes').addEventListener('input', () => {
   notesTimer = setTimeout(() => saveNotes(), 500);
 });
 $('notes').addEventListener('change', () => saveNotes());
-// like the editor: what still waits for the timer is written at once when the person leaves the page
-function flushNotes() {
-  if (meeting && notesTimer) saveNotes(patchViaWorker).catch(() => {});
-}
-addEventListener('pagehide', flushNotes);
-document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushNotes());
 
+let attendeesTyped = false;
+$('attendees').addEventListener('input', () => (attendeesTyped = true));
 $('attendees').onchange = async () => {
+  attendeesTyped = false;
   await patchMeeting({ attendees: parseAttendees($('attendees').value) });
   renderMeta();
   renderTranscript();
   renderSuggestions();
   learn().catch(() => {});
 };
+
+// What was typed in these boxes and not saved yet is written when the page is hidden or left.
+function flushBoxes() {
+  if (!meeting) return;
+  if (notesTimer) saveNotes(patchViaWorker).catch(() => {});
+  const fields = {};
+  if (titleTyped && cleanTitle() !== meeting.title) fields.title = cleanTitle();
+  const names = parseAttendees($('attendees').value);
+  if (attendeesTyped && JSON.stringify(names) !== JSON.stringify(meeting.attendees || [])) fields.attendees = names;
+  if (Object.keys(fields).length) patchViaWorker(fields).catch(() => {});
+}
+addEventListener('pagehide', flushBoxes);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushBoxes());
 
 $('genEmpty').onclick = () => runGenerate();
 $('failRetry').onclick = () => runGenerate();
