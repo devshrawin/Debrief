@@ -73,6 +73,7 @@ await test('every npm script and test file the README and testing notes name exi
     for (const [name] of text.matchAll(/test\/[\w/-]+\.mjs/g)) assert.ok(existsSync(new URL(`../${name}`, import.meta.url)), `${f}: ${name}`);
   }
   for (const f of ['README.md', 'docs/SETUP.md', 'docs/LOCAL.md']) assert.doesNotMatch(read(f), /General →|Stop & write MOM|Meeting language/, f);
+  assert.doesNotMatch(read('docs/SETUP.md'), /never the recording/); // a short clip of a saved voice is kept
   const short = read('docs/STORE.md').split('## Short description')[1].split('## Long')[0].split('\n').slice(1).join('').trim();
   assert.ok(short.length <= 132, `${short.length} characters`);
 });
