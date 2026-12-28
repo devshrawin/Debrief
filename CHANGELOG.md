@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-28
 - New look: Glass on every page and in the popup, in light and dark. See-through panes over a coloured current that moves by itself, follows the pointer and gets livelier with the sound while a meeting is recorded. Settings, Appearance, Background: Lively, Calm or Still. It stands still when your computer asks for less motion, and pauses when the tab is hidden.
 - New: on a wide window your meetings are listed beside the minutes, with a search box.
 - New: the live page has the time, the sound, and the microphone, Pause and Stop buttons in a bar at the bottom. Its transcript is larger.
@@ -8,9 +8,9 @@
 - New: download a meeting's recording as an MP3 (minutes page, Export, Recording). It is made on your computer, and its times match the transcript. It needs *Keep the recording*, which now also has a switch in the popup; it is still off until you turn it on.
 - New: a Meetings page, one main menu on every page, a one-screen popup, and one Send box for the minutes.
 - Recording: a recording cut off by a browser crash is ended and its minutes are written at the next start (if it is less than a day old). Losing the microphone, or a room recording without one, is now said plainly. Audio that could not be transcribed can always be tried again, also when no text arrived at all. Screen notes work in real Chrome. Attendance no longer says everyone left the moment they joined.
-- Minutes: Write minutes on the countdown card works. Notes under "Other context" save by themselves, and changes made while the minutes wait or are written are used. The editor keeps what you typed when you switch to Preview or leave the page. Dark-theme minutes print dark on white. Holding Enter can no longer delete a meeting. "Fix a name" also fixes the action list. A share that reached nobody is not shown as shared.
+- Minutes: Write minutes on the countdown card works. Notes under "Other context" save by themselves, and changes made while the minutes wait or are written are used. The editor keeps what you typed when you switch to Preview or leave the page. Dark-theme minutes print dark on white, and minutes in the organisation template print in full, without a blank first page. Holding Enter or double-clicking can no longer delete a meeting, or all of them. "Fix a name" also fixes the action list. A share that reached nobody is not shown as shared.
 - Meetings, Actions and Ask: Pick meetings works, and a cited time opens the transcript at that line. Links to open actions go to the actions. Pages follow changes made in another window, and one damaged meeting no longer stops the list.
-- Settings and tour: the minutes format can be saved, backups over 64 MB can be restored, leaving with unsaved changes asks first, meters are visible, "Test it" uses what you typed, and Check my setup and the tour no longer call a missing or refused key ready.
+- Settings and tour: the minutes format can be saved, backups over 64 MB can be restored, the restore question shows what each choice changes, leaving with unsaved changes asks first, meters are visible, "Test it" uses what you typed, and Check my setup and the tour no longer call a missing or refused key ready.
 - Keyboard, screen readers and narrow windows: focus rings in the pill, names on dialogs and tour steps, arrow keys in option groups, high-contrast switches, and menus that stay inside the window.
 
 
