@@ -232,12 +232,20 @@ export function mountEditor(root, md, onChange) {
       } else if (b.t === 'list') el = drawList(b, bi);
       else el = drawTable(b, bi);
       // a list, table or paragraph can be taken out as a whole
-      if (b.t !== 'h') el.append(h('button', { type: 'button', class: 'ed-rm', onclick: () => change(() => blocks.splice(bi, 1)) }, b.t === 'table' ? 'Remove this table' : b.t === 'list' ? 'Remove this list' : 'Remove this text'));
+      if (b.t !== 'h') el.append(h('button', { type: 'button', class: 'ed-rm', onclick: () => change(() => blocks.splice(bi, 1), `block:${bi}`) }, b.t === 'table' ? 'Remove this table' : b.t === 'list' ? 'Remove this list' : 'Remove this text'));
+      el.dataset.block = bi;
       root.append(el);
     });
     root.append(h('div', { class: 'ed-foot' }, h('button', { type: 'button', class: 'ed-add', onclick: () => change(() => blocks.push({ t: 'h', level: 2, text: 'New section' }, { t: 'list', ordered: false, items: [{ indent: 0, text: '' }] }), 'last') }, '+ Add a section')));
     if (focusNext) {
-      const key = focusNext === 'last' ? [...root.querySelectorAll('.ed-f')].at(-1) : root.querySelector(`[data-key="${focusNext}"]`);
+      let key;
+      if (focusNext.startsWith('block:')) {
+        // a whole block was removed: the one that took its place (hidden comments have no element), else the one before
+        const n = Number(focusNext.slice(6));
+        const els = [...root.querySelectorAll('[data-block]')];
+        const el = els.find((x) => Number(x.dataset.block) >= n) || els.at(-1);
+        key = el ? el.querySelector('.ed-f') || el.querySelector('.ed-add') : root.querySelector('.ed-foot .ed-add');
+      } else key = focusNext === 'last' ? [...root.querySelectorAll('.ed-f')].at(-1) : root.querySelector(`[data-key="${focusNext}"]`);
       key?.focus();
       focusNext = null;
     }
