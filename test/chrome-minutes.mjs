@@ -587,7 +587,7 @@ try {
   }
   await ap.resize(1280);
   // keyboard: every control reachable, focus visible on the checkbox
-  const kb = await ap.evaluate(`(() => { const c = document.querySelector('.ac-row input'); c.focus(); return { shadow: getComputedStyle(c).boxShadow, hit: document.querySelector('.ac-tick').getBoundingClientRect().height, tabbable: [...document.querySelectorAll('#modes button, #q, #showDone, .ac-row input')].every((e) => e.tabIndex >= 0) }; })()`);
+  const kb = await ap.evaluate(`(() => { const c = document.querySelector('.ac-row input'); c.focus(); return { shadow: getComputedStyle(c).boxShadow, hit: document.querySelector('.ac-tick').getBoundingClientRect().height, tabbable: [...document.querySelectorAll('#q, #showDone, .ac-row input')].every((e) => e.tabIndex >= 0) && [...document.querySelectorAll('#modes button')].filter((e) => e.tabIndex >= 0).length === 1 }; })()`);
   check('tick boxes have a 44 px target, are keyboard reachable and show a focus ring', kb.hit >= 44 && kb.tabbable && kb.shadow !== 'none', JSON.stringify(kb));
 
   if (SHOTS) {

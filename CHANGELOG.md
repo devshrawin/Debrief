@@ -7,6 +7,12 @@
 - Fix: a long meeting title on the minutes page was cut off after the first line. The red box around "The minutes couldn't be written" had no fill.
 - New: download a meeting's recording as an MP3 (minutes page, Export, Recording). It is made on your computer, and its times match the transcript. It needs *Keep the recording*, which now also has a switch in the popup; it is still off until you turn it on.
 - New: a Meetings page, one main menu on every page, a one-screen popup, and one Send box for the minutes.
+- Recording: a recording cut off by a browser crash is ended and its minutes are written at the next start (if it is less than a day old). Losing the microphone, or a room recording without one, is now said plainly. Audio that could not be transcribed can always be tried again, also when no text arrived at all. Screen notes work in real Chrome. Attendance no longer says everyone left the moment they joined.
+- Minutes: Write minutes on the countdown card works. Notes under "Other context" save by themselves, and changes made while the minutes wait or are written are used. The editor keeps what you typed when you switch to Preview or leave the page. Dark-theme minutes print dark on white. Holding Enter can no longer delete a meeting. "Fix a name" also fixes the action list. A share that reached nobody is not shown as shared.
+- Meetings, Actions and Ask: Pick meetings works, and a cited time opens the transcript at that line. Links to open actions go to the actions. Pages follow changes made in another window, and one damaged meeting no longer stops the list.
+- Settings and tour: the minutes format can be saved, backups over 64 MB can be restored, leaving with unsaved changes asks first, meters are visible, "Test it" uses what you typed, and Check my setup and the tour no longer call a missing or refused key ready.
+- Keyboard, screen readers and narrow windows: focus rings in the pill, names on dialogs and tour steps, arrow keys in option groups, high-contrast switches, and menus that stay inside the window.
+
 
 ## 1.4.3 — 2026-12-17
 - Fix: speech in Malayalam or Hindi could come out as an English translation in the transcript. The second read that fixes English words written in Malayalam letters is now used only if most of the Malayalam/Hindi stays in its own script, and the speech prompt says never to translate.

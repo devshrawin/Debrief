@@ -1263,13 +1263,20 @@ async function blockedByRecording() {
   await modal({ title: 'This meeting is being recorded', text: 'Stop the recording first, then delete the meeting. To throw the recording away, use Discard in the Debrief popup.' });
   return true;
 }
+let askingDelete = false; // a held key presses the button again before the question is on screen: ask only once
 $('del').onclick = async () => {
-  if (await blockedByRecording()) return;
-  const ok = await modal({ title: 'Delete this meeting?', text: 'Its transcript and minutes are removed from this computer. This cannot be undone.', buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Delete meeting', value: 'yes', danger: true }] });
-  if (ok?.value !== 'yes' || (await blockedByRecording())) return; // a recording can start while the question is open
-  runner.abort(id); // a job running in this page (no background runner) stops too
-  await deleteMeetingAndStop(id);
-  location.replace('meetings.html');
+  if (askingDelete) return;
+  askingDelete = true;
+  try {
+    if (await blockedByRecording()) return;
+    const ok = await modal({ title: 'Delete this meeting?', text: 'Its transcript and minutes are removed from this computer. This cannot be undone.', buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Delete meeting', value: 'yes', danger: true }] });
+    if (ok?.value !== 'yes' || (await blockedByRecording())) return; // a recording can start while the question is open
+    runner.abort(id); // a job running in this page (no background runner) stops too
+    await deleteMeetingAndStop(id);
+    location.replace('meetings.html');
+  } finally {
+    askingDelete = false;
+  }
 };
 $('title').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())); // a title is one line of text, however long
 $('title').onchange = async () => {

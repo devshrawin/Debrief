@@ -322,9 +322,12 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }, p.sessionId);
   await sleep(600);
   check('holding Enter on "Delete meeting" deletes nothing', !!(await stored('del')) && (await p.evaluate(`location.pathname`)) === '/mom.html');
-  if (await dialog()) await key(p, 'Escape');
+  for (let i = 0; i < 30 && !(await dialog()); i++) await sleep(100);
+  check('and asks once, not once per repeat of the key', (await p.evaluate(`document.querySelectorAll('dialog.dbmodal').length`)) === 1);
+  await key(p, 'Escape');
   await p.evaluate(`document.querySelector('#moreMenu > summary').click(); document.getElementById('del').focus()`);
   await key(p, 'Enter');
+  for (let i = 0; i < 30 && !(await dialog()); i++) await sleep(100);
   check('the delete question starts on Cancel', (await dialog()) && (await focused(p)) === 'Cancel', await focused(p));
   await p.shot('delete-dialog');
   await key(p, 'Escape');
