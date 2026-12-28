@@ -5,8 +5,8 @@ import { generate, isRetryable } from './llm.js';
 import { askMeetings, SUGGESTIONS } from './ask.js';
 import { renderMd } from './md.js';
 import { h } from './dom.js';
+import { clockToSec } from './actionslogic.js';
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // One stylesheet for both pages that mount the box (minutes page, ask page), tokens from style.css.
 const CSS = `
@@ -29,7 +29,9 @@ const CSS = `
 .ask-a li { margin: 4px 0; }
 .ask-a.live > :last-child::after { content: ""; display: inline-block; width: 8px; height: 18px; margin-left: 3px; background: var(--brand); vertical-align: text-bottom; animation: bl 1s steps(2) infinite; }
 @keyframes bl { 50% { opacity: 0; } }
-.ask-a .src, .ask-srcs .src { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--tint-soft); color: var(--tint); font-size: 11.5px; font-weight: 800; text-decoration: none; vertical-align: 2px; margin-left: 2px; }
+.ask-a .src, .ask-srcs .src { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--tint-soft); color: var(--tint); font-size: 11.5px; font-weight: 800; text-decoration: none; vertical-align: 2px; margin-left: 2px; white-space: nowrap; }
+.ask-times { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.ask-times > * { white-space: nowrap; }
 .ask-a a.src:hover { background: var(--brand); color: var(--on-brand); }
 .ask-src { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
 .ask-srcs { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
@@ -78,10 +80,12 @@ function injectStyle() {
 }
 
 // Replaces "[Meeting, 12 Oct 2026, 14:20]" in a rendered answer by a numbered chip that jumps to the source list.
+// Returns source number -> the times cited from it that the source's own label does not hold.
 function linkCitations(root, sources, prefix) {
   const index = new Map();
   for (const s of sources || []) if (!index.has(s.label)) index.set(s.label, index.size + 1);
-  if (!index.size) return;
+  const times = new Map();
+  if (!index.size) return times;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -93,12 +97,18 @@ function linkCitations(root, sources, prefix) {
     for (const m of text.matchAll(/\[([^\[\]]+)\]/g)) {
       const cite = m[1].trim();
       // Whole-meeting answers cite "Title, date, 14:20" while the source list holds "Title, date".
-      const n = index.get(cite) || index.get(cite.replace(/,\s*(minutes|\d+:\d\d(:\d\d)?)$/, ''));
+      let n = index.get(cite);
+      let time = '';
+      if (!n) {
+        n = index.get(cite.replace(/,\s*(minutes|\d+:\d\d(:\d\d)?)$/, ''));
+        time = n ? /,\s*(\d+:\d\d(:\d\d)?)$/.exec(cite)?.[1] || '' : '';
+      }
       if (!n) continue;
       frag.append(text.slice(last, m.index));
-      const a = h('a', 'src', String(n));
+      const a = h('a', 'src', time ? `${n} · ${time}` : String(n));
       a.href = `#${prefix}${n}`;
-      a.setAttribute('aria-label', `Source ${n}`);
+      a.setAttribute('aria-label', time ? `Source ${n}, ${time}` : `Source ${n}`);
+      if (time) times.set(n, (times.get(n) || new Set()).add(time));
       frag.append(a);
       last = m.index + m[0].length;
     }
@@ -106,6 +116,16 @@ function linkCitations(root, sources, prefix) {
     frag.append(text.slice(last));
     node.replaceWith(frag);
   }
+  return times;
+}
+
+// A link to a meeting's minutes; with a time, to that line of its transcript.
+function momLink(meetingId, text, sec) {
+  const a = h('a', null, text);
+  a.href = `mom.html?id=${encodeURIComponent(meetingId)}${sec != null ? `&t=${Math.floor(sec)}` : ''}`;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
 }
 
 let turnNo = 0;
@@ -144,6 +164,7 @@ export function mountAsk(root, opts) {
   else root.append(chips, row, status, notice, log);
   if (!opts.large) label.remove();
   let abort = null;
+  let starting = false; // a second press while the settings are read must not send the question twice
 
   const setBusy = (text) => {
     status.textContent = text;
@@ -180,11 +201,11 @@ export function mountAsk(root, opts) {
       uniq.push(s);
     }
     if (!uniq.length) {
-      aEl.classList.toggle('nomatch', !(sources && sources.length) && /^(Nothing in these|There are no)/.test(answer));
+      aEl.classList.toggle('nomatch', !(sources && sources.length) && /^(Nothing in these|There are no|No meeting)/.test(answer));
       return;
     }
     const prefix = `ask-s${++turnNo}-`;
-    linkCitations(aEl, uniq, prefix);
+    const times = linkCitations(aEl, uniq, prefix);
     const src = h('div', 'ask-src');
     src.append(h('p', 'lbl', 'Sources'));
     const list = h('ol', 'ask-srcs');
@@ -192,13 +213,14 @@ export function mountAsk(root, opts) {
       const li = h('li');
       li.id = `${prefix}${i + 1}`;
       li.append(h('span', 'src', String(i + 1)));
-      if (opts.openLink && s.meetingId) {
-        const a = h('a', null, s.label);
-        a.href = `mom.html?id=${encodeURIComponent(s.meetingId)}`;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        li.append(a);
-      } else li.append(h('span', 'hint', s.label));
+      const linked = opts.openLink && s.meetingId;
+      li.append(linked ? momLink(s.meetingId, s.label, s.t) : h('span', 'hint', s.label));
+      const cited = times.get(i + 1);
+      if (cited) {
+        const box = h('span', 'ask-times');
+        for (const time of cited) box.append(linked ? momLink(s.meetingId, time, clockToSec(time)) : h('span', 'hint', time));
+        li.append(box);
+      }
       list.append(li);
     });
     src.append(list);
@@ -218,8 +240,14 @@ export function mountAsk(root, opts) {
 
   async function ask(again) {
     const question = (again || input.value).trim();
-    if (!question || abort) return;
-    const settings = await getSettings();
+    if (!question || abort || starting) return;
+    starting = true;
+    let settings;
+    try {
+      settings = await getSettings();
+    } finally {
+      starting = false;
+    }
     if (!llmReady(settings)) {
       status.textContent = 'Set up a minutes writer (LLM) in Settings first.';
       status.classList.remove('busy');
@@ -230,7 +258,7 @@ export function mountAsk(root, opts) {
     if (opts.large) label.classList.add('hidden'), chips.classList.add('hidden');
     input.value = '';
     setBusy('Searching the meeting…');
-    abort = new AbortController();
+    const ctl = (abort = new AbortController());
     go.disabled = true;
     stop.classList.remove('hidden');
     stop.onclick = () => abort?.abort();
@@ -241,10 +269,10 @@ export function mountAsk(root, opts) {
     let queued = false;
     const paint = () => {
       queued = false;
-      if (abort) aEl.innerHTML = renderMd(buf);
+      if (abort && buf) aEl.innerHTML = renderMd(buf);
     };
     const gen = async (system, user, onText, { retries = 2, signal: own } = {}) => {
-      const mine = abort;
+      const mine = ctl;
       // the Stop button and, for the query expansion, its own timeout both cancel the request
       const signal = own ? (AbortSignal.any ? AbortSignal.any([mine.signal, own]) : own) : mine.signal;
       for (let i = 0; ; i++) {
@@ -253,7 +281,20 @@ export function mountAsk(root, opts) {
         } catch (e) {
           if (i >= retries || signal.aborted || !isRetryable(e)) throw e;
           setBusy(`Busy (${e.message.slice(0, 60)}). Trying again…`);
-          await sleep([4000, 12000][i]);
+          // the broken attempt's words are not part of the next answer
+          if (onText) {
+            buf = '';
+            aEl.textContent = '…';
+          }
+          // Stop ends the wait at once
+          await new Promise((r) => {
+            const t = setTimeout(r, [4000, 12000][i]);
+            signal.addEventListener('abort', () => {
+              clearTimeout(t);
+              r();
+            }, { once: true });
+          });
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         }
       }
     };
@@ -265,6 +306,7 @@ export function mountAsk(root, opts) {
         ctx: opts.getCtx(),
         history,
         gen,
+        emptyText: opts.emptyText?.(),
         expand: settings.askExpand !== false,
         onText: (d) => {
           buf += d;
@@ -282,7 +324,7 @@ export function mountAsk(root, opts) {
       setBusy('');
     } catch (e) {
       aEl.classList.remove('live');
-      if (abort.signal.aborted) aEl.textContent = 'Stopped.';
+      if (ctl.signal.aborted) aEl.textContent = 'Stopped.';
       else {
         aEl.classList.add('err');
         const d = h('div');

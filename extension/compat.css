@@ -348,3 +348,6 @@ body.ui-scale .settings { min-height: calc(100vh / var(--ui-zoom)); }
 @media (min-width: 760px) { body.ui-scale .settings-rail { height: calc(100vh / var(--ui-zoom) - 28px); } }
 body.ui-scale.welcome { min-height: calc(100vh / var(--ui-zoom)); }
 body.ui-scale .shell { min-height: calc(100vh / var(--ui-zoom)); }
+
+/* mom.html#actions: the floating top bar must not cover what the link leads to */
+#actions, #mom h1, #mom h2, #mom h3 { scroll-margin-top: 96px; }

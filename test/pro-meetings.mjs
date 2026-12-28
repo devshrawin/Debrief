@@ -52,4 +52,10 @@ test('open actions are counted, old meetings without items count none', () => {
   assert.equal(openCount({ items: { actions: [{ id: '1', text: 'a', status: 'open' }, { id: '2', text: 'b', status: 'done' }] } }), 1);
   assert.equal(openCount({}), 0);
 });
+test('a damaged stored record does not throw: wrong shapes read as empty', () => {
+  const bad = { id: 'a', mom: { a: 1 }, attendees: 'Bob' };
+  assert.equal(meetingStatus(bad).key, 'none');
+  assert.ok(matchesMeeting(bad, ''));
+  assert.ok(!matchesMeeting(bad, 'bob'));
+});
 process.exitCode = failed ? 1 : 0;

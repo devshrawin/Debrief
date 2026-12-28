@@ -487,6 +487,7 @@ function renderTranscript() {
     ...rows.map((r) => {
       const row = document.createElement('div');
       row.className = 'tline';
+      row.dataset.t = String(r.t);
       row.innerHTML = `<span class="t"></span><span class="who"></span><span class="text"></span>`;
       row.children[0].textContent = fmtTime(r.t);
       row.children[1].textContent = r.who;
@@ -1358,6 +1359,30 @@ tabBtns.forEach((b, i) => {
   };
 });
 
+// A link can lead to a place on this page: #actions (the Meetings and Actions pages) or ?t=<seconds> (a source of an answer
+// on the Ask page). Once, when the page has loaded.
+function openAt() {
+  let to;
+  let block = 'start';
+  if (location.hash === '#actions') {
+    const heads = [...$('mom').querySelectorAll('h1, h2, h3')];
+    to = document.getElementById('actions') || heads.find((h) => /action items/i.test(h.textContent)) || heads.find((h) => /action/i.test(h.textContent));
+    if (to) showTab($('tabMom'));
+  } else {
+    const t = Number(new URLSearchParams(location.search).get('t') ?? NaN);
+    const rows = [...document.querySelectorAll('#transcript .tline')];
+    if (!Number.isFinite(t) || t < 0 || !rows.length) return;
+    // the first line of that second, else the last line before it
+    to = rows.find((r) => Math.floor(Number(r.dataset.t)) === Math.floor(t)) || rows.filter((r) => Number(r.dataset.t) <= t).at(-1) || rows[0];
+    showTab($('tabTr'));
+    block = 'center';
+  }
+  if (!to) return;
+  to.tabIndex = -1;
+  to.scrollIntoView({ block });
+  to.focus({ preventScroll: true });
+}
+
 (async () => {
   settings = await getSettings();
   setEmailNames(await getEmailNames().catch(() => ({})));
@@ -1398,6 +1423,7 @@ tabBtns.forEach((b, i) => {
     await retryPending();
     return before - (await listPending(id)).length;
   };
+  openAt();
   $('retry').onclick = async () => {
     const recovered = await retryAndCount();
     if (recovered > 0 && meeting.segments.length) $('genStatus').textContent = 'Transcript recovered. Press Rewrite minutes to update the minutes.';

@@ -33,12 +33,22 @@ function announce(text, undo) {
   if (text) undoTimer = setTimeout(() => announce(''), undo ? 15000 : 6000);
 }
 
-async function load(focusAt) {
+let drawn = ''; // what the list shows, so a change elsewhere that does not touch it leaves the page alone
+let saving = 0; // ticks being saved: the page is not read again under them
+async function load(focusAt, { outside = false } = {}) {
   const [open, metas] = await Promise.all([openActionsAcrossMeetings(), listMeetingMetas({ counts: [] })]);
   state.open = open;
   state.hasItems = metas.some((m) => Array.isArray(m.items?.actions));
+  state.anyAction = metas.some((m) => Array.isArray(m.items?.actions) && m.items.actions.length);
   state.done = L.recentDone(metas);
   state.loaded = true;
+  const sig = JSON.stringify([state.open, state.done, state.hasItems, state.anyAction]);
+  if (outside) {
+    if (sig === drawn) return;
+    const row = document.activeElement?.closest?.('#list .ac-row');
+    if (row && document.activeElement.matches('input')) focusAt = { key: row.dataset.key };
+  }
+  drawn = sig;
   render(focusAt);
 }
 
@@ -99,7 +109,13 @@ function render(focusAt, { counts: paintC = true } = {}) {
     return;
   }
   if (!list.length) {
-    box.replaceChildren(emptyCard(state.q.trim() ? 'No actions match' : 'No open actions.', state.q.trim() ? 'Try another name or word.' : 'Every action from your meetings is done. Switch on Show done to look back, or write the minutes of a new meeting.'));
+    const [title, text] = state.q.trim()
+      ? ['No actions match', 'Try another name or word.']
+      : !state.anyAction
+        ? ['No actions yet', 'None of your meetings had an action to follow up.']
+        : ['No open actions.', state.showDone ? 'Every action from your meetings is done. Show done looks back 30 days.' : 'Every action from your meetings is done. Switch on Show done to look back, or write the minutes of a new meeting.'];
+    box.replaceChildren(emptyCard(title, text));
+    if (focusAt) $('q').focus();
     return;
   }
   const groups = L.groupActions(list, state.mode);
@@ -119,7 +135,8 @@ function render(focusAt, { counts: paintC = true } = {}) {
   );
   if (focusAt) {
     const rows = [...box.querySelectorAll('.ac-row input')];
-    (focusAt.key ? box.querySelector(`.ac-row[data-key="${CSS.escape(focusAt.key)}"] input`) : rows[Math.min(focusAt.index, rows.length - 1)] || $('q'))?.focus();
+    const same = focusAt.key && box.querySelector(`.ac-row[data-key="${CSS.escape(focusAt.key)}"] input`);
+    (same || (focusAt.index != null ? rows[Math.min(focusAt.index, rows.length - 1)] || $('q') : null))?.focus();
   }
 }
 
@@ -130,6 +147,15 @@ function emptyCard(title, text) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function tick(a, cb, li) {
+  saving++;
+  try {
+    await save(a, cb, li);
+  } finally {
+    saving--;
+  }
+}
+
+async function save(a, cb, li) {
   const want = cb.checked;
   cb.setAttribute('aria-disabled', 'true'); // not `disabled`: that would drop the keyboard focus
   try {
@@ -137,6 +163,9 @@ async function tick(a, cb, li) {
   } catch (e) {
     cb.checked = !want;
     cb.removeAttribute('aria-disabled');
+    // a row whose action is gone goes too
+    const at = [...document.querySelectorAll('#list .ac-row')].indexOf(li);
+    await load(document.activeElement === cb ? { key: li.dataset.key, index: at } : undefined).catch(() => {});
     announce(`Could not save the change: ${e.message}`);
     return;
   }
@@ -150,12 +179,15 @@ async function tick(a, cb, li) {
   // the row may be gone: the keyboard carries on from the next one
   await load(leaving ? { index } : { key: `${a.meetingId}/${a.id}` });
   announce(want ? `Marked done: ${L.plainInline(a.text)}` : `Reopened: ${L.plainInline(a.text)}`, want ? async () => {
+    saving++;
     try {
       await setActionDone(a.meetingId, a.id, false);
-      await load();
+      await load({ key: `${a.meetingId}/${a.id}` });
       announce(`Reopened: ${L.plainInline(a.text)}`);
     } catch (e) {
       announce(`Could not undo: ${e.message}`);
+    } finally {
+      saving--;
     }
   } : null);
 }
@@ -182,6 +214,18 @@ $('showDone').onchange = () => {
 };
 // coming back to the tab: another page may have ticked something
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && state.loaded && load().catch(() => {}));
+// and a window beside this one does not hide it: follow the storage
+let soon = null;
+function followStorage() {
+  clearTimeout(soon);
+  soon = setTimeout(() => {
+    if (saving) return followStorage();
+    if (state.loaded) load(undefined, { outside: true }).catch(() => {});
+  }, 400);
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('meeting'))) followStorage();
+});
 
 (async () => {
   try {

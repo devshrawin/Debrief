@@ -559,6 +559,8 @@ export function decorateActions(root) {
   const count = el('span', { className: 'act-count' });
   const link = el('a', { href: 'actions.html', textContent: 'All open actions' });
   actionBox.line = el('p', { className: 'act-summary no-print' }, count, ' ', link, live);
+  actionBox.line.id = 'actions'; // the Meetings and Actions pages link to mom.html?id=..#actions
+  actionBox.line.tabIndex = -1;
   actionBox.count = count;
   actionBox.live = live;
   (table.closest('.tablewrap') || table).before(actionBox.line);

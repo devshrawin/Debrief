@@ -12,7 +12,7 @@ const dayText = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short
 const TRASH = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
 function lengthOf(m) {
-  if (!m.endedAt) return '';
+  if (!Number.isFinite(m.endedAt) || !m.endedAt) return '';
   const min = Math.max(1, Math.round((m.endedAt - m.startedAt) / 60000));
   return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`;
 }
@@ -21,7 +21,7 @@ function rowEl(m) {
   const st = meetingStatus(m, state.rec);
   const n = openCount(m);
   const live = st.key === 'recording' || st.key === 'finishing';
-  const people = (m.attendees || []).length;
+  const people = Array.isArray(m.attendees) ? m.attendees.length : 0;
   const url = live ? `live.html?id=${encodeURIComponent(m.id)}` : `mom.html?id=${encodeURIComponent(m.id)}`;
   const title = m.title || 'Untitled meeting';
   const open = make('a', { class: 'mt-open', href: url },
@@ -61,6 +61,18 @@ async function remove(id) {
 
 const empty = (title, text) => make('div', { class: 'ac-empty' }, make('strong', {}, title), make('p', { class: 'hint' }, text));
 
+// Drawing the list again replaces its rows: a keyboard user stays on the row and control they were on.
+function show(...nodes) {
+  const el = document.activeElement;
+  const row = el?.closest?.('.mt-row');
+  const at = row && { id: row.dataset.id, i: [...row.querySelectorAll('a,button')].indexOf(el), del: el.matches('.mt-del,.mt-sure') };
+  $('list').replaceChildren(...nodes);
+  if (!at) return;
+  const same = [...$('list').querySelectorAll('.mt-row')].find((r) => r.dataset.id === at.id);
+  const to = same && (at.del ? same.querySelector('.mt-del,.mt-sure') : same.querySelectorAll('a,button')[at.i] || same.querySelector('a'));
+  (to || $('q')).focus({ preventScroll: true });
+}
+
 function render() {
   const q = $('q').value.trim();
   const todo = state.all.filter((m) => meetingStatus(m, state.rec).todo);
@@ -75,29 +87,46 @@ function render() {
   $('askRow').classList.toggle('hidden', !q || !state.all.length);
   $('askRow').href = `ask.html?q=${encodeURIComponent(q)}`;
   $('askText').textContent = `“${q}”`;
-  $('clearAll').classList.toggle('hidden', !state.all.length);
+  $('clearAll').classList.toggle('hidden', !state.all.length || (state.all.length === 1 && keptCount() === 1));
   const list = (state.filter === 'todo' ? todo : state.all).filter((m) => matchesMeeting(m, q));
-  if (!state.all.length) return $('list').replaceChildren(empty('No meetings yet', 'Open your meeting tab, click the Debrief icon in the toolbar and press Start. The meeting and its minutes appear here.'));
-  if (!list.length) return $('list').replaceChildren(empty('No match', 'No meeting has that in its title, people or minutes. You can still ask it as a question.'));
-  $('list').replaceChildren(...groupMeetings(list).map((g, i) => {
+  if (!state.all.length) return show(empty('No meetings yet', 'Open your meeting tab, click the Debrief icon in the toolbar and press Start. The meeting and its minutes appear here.'));
+  if (!list.length) {
+    const n = state.filter === 'todo' ? state.all.filter((m) => matchesMeeting(m, q)).length : 0;
+    if (n) return show(empty('No match under Needs you', `${n} other meeting${n === 1 ? '' : 's'} match${n === 1 ? 'es' : ''}. Choose All to see ${n === 1 ? 'it' : 'them'}.`));
+    return show(empty('No match', 'No meeting has that in its title, people or minutes. You can still ask it as a question.'));
+  }
+  show(...groupMeetings(list).map((g, i) => {
     const h = make('h2', { id: `g${i}` }, g.label);
     return make('section', { class: 'mt-group', 'aria-labelledby': `g${i}` }, h, make('ul', { class: 'mt-list' }, ...g.items.map(rowEl)));
   }));
 }
 
+// "Delete all" keeps the meeting being recorded.
+const keptCount = () => (state.rec.recording && state.all.some((m) => m.id === state.rec.meetingId) ? 1 : 0);
+
 // Minutes being written save a heartbeat every few seconds: only a change that shows on the page draws the list again.
 let drawn = '';
 async function load() {
   const [all, rec] = await Promise.all([listMeetingMetas({ counts: [] }), getState()]);
-  const sig = JSON.stringify([all.map((m) => [m.id, m.title, m.startedAt, m.endedAt, m.attendees, m.mom?.length, openCount(m), meetingStatus(m, rec).key]), rec.meetingId]);
+  const sig = JSON.stringify([all.map((m) => [m.id, m.title, m.startedAt, m.endedAt, m.attendees, m.mom?.length, openCount(m), meetingStatus(m, rec).key]), rec.meetingId, new Date().toDateString()]); // the day: "Today" becomes "Yesterday"
   Object.assign(state, { all, rec });
   if (sig === drawn) return;
   drawn = sig;
   render();
 }
 
-$('q').oninput = render;
-$('q').onkeydown = (e) => { if (e.key === 'Enter' && $('q').value.trim() && !$('list').querySelector('.mt-row') && state.all.length) location.href = $('askRow').href; };
+// A screen reader hears what the search found, once typing pauses.
+let foundTimer = null;
+$('q').oninput = () => {
+  render();
+  clearTimeout(foundTimer);
+  if (!$('q').value.trim()) return void ($('found').textContent = '');
+  foundTimer = setTimeout(() => {
+    const n = $('list').querySelectorAll('.mt-row').length;
+    $('found').textContent = n ? `${n} meeting${n === 1 ? '' : 's'} found` : 'No meeting found';
+  }, 500);
+};
+$('q').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && $('q').value.trim() && !$('list').querySelector('.mt-row') && state.all.length) location.href = $('askRow').href; };
 for (const b of $('filters').querySelectorAll('button')) b.onclick = () => { state.filter = b.dataset.f; render(); };
 
 let allTimer = null;
@@ -107,7 +136,9 @@ $('clearAll').onclick = async () => {
   clearTimeout(allTimer);
   if (b.dataset.armed !== '1') {
     b.dataset.armed = '1';
-    b.textContent = `Click again to delete all ${state.all.length} meetings. This cannot be undone.`;
+    const kept = keptCount();
+    const n = state.all.length - kept;
+    b.textContent = `${n === 1 ? 'Click again to delete 1 meeting.' : `Click again to delete all ${n} meetings.`}${kept ? ' The one being recorded is kept.' : ''} This cannot be undone.`;
     allTimer = setTimeout(reset, 5000);
     return;
   }
@@ -123,6 +154,7 @@ chrome.storage.onChanged.addListener((c, area) => {
   clearTimeout(soon);
   soon = setTimeout(() => load().catch(() => {}), 300);
 });
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && load().catch(() => {}));
 
 (async () => {
   try {

@@ -178,11 +178,16 @@ export function matchPeople(invited, presenceIn, { entries = [], myName = '' } =
   // One person shown under two spellings ("Nolan Gorden" and "Nolan Goden"): the same first name and a surname one letter apart
   // is one person in the call, counted once, with the time span of both.
   const here = [];
+  // two people who are both on the invite are two people, however alike their surnames (Patel and Patil)
+  const invitedNames = new Set((invited || []).flatMap((p) => {
+    const spelled = prettyFromEmail(p.email);
+    return [p.name, knownName(p.email), spelled?.includes(' ') ? spelled : ''];
+  }).filter(Boolean).map(norm));
   for (const h of hereAll) {
     const t = tokens(h.name);
     const twin = here.find((o) => {
       const u = tokens(o.name);
-      return t.length >= 2 && u.length === t.length && t[0] === u[0] && t[t.length - 1] !== u[u.length - 1] && lev1(t[t.length - 1], u[u.length - 1]) && t.slice(1, -1).join(' ') === u.slice(1, -1).join(' ');
+      return !(invitedNames.has(norm(h.name)) && invitedNames.has(norm(o.name))) && t.length >= 2 && u.length === t.length && t[0] === u[0] && t[t.length - 1] !== u[u.length - 1] && lev1(t[t.length - 1], u[u.length - 1]) && t.slice(1, -1).join(' ') === u.slice(1, -1).join(' ');
     });
     if (!twin) here.push({ ...h });
     else {

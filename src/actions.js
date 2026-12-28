@@ -162,6 +162,9 @@ export function applyReview(prevItems, statuses, now = Date.now()) {
 
 // ---- the tracker view ----------------------------------------------------------------------------
 
+// A whole month name or its short form: "marketing" and "decision" only begin like one.
+const MONTH_WORD = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)$/;
+
 // "2026-10-16", "16-Oct-26", "16 Oct", "Oct 16, 2026", "16/10/2026" (day first) -> a Date at local midnight, else null.
 // A date without a year takes the year of the meeting it came from (the next year if that would be long before it).
 export function parseDue(text, refMs = Date.now()) {
@@ -172,8 +175,8 @@ export function parseDue(text, refMs = Date.now()) {
   let y, mo, d, m;
   if ((m = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(t))) [y, mo, d] = [+m[1], +m[2] - 1, +m[3]];
   else if ((m = /\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/.exec(t))) [y, mo, d] = [+m[3], +m[2] - 1, +m[1]];
-  else if ((m = /\b(\d{1,2})[ -]([a-z]{3,9})(?:[ -](\d{2,4}))?\b/.exec(t)) && month(m[2]) >= 0 && MONTHS.includes(m[2].slice(0, 3))) [y, mo, d] = [m[3] ? +m[3] : undefined, month(m[2]), +m[1]];
-  else if ((m = /\b([a-z]{3,9}) (\d{1,2})(?: (\d{2,4}))?\b/.exec(t)) && MONTHS.includes(m[1].slice(0, 3))) [y, mo, d] = [m[3] ? +m[3] : undefined, month(m[1]), +m[2]];
+  else if ((m = /\b(\d{1,2})[ -]([a-z]{3,9})(?:[ -](\d{2,4}))?\b/.exec(t)) && MONTH_WORD.test(m[2])) [y, mo, d] = [m[3] ? +m[3] : undefined, month(m[2]), +m[1]];
+  else if ((m = /\b([a-z]{3,9}) (\d{1,2})(?: (\d{2,4}))?\b/.exec(t)) && MONTH_WORD.test(m[1])) [y, mo, d] = [m[3] ? +m[3] : undefined, month(m[1]), +m[2]];
   else return null;
   if (y !== undefined && y < 100) y += 2000;
   const make = (yy) => new Date(yy, mo, d);

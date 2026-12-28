@@ -316,4 +316,15 @@ await test('A12: "Dr Rahul" is kept when Rahul is in the transcript, any name to
   assert.deepEqual(g.actions.map((a) => a.owner), ['Dr Rahul', 'Mr. Sharma', 'Prof Kumar Sharma', 'Not stated']);
 });
 
+await test('a damaged field in a backup is left out, not stored', async () => {
+  const good = { id: 'm1700000000002', title: 'Good', startedAt: 5, endedAt: 9, segments: [{ t: 1, text: 'hi' }], errors: [], mom: '# minutes', attendees: ['Bo'], items: { actions: [{ id: 'a', text: 'x' }], summary: ['s'] } };
+  const r = await importAll(backup([{ id: 'm1700000000001', attendees: 'Bob', mom: { a: 1 }, endedAt: 'x', presence: 'x', invited: 'x', items: { actions: 'x', risks: [1, { text: 'r' }] } }, good]), { mode: 'merge' });
+  const bad = await S.getMeeting('m1700000000001');
+  for (const k of ['mom', 'attendees', 'endedAt', 'presence', 'invited']) assert.equal(bad[k], undefined, k);
+  assert.deepEqual(bad.items, { actions: [], risks: [{ text: 'r' }] });
+  assert.ok(r.warnings.some((w) => /mom/.test(w)) && r.warnings.some((w) => /attendees/.test(w)), JSON.stringify(r.warnings));
+  const ok = await S.getMeeting(good.id);
+  for (const k of ['title', 'mom', 'attendees', 'items', 'endedAt']) assert.deepEqual(ok[k], good[k], k);
+});
+
 console.log(`\n${passed} passed`);
