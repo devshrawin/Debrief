@@ -132,11 +132,13 @@ const ALL = [
         say(st, 'Asking Google…', 'load');
         await patch({ geminiKey: key, geminiBackups: withFirstBackup($('t-key2').value) });
         try {
-          const out = await generate({ settings: { ...S, llmProvider: 'gemini' }, system: 'You are a connectivity test.', user: 'Reply with exactly: OK', onText: () => {} });
+          const out = await generate({ settings: { ...S, llmProvider: 'gemini', geminiBackups: [], geminiKey2: '' }, system: 'You are a connectivity test.', user: 'Reply with exactly: OK', onText: () => {} });
           tour.keyOk = true;
           await saveTour();
           say(st, `Google accepted the key (it answered "${out.trim().slice(0, 12)}").`, 'ok', 'Working');
         } catch (e) {
+          tour.keyOk = false;
+          await saveTour();
           say(st, `That did not work: ${e.message.slice(0, 160)}`, 'bad', 'Not working');
         }
         test.disabled = false;
@@ -161,7 +163,11 @@ const ALL = [
           field('Backup key (optional)', 't-key2', S.geminiBackups?.[0] || S.geminiKey2 || '', { type: 'password', placeholder: 'A key from a different Google Cloud project', hint: 'Limits count per project, so a backup only helps if it comes from a different project.' })),
       ];
     },
-    save: async () => patch({ geminiKey: $('t-key').value.trim(), geminiBackups: withFirstBackup($('t-key2').value) }),
+    save: async () => {
+      const key = $('t-key').value.trim();
+      if (key !== S.geminiKey) tour.keyOk = false; // a different key has not been tested (go() stores the tour)
+      await patch({ geminiKey: key, geminiBackups: withFirstBackup($('t-key2').value) });
+    },
   },
   {
     id: 'mic',
@@ -471,7 +477,7 @@ const ALL = [
       const dictLines = S.dictionary.trim() ? S.dictionary.trim().split('\n').length : 0;
       return [
         h('div', { class: 'card checkcard' }, h('ul', { class: 'checklist', 'aria-label': 'Your setup' },
-          item(tour.keyOk || !!S.geminiKey, false, 'Gemini key', tour.keyOk ? 'Tested and working.' : S.geminiKey ? 'Saved (not tested).' : 'Not added yet: you need this to record.'),
+          item(!!S.geminiKey, false, 'Gemini key', S.geminiKey ? (tour.keyOk ? 'Tested and working.' : 'Saved (not tested).') : 'Not added yet: you need this to record.'),
           item(micOk, true, 'Microphone', micOk ? 'Allowed.' : 'Not allowed yet. Only the other participants are recorded.'),
           item(!!S.myName, true, 'Your name', S.myName || 'Not set.'),
           item(!!dictLines, true, 'Names and terms', dictLines ? `${dictLines} ${dictLines === 1 ? 'entry' : 'entries'}.` : "Empty. Add your team's names later."),
@@ -579,6 +585,7 @@ $('skipAll').onclick = async (e) => {
   const saved = (await chrome.storage.local.get('tour')).tour;
   const fresh = new URLSearchParams(location.search).get('restart') === '1';
   tour = saved && !fresh && !saved.done ? { visited: [], keyOk: false, ...saved } : { step: 0, visited: [], keyOk: !!saved?.keyOk };
+  if (!S.geminiKey) tour.keyOk = false; // the key was removed since it was tested
   micOk = await navigator.permissions.query({ name: 'microphone' }).then((q) => q.state === 'granted').catch(() => false);
   try {
     for (const c of await chrome.commands.getAll()) if (c.shortcut) shortcuts[c.name] = c.shortcut;
