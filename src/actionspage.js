@@ -43,12 +43,8 @@ async function load(focusAt, { outside = false } = {}) {
   state.anyAction = metas.some((m) => Array.isArray(m.items?.actions) && m.items.actions.length);
   state.done = L.recentDone(metas);
   state.loaded = true;
-  const sig = JSON.stringify([state.open, state.done, state.hasItems, state.anyAction]);
-  if (outside) {
-    if (sig === drawn) return;
-    const row = document.activeElement?.closest?.('#list .ac-row');
-    if (row && document.activeElement.matches('input')) focusAt = { key: row.dataset.key };
-  }
+  const sig = JSON.stringify([state.open, state.done, state.hasItems, state.anyAction, new Date().toDateString()]); // the day: the due groups move on
+  if (outside && sig === drawn) return;
   drawn = sig;
   render(focusAt);
 }
@@ -95,6 +91,22 @@ function paintCounts() {
   else $('counts').textContent = state.loaded ? (counts.open ? `${counts.open} open${counts.overdue ? ` · ${counts.overdue} overdue` : ''}` : '') : '';
 }
 
+// Drawing the list again replaces it: a keyboard user stays on the control they were on.
+function placeOfFocus() {
+  const a = document.activeElement;
+  if (!a || !$('list').contains(a)) return null;
+  const row = a.closest('.ac-row');
+  return row ? { key: row.dataset.key, i: [...row.querySelectorAll('a,input')].indexOf(a) } : { href: a.getAttribute('href') };
+}
+
+function focusPlace(at) {
+  if (!at) return;
+  const to = at.href
+    ? [...$('list').querySelectorAll('h2 a')].find((a) => a.getAttribute('href') === at.href)
+    : $('list').querySelector(`.ac-row[data-key="${CSS.escape(at.key || '')}"]`)?.querySelectorAll('a,input')[at.i];
+  (to || $('q')).focus({ preventScroll: true });
+}
+
 function render(focusAt, { counts: paintC = true } = {}) {
   if (paintC) paintCounts();
   $('tools').classList.toggle('hidden', !state.hasItems);
@@ -105,8 +117,10 @@ function render(focusAt, { counts: paintC = true } = {}) {
   }
   const list = shown();
   const box = $('list');
+  const at = focusAt ? null : placeOfFocus();
   if (!state.hasItems) {
     box.replaceChildren(emptyCard('No actions yet', `Actions appear here after your next meeting's minutes are written.${state.classic ? ' Actions are tracked when minutes are written the structured way (Settings → Minutes).' : ''}`));
+    focusPlace(at);
     return;
   }
   if (!list.length) {
@@ -117,6 +131,7 @@ function render(focusAt, { counts: paintC = true } = {}) {
         : ['No open actions.', state.showDone ? 'Every action from your meetings is done. Show done looks back 30 days.' : 'Every action from your meetings is done. Switch on Show done to look back, or write the minutes of a new meeting.'];
     box.replaceChildren(emptyCard(title, text));
     if (focusAt) $('q').focus();
+    focusPlace(at);
     return;
   }
   const groups = L.groupActions(list, state.mode);
@@ -139,6 +154,7 @@ function render(focusAt, { counts: paintC = true } = {}) {
     const same = focusAt.key && box.querySelector(`.ac-row[data-key="${CSS.escape(focusAt.key)}"] input`);
     (same || (focusAt.index != null ? rows[Math.min(focusAt.index, rows.length - 1)] || $('q') : null))?.focus();
   }
+  focusPlace(at);
 }
 
 function emptyCard(title, text) {
@@ -215,7 +231,7 @@ $('showDone').onchange = () => {
   render();
 };
 // coming back to the tab: another page may have ticked something
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && state.loaded && load().catch(() => {}));
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && state.loaded && load(undefined, { outside: true }).catch(() => {}));
 // and a window beside this one does not hide it: follow the storage
 let soon = null;
 function followStorage() {

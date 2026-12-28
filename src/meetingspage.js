@@ -44,11 +44,17 @@ function rowEl(m) {
   return li;
 }
 
+// The press that confirms must be a separate one: a double-click would otherwise delete before the question can be read.
+let armedAt = 0;
+const tooSoon = () => Date.now() - armedAt < 700;
+
 let disarm = null;
 async function remove(id) {
+  if (state.armed === id && tooSoon()) return;
   clearTimeout(disarm);
   if (state.armed !== id) {
     state.armed = id;
+    armedAt = Date.now();
     render();
     document.querySelector('.mt-sure')?.focus();
     disarm = setTimeout(() => { state.armed = null; render(); }, 4000);
@@ -118,26 +124,31 @@ async function load() {
 
 // A screen reader hears what the search found, once typing pauses.
 let foundTimer = null;
-$('q').oninput = () => {
-  render();
+function announceFound() {
   clearTimeout(foundTimer);
   if (!$('q').value.trim()) return void ($('found').textContent = '');
   foundTimer = setTimeout(() => {
     const n = $('list').querySelectorAll('.mt-row').length;
     $('found').textContent = n ? `${n} meeting${n === 1 ? '' : 's'} found` : 'No meeting found';
   }, 500);
+}
+$('q').oninput = () => {
+  render();
+  announceFound();
 };
 $('q').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && $('q').value.trim() && !$('list').querySelector('.mt-row') && state.all.length) location.href = $('askRow').href; };
-for (const b of $('filters').querySelectorAll('button')) b.onclick = () => { state.filter = b.dataset.f; render(); };
+for (const b of $('filters').querySelectorAll('button')) b.onclick = () => { state.filter = b.dataset.f; render(); announceFound(); };
 radioKeys($('filters'));
 
 let allTimer = null;
 $('clearAll').onclick = async () => {
   const b = $('clearAll');
   const reset = () => { b.dataset.armed = ''; b.textContent = 'Delete all meetings'; };
+  if (b.dataset.armed === '1' && tooSoon()) return;
   clearTimeout(allTimer);
   if (b.dataset.armed !== '1') {
     b.dataset.armed = '1';
+    armedAt = Date.now();
     const kept = keptCount();
     const n = state.all.length - kept;
     b.textContent = `${n === 1 ? 'Click again to delete 1 meeting.' : `Click again to delete all ${n} meetings.`}${kept ? ' The one being recorded is kept.' : ''} This cannot be undone.`;
@@ -149,6 +160,11 @@ $('clearAll').onclick = async () => {
   for (const m of state.all) if (!(rec.recording && rec.meetingId === m.id)) await deleteMeetingAndStop(m.id);
   await load();
 };
+
+// a held Enter or Space repeats: it is one press, not a second one
+document.addEventListener('keydown', (e) => {
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.mt-del, .mt-sure, #clearAll')) e.preventDefault();
+});
 
 let soon = null;
 chrome.storage.onChanged.addListener((c, area) => {

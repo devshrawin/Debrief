@@ -183,6 +183,17 @@ await test('same title on the same day: two sources with their own labels, in wh
   assert.equal(A.buildAskPrompt({ question: 'budget', meetings: [two[0]] }).sources[0].label, 'Standup, 12 Oct 2026');
 });
 
+await test('other things Markdown changes do not reach the labels, and ordinary titles keep theirs', () => {
+  const label = (title) => A.titlesFor([mk('a', title, 12, [])]).get('a').replace(/, 12 Oct 2026$/, '');
+  assert.equal(label('_Weekly_ sync'), 'Weekly sync');
+  assert.equal(label('~~Old~~ plan'), 'Old plan');
+  assert.equal(label('a \\\\ b'), 'a b');
+  assert.equal(label('www.acme.com review'), 'www acme.com review');
+  assert.equal(label('https://www.acme.com review'), 'www acme.com review');
+  assert.equal(label('snake_case plan'), 'snake_case plan');
+  assert.equal(label('Title'), 'Title');
+});
+
 await test('brackets and Markdown marks in a title do not reach the labels', () => {
   const m = mk('a', '[Urgent] *review*', 12, ['the depot link is late']);
   const p = A.buildAskPrompt({ question: 'depot', meetings: [m] });
