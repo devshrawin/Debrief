@@ -76,7 +76,7 @@ const PRELUDE = `window.__relay = []; window.__skip = [];
     if (!String(url).startsWith('https://script.google.com/')) return realFetch(url, opts);
     const body = JSON.parse(opts.body); window.__relay.push(body);
     const ok = (l) => String(l || '').split(',').filter((a) => a && !window.__skip.includes(a));
-    return new Response(JSON.stringify({ ok: true, to: ok(body.to).join(','), cc: ok(body.cc), bcc: ok(body.bcc), skipped: window.__skip }), { status: 200 });
+    return new Response(JSON.stringify({ ok: true, to: ok(body.to).join(',') || 'me@acme.com', cc: ok(body.cc), bcc: ok(body.bcc), skipped: window.__skip }), { status: 200 });
   };`;
 let current = null;
 async function openPage(url) {
@@ -192,11 +192,23 @@ try {
     await p.reload();
     const v = await p.evaluate(`document.getElementById('notes').value`);
     check('notes are saved without pressing Write, and are there after a reload', (await stored('note')).notes === 'Project Falcon' && v === 'Project Falcon', v);
+    await p.evaluate(`document.getElementById('tabSp').click(); document.getElementById('notesBox').open = true; const n2 = document.getElementById('notes'); n2.focus(); n2.select();`);
+    await p.s('Input.insertText', { text: 'LASTWORDS' });
+    await sleep(100);
+    await p.reload();
+    const last = await p.evaluate(`document.getElementById('notes').value`);
+    check('the last words survive a reload within half a second', (await stored('note')).notes === 'LASTWORDS' && last === 'LASTWORDS', last);
+    // nothing typed: neither loading nor leaving writes
+    await opts.evaluate(`window.__writes = 0; window.__count = (c) => c['meeting:note'] && window.__writes++; chrome.storage.onChanged.addListener(window.__count);`);
+    await p.reload();
+    await sleep(800);
+    const writes = await opts.evaluate(`chrome.storage.onChanged.removeListener(window.__count), window.__writes`);
+    check('loading and leaving the page without typing writes nothing', writes === 0, `writes=${writes}`);
   }
 
   // ---- while a rewrite runs; sharing ----
   {
-    const p = await page(meeting('share', { mom: '# Old minutes', decided: true }));
+    let p = await page(meeting('share', { mom: '# Old minutes', decided: true }));
     modelDelay = 4000;
     await p.evaluate(`document.getElementById('shareBox').open = true; document.getElementById('shareTo').value = 'a@example.com'; document.getElementById('gen').click()`);
     await p.waitFor(`!document.getElementById('abort').classList.contains('hidden')`);
@@ -215,9 +227,38 @@ try {
     await p.reload();
     const say = await p.evaluate(`document.getElementById('shareStatus').textContent`);
     check('a share that reached nobody still says so after a reload, and is not "Shared"', /Not allowed by your script/.test(say) && !(await stored('share')).sharedAt, say);
+    const pl = await openPage(`chrome-extension://${id}/meetings.html`);
+    await pl.waitFor(`/Meeting share/.test(document.body.innerText)`);
+    const list = await pl.evaluate(`document.body.innerText`);
+    check('and the Meetings page does not show it as "Shared"', /Meeting share/.test(list) && !/\bShared\b/.test(list), list.slice(0, 300));
+    p = await openPage(`chrome-extension://${id}/mom.html?id=share`);
+    await p.evaluate(`document.getElementById('shareBox').open = true; document.getElementById('shareTo').value = 'a@example.com, notanemail'; document.getElementById('shareSend').click()`);
     await p.evaluate(`document.getElementById('shareTo').value = 'Bob <bob@example.com>; c@example.com'; document.getElementById('shareSend').click()`);
     await p.waitFor(`__relay.length === 1`);
     check('"Name <address>" entries are sent to', (await p.evaluate('__relay[0].to')) === 'bob@example.com,c@example.com' && !!(await p.waitFor(`/Shared with bob/.test(document.getElementById('shareStatus').textContent)`)));
+    await p.evaluate(`__relay.length = 0; document.getElementById('shareTo').value = 'Doe, John <john@acme.com>; "Roe, Jane" <jane@acme.com>, Poe, Ann <ann@acme.com>; c@example.com'; document.getElementById('shareSend').click()`);
+    const sure = await p.waitFor(`document.querySelector('dialog[open] h2')?.textContent`, 3000);
+    if (sure) await p.evaluate(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Send').click()`);
+    await p.waitFor(`__relay.length === 1`, 4000);
+    const sentTo = await p.evaluate(`__relay[0]?.to || document.getElementById('shareStatus').textContent`);
+    check('"Surname, First <address>" pasted from a mail program is sent to', sentTo === 'john@acme.com,jane@acme.com,ann@acme.com,c@example.com', sentTo);
+
+    // held-back addresses that the script then refuses
+    p = await page(meeting('held', { mom: '# M', decided: true, shareHeld: ['a@example.com', 'z@example.com'] }));
+    const share = `document.getElementById('shareHeldNow').click(); document.getElementById('shareSend').click(); (async () => { for (let i = 0; i < 30; i++) { const b = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent === 'Send'); if (b) return b.click(); await new Promise((r) => setTimeout(r, 100)); } })()`;
+    const said = `document.getElementById('shareStatus').textContent`;
+    await p.evaluate(`__skip = ['z@example.com']; ${share}`);
+    await p.waitFor(`__relay.length === 1 && !document.getElementById('shareSend').hasAttribute('aria-disabled')`);
+    const now = await p.evaluate(said);
+    check('a refused held address says why right after Share', /Not allowed by your script: z@example\.com/.test(now), now);
+    await p.reload();
+    const later = await p.evaluate(said);
+    check('and after a reload, and stays held', /Not allowed by your script: z@example\.com/.test(later) && JSON.stringify((await stored('held')).shareHeld) === '["z@example.com"]', later);
+    await p.evaluate(share);
+    await p.waitFor(`/Shared with z@/.test(${said})`);
+    const done = await p.evaluate(said);
+    check('once the script allows it, nothing stays held', done === 'Shared with z@example.com ✓' && !(await stored('held')).shareHeld.length, done);
+
     const p2 = await page(meeting('nomom', { decided: true, job: { state: 'failed', error: 'x' } }));
     check('with no minutes Share is disabled', await p2.evaluate(`document.getElementById('shareSend').disabled`));
   }
