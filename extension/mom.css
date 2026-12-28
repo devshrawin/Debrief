@@ -104,59 +104,58 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .state.none .hint { margin: 0; }
 
 /* the minutes article (token based so a print stylesheet can override it) */
-#mom { padding: 8px 40px 32px; min-height: 120px; overflow-wrap: anywhere; }
-#mom > :first-child { margin-top: 24px; }
-#mom h1 { font-size: 22px; margin: 24px 0 6px; }
-#mom h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tint); margin: 28px 0 10px; }
-#mom h3 { font-size: 15px; margin: 18px 0 6px; }
-#mom p, #mom li { font-size: 15px; line-height: 1.75; text-wrap: pretty; max-width: none; }
-#mom p { margin: 0 0 10px; }
-#mom ul, #mom ol { margin: 0 0 10px; padding-left: 22px; }
-#mom ul { display: flex; flex-direction: column; gap: 4px; }
-#mom li > p { margin: 0; }
-#mom a { overflow-wrap: anywhere; }
-#mom .tablewrap { overflow-x: auto; margin: 8px 0 12px; }
-#mom table { width: 100%; border-collapse: collapse; font-size: 14px; }
-#mom th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--line); }
-#mom td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.6; }
-#mom td .chip { font-size: 12px; padding: 1px 9px; }
+/* The editor's Preview shows the finished document, so it takes the same rules. */
+:is(#mom, #mdPreview) { padding: 8px 40px 32px; min-height: 120px; overflow-wrap: anywhere; }
+:is(#mom, #mdPreview) > :first-child { margin-top: 24px; }
+:is(#mom, #mdPreview) h1 { font-size: 22px; margin: 24px 0 6px; }
+:is(#mom, #mdPreview) h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tint); margin: 28px 0 10px; }
+:is(#mom, #mdPreview) h3 { font-size: 15px; margin: 18px 0 6px; }
+:is(#mom, #mdPreview) p, :is(#mom, #mdPreview) li { font-size: 15px; line-height: 1.75; text-wrap: pretty; max-width: none; }
+:is(#mom, #mdPreview) p { margin: 0 0 10px; }
+:is(#mom, #mdPreview) ul, :is(#mom, #mdPreview) ol { margin: 0 0 10px; padding-left: 22px; }
+:is(#mom, #mdPreview) ul { display: flex; flex-direction: column; gap: 4px; }
+:is(#mom, #mdPreview) li > p { margin: 0; }
+:is(#mom, #mdPreview) a { overflow-wrap: anywhere; }
+:is(#mom, #mdPreview) .tablewrap { overflow-x: auto; margin: 8px 0 12px; }
+:is(#mom, #mdPreview) table { width: 100%; border-collapse: collapse; font-size: 14px; }
+:is(#mom, #mdPreview) th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--line); }
+:is(#mom, #mdPreview) td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.6; }
+:is(#mom, #mdPreview) td .chip { font-size: 12px; padding: 1px 9px; }
 /* long "Name (address)" cells must not squeeze the other columns into one letter per line: only the first column breaks anywhere */
-#mom td, #mom th { overflow-wrap: break-word; }
-#mom td:first-child, #mom th:first-child { overflow-wrap: anywhere; min-width: 140px; }
-#mom table { min-width: 560px; }
-#mom td[data-label^="Owner"], #mom td[data-label^="Due"] { white-space: normal; min-width: 90px; }
-#mom td[data-label^="Action"] { overflow-wrap: anywhere; }
-#mom:has(> .amx) { overflow-x: auto; }
-#mom .amx td, #mom .amx th { overflow-wrap: anywhere; }
-#mom .amx table { max-width: 100%; }
-#mdPreview { overflow-wrap: anywhere; min-width: 0; }
-#mdPreview a { overflow-wrap: anywhere; }
-#mdPreview table { display: block; overflow-x: auto; }
-#mom table[data-stack] td[data-label^="Action"] { min-width: 260px; }
-#mom hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
-#mom blockquote { margin: 8px 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
-#mom code { font: 13px ui-monospace, Consolas, monospace; background: var(--sunk); padding: 1px 5px; border-radius: 5px; }
-#mom .added { margin: 26px 0 0; padding: 16px 18px; border-radius: 12px; background: var(--info-bg); border: 1px dashed var(--info-line); }
-#mom .added h2 { margin: 0 0 8px; color: var(--tint); font-size: 11.5px; }
-#mom .added p, #mom .added li { font-size: 14.5px; }
-#mom .added > :last-child { margin-bottom: 0; }
-#mom .added p.note, #mom .added p.note em { font-size: 12.5px; color: var(--muted); font-style: normal; }
-#mom p.foot, #mom p.foot em { margin-top: 18px; font-size: 12.5px; color: var(--muted); font-style: normal; }
+:is(#mom, #mdPreview) td, :is(#mom, #mdPreview) th { overflow-wrap: break-word; }
+:is(#mom, #mdPreview) td:first-child, :is(#mom, #mdPreview) th:first-child { overflow-wrap: anywhere; min-width: 140px; }
+:is(#mom, #mdPreview) table { min-width: 560px; }
+:is(#mom, #mdPreview) td[data-label^="Owner"], :is(#mom, #mdPreview) td[data-label^="Due"] { white-space: normal; min-width: 90px; }
+:is(#mom, #mdPreview) td[data-label^="Action"] { overflow-wrap: anywhere; }
+:is(#mom, #mdPreview):has(> .amx) { overflow-x: auto; }
+:is(#mom, #mdPreview) .amx td, :is(#mom, #mdPreview) .amx th { overflow-wrap: anywhere; }
+:is(#mom, #mdPreview) .amx table { max-width: 100%; }
+#mdPreview { min-width: 0; }
+:is(#mom, #mdPreview) table[data-stack] td[data-label^="Action"] { min-width: 260px; }
+:is(#mom, #mdPreview) hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+:is(#mom, #mdPreview) blockquote { margin: 8px 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
+:is(#mom, #mdPreview) code { font: 13px ui-monospace, Consolas, monospace; background: var(--sunk); padding: 1px 5px; border-radius: 5px; }
+:is(#mom, #mdPreview) .added { margin: 26px 0 0; padding: 16px 18px; border-radius: 12px; background: var(--info-bg); border: 1px dashed var(--info-line); }
+:is(#mom, #mdPreview) .added h2 { margin: 0 0 8px; color: var(--tint); font-size: 11.5px; }
+:is(#mom, #mdPreview) .added p, :is(#mom, #mdPreview) .added li { font-size: 14.5px; }
+:is(#mom, #mdPreview) .added > :last-child { margin-bottom: 0; }
+:is(#mom, #mdPreview) .added p.note, :is(#mom, #mdPreview) .added p.note em { font-size: 12.5px; color: var(--muted); font-style: normal; }
+:is(#mom, #mdPreview) p.foot, :is(#mom, #mdPreview) p.foot em { margin-top: 18px; font-size: 12.5px; color: var(--muted); font-style: normal; }
 /* the official sheet fills its card with the same space on every side */
-@media screen { #mom:has(> .amx) { padding: 20px; } #mom:has(> .amx) > .amx { max-width: none !important; margin: 0 !important; border-radius: var(--r-sm); } #mom:has(> .amx) > :first-child { margin-top: 0; } }
+@media screen { :is(#mom, #mdPreview):has(> .amx) { padding: 20px; } :is(#mom, #mdPreview):has(> .amx) > .amx { max-width: none !important; margin: 0 !important; border-radius: var(--r-sm); } :is(#mom, #mdPreview):has(> .amx) > :first-child { margin-top: 0; } }
 /* the official sheet in a narrow column (a small window, or the lists on both sides): its tables reflow (cells wrap, the fixed column widths give way) instead of running past the card. Screen only: print, Word and email use the markup as it is. */
 #momTab { container: minutes / inline-size; }
 @media screen { @container minutes (max-width: 660px) {
-  #mom:has(> .amx) { padding: 8px; }
-  #mom .amx { padding: 8px 4px !important; }
-  #mom .amx table { min-width: 0; }
-  #mom .amx { overflow-x: auto; }
-  #mom .amx th, #mom .amx td { width: auto !important; min-width: 0 !important; padding: 3px 4px !important; font-size: 9pt !important; overflow-wrap: break-word; hyphens: auto; }
-  #mom .amx th { font-size: 8.5pt !important; }
-  #mom .amx td p, #mom .amx td li { font-size: 9pt; line-height: 1.35; }
-  #mom .amx th[width="56"], #mom .amx td[width="56"] { width: 34px !important; padding-inline: 2px !important; }
-  #mom .amx .amx-nw { white-space: nowrap; overflow-wrap: normal; hyphens: none; }
-  #mom .amx .amx-h1 { font-size: 24pt !important; }
+  :is(#mom, #mdPreview):has(> .amx) { padding: 8px; }
+  :is(#mom, #mdPreview) .amx { padding: 8px 4px !important; }
+  :is(#mom, #mdPreview) .amx table { min-width: 0; }
+  :is(#mom, #mdPreview) .amx { overflow-x: auto; }
+  :is(#mom, #mdPreview) .amx th, :is(#mom, #mdPreview) .amx td { width: auto !important; min-width: 0 !important; padding: 3px 4px !important; font-size: 9pt !important; overflow-wrap: break-word; hyphens: auto; }
+  :is(#mom, #mdPreview) .amx th { font-size: 8.5pt !important; }
+  :is(#mom, #mdPreview) .amx td p, :is(#mom, #mdPreview) .amx td li { font-size: 9pt; line-height: 1.35; }
+  :is(#mom, #mdPreview) .amx th[width="56"], :is(#mom, #mdPreview) .amx td[width="56"] { width: 34px !important; padding-inline: 2px !important; }
+  :is(#mom, #mdPreview) .amx .amx-nw { white-space: nowrap; overflow-wrap: normal; hyphens: none; }
+  :is(#mom, #mdPreview) .amx .amx-h1 { font-size: 24pt !important; }
 } }
 #mom.streaming > :last-child::after { content: ""; display: inline-block; width: 8px; height: 18px; margin-left: 3px; background: var(--brand); vertical-align: text-bottom; animation: bl 1s steps(2) infinite; }
 @keyframes bl { 50% { opacity: 0; } }
@@ -185,7 +184,7 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .ed-x { border: 0; background: transparent; color: var(--muted, #6b7280); font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
 .ed-x:hover, .ed-x:focus-visible { background: var(--rec-bg, #fde8e8); color: var(--rec-ink, #b42318); }
 .ed-add { border: 1px dashed var(--line-strong, #c9cdd6); background: transparent; color: var(--tint); border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; margin-top: 8px; }
-.ed-add:hover { background: var(--tint, #eeecfb); }
+.ed-add:hover { background: var(--tint-soft); }
 .ed-rm { display: block; margin: 10px 0 0 auto; border: 0; background: transparent; color: var(--muted, #6b7280); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
 .ed-rm:hover { color: var(--rec-ink, #b42318); }
 .ed-scroll { overflow-x: auto; }
@@ -226,7 +225,7 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 @media (max-width: 600px) {
   main { padding: 20px 16px 48px; }
   #title { font-size: 24px; }
-  #mom { padding: 4px 16px 24px; }
+  :is(#mom, #mdPreview) { padding: 4px 16px 24px; }
   .tline { grid-template-columns: 76px minmax(0, 1fr); padding: 10px 14px; }
   .tline .text { grid-column: 1 / -1; }
   .tabs button { padding: 0 12px; }

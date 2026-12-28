@@ -5,7 +5,8 @@
 // ---------------------------------------------------------------- Markdown <-> blocks (pure, no DOM)
 
 const HEAD = /^(#{1,6})\s+(.*)$/;
-const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+// a bare marker is an empty point (minutes saved before blank points were left out); a bare long number is a wrapped year
+const ITEM = /^(\s*)([-*+](?=\s|$)|\d{1,2}[.)](?=\s|$)|\d+[.)](?=\s))(?:\s+(.*))?$/;
 const COMMENT = /^\s*<!--.*-->\s*$/;
 const isPipeRow = (l) => /^\s*\|.*\|\s*$/.test(l);
 const isSep = (l) => isPipeRow(l) && /-/.test(l) && /^[\s|:-]+$/.test(l);
@@ -56,7 +57,7 @@ export function parseBlocks(md) {
       const ordered = /\d/.test(l.match(ITEM)[2]);
       while (i < lines.length && ITEM.test(lines[i])) {
         const m = lines[i++].match(ITEM);
-        items.push({ indent: m[1].replace(/\t/g, '  ').length >= 2 ? 1 : 0, text: m[3].trim() });
+        items.push({ indent: m[1].replace(/\t/g, '  ').length >= 2 ? 1 : 0, text: (m[3] || '').trim() });
       }
       blocks.push({ t: 'list', ordered, items });
     } else {
@@ -76,11 +77,14 @@ export function serializeBlocks(blocks) {
     else if (b.t === 'p') out.push(b.text.split('\n').map((x) => x.trimEnd()).join('\n'));
     else if (b.t === 'list') {
       let n = 0;
-      out.push(
-        b.items
-          .map((it) => `${it.indent ? '  ' : ''}${b.ordered ? `${it.indent ? 1 : ++n}.` : '-'} ${it.text}`.trimEnd())
-          .join('\n')
-      );
+      // a point left empty is not written (the editor keeps its field on screen): a bare marker is not a point
+      const items = b.items.filter((it) => it.text.trim());
+      if (items.length)
+        out.push(
+          items
+            .map((it) => `${it.indent ? '  ' : ''}${b.ordered ? `${it.indent ? 1 : ++n}.` : '-'} ${it.text}`.trimEnd())
+            .join('\n')
+        );
     } else if (b.t === 'table') {
       const cols = b.head.length;
       const sep = b.sep && splitRow(b.sep).length === cols ? b.sep : `|${Array(cols).fill('---').join('|')}|`;
@@ -130,21 +134,29 @@ export function mountEditor(root, md, onChange) {
   const history = [];
   let focusNext = null;
   const emit = () => onChange(serializeBlocks(blocks));
-  const snapshot = () => {
-    history.push(JSON.stringify(blocks));
+  const snapshot = (state = JSON.stringify(blocks)) => {
+    history.push(state);
     if (history.length > 60) history.shift();
   };
+  let last = JSON.stringify(blocks); // the blocks before the latest keystroke: a field has already changed them when typed() runs
   let typing = null;
+  const endBurst = () => {
+    clearTimeout(typing);
+    typing = null;
+  };
   const typed = () => {
     // one undo step per burst of typing
-    if (!typing) snapshot();
+    if (!typing) snapshot(last);
     clearTimeout(typing);
     typing = setTimeout(() => (typing = null), 900);
+    last = JSON.stringify(blocks);
     emit();
   };
   const change = (fn, focus) => {
+    endBurst();
     snapshot();
     fn();
+    last = JSON.stringify(blocks);
     focusNext = focus || null;
     draw();
     emit();
@@ -171,11 +183,11 @@ export function mountEditor(root, md, onChange) {
         h('div', { class: `ed-item${it.indent ? ' sub' : ''}`, role: 'listitem' },
           h('span', { class: 'ed-bullet', 'aria-hidden': 'true' }, b.ordered ? `${ii + 1}.` : '•'),
           f,
-          h('button', { type: 'button', class: 'ed-x', title: 'Remove this point', 'aria-label': `Remove point ${ii + 1}`, onclick: () => change(() => b.items.splice(ii, 1)) }, '×'))
+          h('button', { type: 'button', class: 'ed-x', title: 'Remove this point', 'aria-label': `Remove point ${ii + 1}`, onclick: () => change(() => b.items.splice(ii, 1), b.items.length > 1 ? `${bi}.${Math.min(ii, b.items.length - 2)}` : `${bi}.add`) }, '×'))
       );
     });
     return h('div', { class: 'ed-block' }, ul,
-      h('button', { type: 'button', class: 'ed-add', onclick: () => change(() => b.items.push({ indent: 0, text: '' }), `${bi}.${b.items.length}`) }, '+ Add a point'));
+      h('button', { type: 'button', class: 'ed-add', 'data-key': `${bi}.add`, onclick: () => change(() => b.items.push({ indent: 0, text: '' }), `${bi}.${b.items.length}`) }, '+ Add a point'));
   }
 
   function drawTable(b, bi) {
@@ -194,11 +206,11 @@ export function mountEditor(root, md, onChange) {
         f.dataset.key = `${bi}.${ri}.${ci}`;
         return h('td', {}, f);
       }), h('td', { class: 'ed-gutter' },
-        h('button', { type: 'button', class: 'ed-x', title: 'Remove this row', 'aria-label': `Remove row ${ri + 1}`, onclick: () => change(() => { b.rows.splice(ri, 1); renumber(b); }) }, '×')))
+        h('button', { type: 'button', class: 'ed-x', title: 'Remove this row', 'aria-label': `Remove row ${ri + 1}`, onclick: () => change(() => { b.rows.splice(ri, 1); renumber(b); }, b.rows.length > 1 ? `${bi}.${Math.min(ri, b.rows.length - 2)}.${counter ? 1 : 0}` : `${bi}.add`) }, '×')))
     );
     return h('div', { class: 'ed-block' },
       h('div', { class: 'ed-scroll' }, h('table', { class: 'ed-table' }, h('thead', {}, head), h('tbody', {}, ...body))),
-      h('button', { type: 'button', class: 'ed-add', onclick: () => change(() => { b.rows.push(Array(b.head.length).fill('')); renumber(b); }, `${bi}.${b.rows.length}.${counter ? 1 : 0}`) }, '+ Add a row'));
+      h('button', { type: 'button', class: 'ed-add', 'data-key': `${bi}.add`, onclick: () => change(() => { b.rows.push(Array(b.head.length).fill('')); renumber(b); }, `${bi}.${b.rows.length}.${counter ? 1 : 0}`) }, '+ Add a row'));
   }
 
   function draw() {
@@ -236,7 +248,9 @@ export function mountEditor(root, md, onChange) {
     undo() {
       const prev = history.pop();
       if (!prev) return false;
+      endBurst();
       blocks = JSON.parse(prev);
+      last = prev;
       draw();
       emit();
       return true;
@@ -244,7 +258,11 @@ export function mountEditor(root, md, onChange) {
     canUndo: () => history.length > 0,
     // used when the text version was edited by hand
     load(newMd) {
-      blocks = parseBlocks(newMd);
+      const next = parseBlocks(newMd);
+      endBurst();
+      if (serializeBlocks(next) !== serializeBlocks(blocks)) snapshot();
+      blocks = next;
+      last = JSON.stringify(blocks);
       draw();
     },
     getMd: () => serializeBlocks(blocks),

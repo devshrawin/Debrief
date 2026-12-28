@@ -152,4 +152,52 @@ await test('the official format can be corrected through the editor and still pa
   assert.equal(A.parseTemplateMarkdown(last()).actions[0].text, 'Confirm the vendor supply by 19-Oct-26.');
 });
 
+await test('Undo brings back text that was typed over or deleted, and steps back over a hand edit of the text', () => {
+  const md = '## Risks\n\n- Go live after the second link is tested.\n';
+  const { root, ed } = mount(md);
+  const field = () => root.querySelector('.ed-list .ed-f');
+  type(field(), '');
+  ed.undo();
+  assert.equal(ed.getMd(), md, 'one input that empties a field');
+  type(field(), 'a');
+  type(field(), 'abc');
+  ed.undo();
+  assert.equal(ed.getMd(), md, 'one burst, one step');
+  type(field(), 'changed');
+  const before = ed.getMd();
+  ed.load(`${before}\n## Extra\n`);
+  ed.undo();
+  assert.equal(ed.getMd(), before, 'back to the state just before the text was edited');
+  ed.undo();
+  assert.equal(ed.getMd(), md);
+  ed.load(ed.getMd());
+  assert.equal(ed.canUndo(), false, 'loading the same text is no step');
+});
+
+await test('an empty point is not written, and a bare marker saved earlier opens as a list', () => {
+  const list = (items, ordered = false) => ({ t: 'list', ordered, items: items.map((text) => ({ indent: 0, text })) });
+  assert.equal(serializeBlocks([list(['a', '', 'b'])]), '- a\n- b\n');
+  assert.equal(serializeBlocks([list(['', 'a'], true)]), '1. a\n');
+  assert.equal(serializeBlocks([list(['', ' '])]), '\n');
+  assert.deepEqual(parseBlocks('- a\n-\n').map((b) => b.t), ['list']);
+  assert.equal(serializeBlocks(parseBlocks('- a\n-\n')), '- a\n');
+  assert.deepEqual(parseBlocks('---').map((b) => b.t), ['p']);
+  assert.deepEqual(parseBlocks('We start in\n2027.').map((b) => b.t), ['p'], 'a wrapped year is not a list');
+  const { root, ed } = mount('- a\n');
+  click(root.querySelector('.ed-add'));
+  assert.equal(root.querySelectorAll('.ed-list .ed-f').length, 2, 'the empty field stays on screen');
+  assert.equal(ed.getMd(), '- a\n');
+});
+
+await test('removing with x leaves the focus on a neighbour, or on the add button when nothing is left', async () => {
+  const { root } = mount('- one\n- two\n\n| SR | Action |\n|---|---|\n| 1 | a |\n');
+  document.body.append(root);
+  click(root.querySelectorAll('.ed-list .ed-x')[1]);
+  assert.equal(document.activeElement.value, 'one');
+  click(root.querySelector('.ed-list .ed-x'));
+  assert.equal(document.activeElement.textContent, '+ Add a point');
+  click(root.querySelector('.ed-table .ed-x'));
+  assert.equal(document.activeElement.textContent, '+ Add a row');
+});
+
 console.log(`\n${passed} passed`);

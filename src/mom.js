@@ -4,7 +4,7 @@ import { cleanTranscript, makeDeduper, isLegacyCapture } from './sttclean.js';
 import { renderMinutesHtml, isTemplateMd, setOrg, parseDirectory } from './orgtemplate.js';
 import { mountAsk } from './askui.js';
 import { mountSideList } from './sidelist.js';
-import { fmtDay } from './datefmt.js';
+import { fmtDay, fmtClock } from './datefmt.js';
 import { mountEditor } from './mdedit.js';
 import { modal } from './modal.js';
 import { recordingMp3 } from './mp3.js';
@@ -116,9 +116,8 @@ $('title').addEventListener('input', fitTitle);
 addEventListener('resize', fitTitle);
 
 function renderMeta() {
-  const start = new Date(meeting.startedAt);
   const dur = meeting.endedAt ? `${Math.max(1, Math.round((meeting.endedAt - meeting.startedAt) / 60000))} min` : 'in progress';
-  const bits = [`${fmtDay(meeting.startedAt)}, ${start.toLocaleTimeString('en-IN', { timeStyle: 'short' })}`, dur];
+  const bits = [`${fmtDay(meeting.startedAt)}, ${fmtClock(meeting.startedAt)}`, dur];
   if (attendeeList().length) bits.push(attendeeList().join(', '));
   $('meta').replaceChildren(...bits.map((b, i) => Object.assign(document.createElement('span'), { textContent: b, className: i === 2 ? 'who-list' : '' })));
   renderChips();
@@ -290,7 +289,7 @@ async function renderNameBox() {
       const drop = Object.assign(document.createElement('button'), { type: 'button', className: 'btn sm plain', textContent: 'Remove', title: 'This is not a person to name. The voice is deleted from this computer.' });
       drop.setAttribute('aria-label', `Remove ${v.name}`);
       drop.onclick = async () => {
-        const ask = await modal({ title: 'Remove this voice?', text: `${v.name} is deleted from this computer, with its audio clip if one was kept. The transcript is not changed. This cannot be undone.`, buttons: [{ label: 'Keep it', value: 'no' }, { label: 'Remove', value: 'yes', primary: true }] });
+        const ask = await modal({ title: 'Remove this voice?', text: `${v.name} is deleted from this computer, with its audio clip if one was kept. The transcript is not changed. This cannot be undone.`, buttons: [{ label: 'Keep it', value: 'no' }, { label: 'Remove', value: 'yes', danger: true }] });
         if (ask?.value !== 'yes') return;
         try {
           await saveVoices((await getVoices()).filter((x) => x.id !== v.id));
@@ -542,9 +541,12 @@ function pickableNames() {
   return out.slice(0, 60);
 }
 
-async function nameLine(line, name) {
+const pickChips = () => [...$('transcript').querySelectorAll('.who.pick')];
+async function nameLine(line, name, chip) {
+  const at = pickChips().indexOf(chip);
   await patchMeeting({ lineNames: setLineName(meeting.lineNames, line, name) });
   renderTranscript();
+  if (document.activeElement === document.body) pickChips()[at]?.focus(); // the same line's label, redrawn
   if (meeting.mom && !jobBusy) $('genStatus').textContent = 'Names changed. Press Rewrite minutes to use them.';
 }
 
@@ -575,7 +577,7 @@ function openNameMenu(chip, r) {
     if (n === r.own) b.className = 'cur';
     b.onclick = () => {
       closeNameMenu(false);
-      nameLine(r.line, n);
+      nameLine(r.line, n, chip);
     };
     list.append(b);
   }
@@ -594,7 +596,7 @@ function openNameMenu(chip, r) {
     e.preventDefault();
     if (!input.value.trim()) return;
     closeNameMenu(false);
-    nameLine(r.line, input.value);
+    nameLine(r.line, input.value, chip);
   };
   el.append(title, list, form);
   if (r.own) {
@@ -604,10 +606,19 @@ function openNameMenu(chip, r) {
     reset.textContent = `Back to "${r.orig}"`;
     reset.onclick = () => {
       closeNameMenu(false);
-      nameLine(r.line, '');
+      nameLine(r.line, '', chip);
     };
     el.append(reset);
   }
+  // tabbing away closes it; past either end the focus returns to the label (the menu sits at the end of the page)
+  el.addEventListener('focusout', (e) => e.relatedTarget && !el.contains(e.relatedTarget) && closeNameMenu(false));
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const stops = [...el.querySelectorAll('button, input')];
+    if (document.activeElement !== stops.at(e.shiftKey ? 0 : -1)) return;
+    e.preventDefault();
+    closeNameMenu();
+  });
   document.body.append(el);
   const box = chip.getBoundingClientRect();
   const w = el.offsetWidth;
@@ -1041,9 +1052,13 @@ function paintPreview() {
 // The text the editor started from (and last saved). If the minutes on the meeting are no longer that text, a job wrote
 // new ones underneath the open editor: the editor's older text is never written over them.
 let editBase = null;
-function saveEdit() {
+// The editor tidies the Markdown it writes back, so only a real change by the person is saved and marked as an edit.
+let edDirty = false;
+let edSaved = false; // something was saved since the editor was opened
+function saveEdit(write = patchMeeting) {
   clearTimeout(editTimer);
   editTimer = null;
+  if (!edDirty) return Promise.resolve();
   if (editBase !== null && (meeting.mom || '') !== editBase) {
     if (editing) $('mailStatus').textContent = 'The minutes were rewritten while you were editing, so your edits were not saved.';
     return Promise.resolve();
@@ -1053,16 +1068,38 @@ function saveEdit() {
   meeting.mom = mom;
   meeting.editedAt = Date.now();
   if (editBase !== null) editBase = mom;
-  return patchMeeting({ mom, editedAt: meeting.editedAt });
+  edDirty = false;
+  edSaved = true;
+  return write({ mom, editedAt: meeting.editedAt });
 }
+// A page that is going away cannot finish a read-and-write of its own: the service worker does it.
+function patchViaWorker(fields) {
+  Object.assign(meeting, fields);
+  const sent = chrome.runtime
+    .sendMessage({ target: 'bg', type: 'store', op: 'patchMeeting', id, fields })
+    .then((r) => r?.ok || patchStored(id, fields), () => patchStored(id, fields));
+  patchChain = Promise.all([patchChain, sent]).then(() => {}, () => {});
+  return sent;
+}
+// What is still waiting for the autosave timer is written at once when the person leaves the editor or the page.
+function flushEdit() {
+  if (editing && editTimer) saveEdit(patchViaWorker).catch(() => {});
+}
+$('editor').addEventListener('focusout', flushEdit);
+addEventListener('pagehide', flushEdit);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushEdit());
 const afterEdit = () => {
+  edDirty = true;
   clearTimeout(editTimer);
   editTimer = setTimeout(() => saveEdit().catch(() => {}), 700);
   $('edUndo').disabled = !editor?.canUndo();
 };
 function showEditTab(tab) {
   const md = currentMd();
-  if (tab === 'edit' && editTab === 'text') editor.load($('mdEdit').value);
+  if (editTab === 'text' && tab !== 'text') {
+    editor.load($('mdEdit').value);
+    $('edUndo').disabled = !editor.canUndo();
+  }
   editTab = tab;
   if (tab === 'text') $('mdEdit').value = md;
   if (tab === 'preview') paintPreview();
@@ -1092,12 +1129,14 @@ function setEditing(on) {
     renderMom();
     renderChips();
     paintMailButton();
-    if (meeting.editedAt) $('mailStatus').textContent = 'Saved. Press Send to email the corrected minutes.';
+    if (edSaved) $('mailStatus').textContent = 'Saved. Press Send to email the corrected minutes.';
     return;
   }
   if (exportsOff()) return;
   editing = true;
   editBase = meeting.mom || '';
+  edDirty = false;
+  edSaved = false;
   editTab = 'edit';
   editor = mountEditor($('edBlocks'), meeting.mom || '', afterEdit);
   showEditTab('edit');
@@ -1143,6 +1182,7 @@ $('edit').onclick = () => setEditing(!editing);
 $('print').onclick = () => {
   if (exportsOff()) return;
   setEditing(false);
+  showTab($('tabMom')); // the minutes are what is printed, whichever tab was open
   window.print();
 };
 $('dlMd').onclick = () => {
@@ -1336,6 +1376,26 @@ document.addEventListener('keydown', (e) => {
   if (!d) return;
   d.open = false;
   d.querySelector('summary').focus();
+});
+
+// Tabbing out of a menu closes it. A menu that would run off the window is moved back inside it.
+for (const d of menus) {
+  d.addEventListener('focusout', (e) => e.relatedTarget && !d.contains(e.relatedTarget) && (d.open = false));
+  d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    const list = d.querySelector('.menu-list');
+    list.style.left = list.style.right = '';
+    const r = list.getBoundingClientRect();
+    if (r.left >= 8) return;
+    const x = d.getBoundingClientRect().left;
+    list.style.right = 'auto';
+    list.style.left = `${Math.min(Math.max(0, 8 - x), innerWidth - 8 - r.width - x)}px`;
+  });
+}
+// The Send box disappears when it is closed: the focus goes to the button that opens it.
+$('shareBox').addEventListener('toggle', () => {
+  const box = $('shareBox');
+  if (!box.open && (box.contains(document.activeElement) || document.activeElement === document.body)) $('shareOpen').focus();
 });
 
 // Tabs: click, or arrow keys / Home / End on the tab list (roving tabindex).
