@@ -102,7 +102,7 @@ await new Promise((r) => model.listen(0, '127.0.0.1', r));
 const MODEL = { llmProvider: 'openai', oaBase: `http://127.0.0.1:${model.address().port}/v1`, oaModel: 'demo-model' };
 
 // ---------------------------------------------------------------- Chrome over a pipe
-const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 const out = proc.stdio[3];
 const inp = proc.stdio[4];
 let nextId = 1;
@@ -301,6 +301,13 @@ try {
   await sleep(500);
   await opts.evaluate(`chrome.storage.local.set({ settings: ${JSON.stringify(SETTINGS)} })`);
 
+  // ---- Chrome Web Store screenshots, exactly 1280 x 800
+  const store = async (name, url, prep) => {
+    const pg = await openPage(url, { width: 1280, height: 800, scale: 1 });
+    await sleep(900);
+    if (prep) { await pg.evaluate(prep); await sleep(700); }
+    await pg.shot(name, { full: false, clip: { x: 0, y: 0, width: 1280, height: 800 }, keepFixed: true }); // a viewport-sized shot: floating bars stay where they really are
+  };
   // ---- Open actions, Live, and the minutes with ticked actions and the player bar (made-up meetings, removed again)
   {
     const D = 86400000;
@@ -319,6 +326,7 @@ try {
     await ac.evaluate(`document.querySelector('#modes [data-mode=due]').click(); document.activeElement?.blur()`);
     await sleep(300);
     await ac.shot('actions', { full: false, clip: { x: 0, y: 0, width: 1100, height: 760 } });
+    await store('store-4-actions', `chrome-extension://${id}/actions.html`, `document.querySelector('#modes [data-mode=due]').click(); document.activeElement?.blur()`);
     await opts.evaluate(`chrome.storage.local.remove(['meeting:demo5', 'meeting:demo6']).then(() => chrome.storage.local.set({ meetingIds: ${JSON.stringify(ids)} }))`);
 
     // Live: a meeting that is being recorded, with a summary so far
@@ -339,6 +347,7 @@ try {
     for (let i = 0; i < 40 && (await lv.evaluate(`document.getElementById('sumOut').classList.contains('hidden')`)); i++) await sleep(250);
     await lv.evaluate(`window.scrollTo(0, 0)`);
     await lv.shot('live', { full: false, clip: { x: 0, y: 0, width: 1100, height: 800 } });
+    await store('store-2-live', `chrome-extension://${id}/live.html?id=demo8`, `(async () => { document.getElementById('sumGo').click(); for (let i = 0; i < 40 && document.getElementById('sumOut').classList.contains('hidden'); i++) await new Promise((r) => setTimeout(r, 250)); window.scrollTo(0, 0); })()`);
     await opts.evaluate(`chrome.storage.session.remove('rec'); chrome.storage.local.remove('meeting:demo8').then(() => chrome.storage.local.set({ settings: ${JSON.stringify(SETTINGS)}, meetingIds: ${JSON.stringify(ids)} }))`);
 
     // the minutes with ticked actions, and the player bar open on a line of the kept recording
@@ -397,17 +406,11 @@ try {
   await opts.evaluate(`chrome.storage.local.set({ uiTheme: 'light' })`);
   await sleep(300);
 
-  // ---- Chrome Web Store screenshots, exactly 1280 x 800
-  const store = async (name, url, prep) => {
-    const pg = await openPage(url, { width: 1280, height: 800, scale: 1 });
-    await sleep(900);
-    if (prep) { await pg.evaluate(prep); await sleep(700); }
-    await pg.shot(name, { full: false, clip: { x: 0, y: 0, width: 1280, height: 800 }, keepFixed: true }); // a viewport-sized shot: floating bars stay where they really are
-  };
+  // no "Email not sent" badge in the listing pictures
+  await opts.evaluate(`(async () => { const k = 'meeting:demo3'; const m = (await chrome.storage.local.get(k))[k]; await chrome.storage.local.set({ [k]: { ...m, job: { state: 'done', beat: 1 }, mom: '# Vendor call: validator delivery\\n\\n## Summary\\n- The balance of 40 validators ships next week.', errors: [], emailedAt: Date.now() - 20000, emailedTo: 'alex.rivera@northwind.example' } }); })()`);
   await store('store-1-minutes', `chrome-extension://${id}/mom.html?id=demo1`);
-  await store('store-2-settings', `chrome-extension://${id}/options.html`, `document.querySelector('[data-tab="voices"]').click()`);
-  await store('store-3-tour', `chrome-extension://${id}/welcome.html?restart=1`);
-  await store('store-4-ask', `chrome-extension://${id}/ask.html`, `document.querySelector('#askBox input')?.focus()`);
+  await store('store-3-meetings', `chrome-extension://${id}/meetings.html`);
+  await store('store-5-ask', `chrome-extension://${id}/ask.html`, `document.querySelector('#askBox input')?.focus()`);
 
   // ---- the Meetings page
   const mt = await openPage(`chrome-extension://${id}/meetings.html`, { width: 1100, height: 760 });

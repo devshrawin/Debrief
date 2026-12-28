@@ -8,9 +8,14 @@ WHAT IT DOES
 • Writes the minutes in the background, so you can close the tab and carry on.
 • Lets you read, edit, copy, download as Markdown or Word, print to PDF, email them to yourself, or share them with colleagues.
 • Ask a question about one meeting, or across all your past meetings. Every answer shows which meeting it came from.
+• Keeps every meeting and open action in one place.
+• Optional: keep the recording, play it back and download it as an MP3.
 • Optional: name speakers by voice. This runs on your computer.
 • Started a recording by mistake? Discard it in one tap and nothing is kept.
 • A floating panel opens over your page, in light or dark.
+
+NEW IN 1.5.0
+• A new look and logo, a Meetings page, MP3 download, a clearer live page and many fixes.
 
 YOUR DATA STAYS YOURS
 Debrief has no server of its own. Your API keys stay in your browser. Audio and text go directly from your browser to the service you pick (Google Gemini, Sarvam, Deepgram, Anthropic Claude, an OpenAI-compatible service, or a model running on your own computer), under your own account. Nothing goes anywhere else, and there is no advertising or tracking. Voice fingerprints never leave your device.

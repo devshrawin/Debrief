@@ -11,7 +11,7 @@ Records your Google Meet tab, transcribes it as people actually talk (Hindi, Eng
 
 <a href="https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg"><img src="https://img.shields.io/badge/Add%20to%20Chrome-Chrome%20Web%20Store-1F5FBF?style=for-the-badge&logo=googlechrome&logoColor=white" width="380" alt="Add Debrief to Chrome from the Chrome Web Store"></a>
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-v1.4.1-1F5FBF?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-v1.5.0-1F5FBF?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-minutes/meemggmmabgkfiojpgfcapkjalaiiofg)
 [![Languages](https://img.shields.io/badge/20%20languages-Hinglish%20ready-C4271B)](#languages)
 [![No backend](https://img.shields.io/badge/backend-none-10B981)](#privacy)
 [![Voices](https://img.shields.io/badge/voice%20recognition-on--device-1F5FBF)](#who-said-what)
@@ -50,9 +50,22 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 
 ---
 
+## New in 1.5.0
+
+- **Glass**, a new look for every page and the popup, light and dark.
+- **A new logo**: a D with three voice bars.
+- **A Meetings page** and one main menu for Meetings, Actions and Ask.
+- **Download a recording as MP3** (Export → Recording, with *Keep the recording* on).
+- **A live page you can drive**: time, sound, mic, Pause and Stop in one bar.
+- Recordings cut off by a crash are recovered, and many smaller fixes. Full list in [CHANGELOG.md](CHANGELOG.md).
+
 ## See it
 
 <table>
+<tr>
+<td width="50%" valign="top"><img src="docs/img/meetings.png" alt="The Meetings page"><br><sub><b>Meetings.</b> Every meeting in one list, with search and the ones that need you.</sub></td>
+<td width="50%" valign="top"><img src="docs/img/live.png" alt="The live transcript page with a summary so far"><br><sub><b>Live.</b> The transcript while the meeting runs, a summary so far, Pause and Stop.</sub></td>
+</tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/img/popup.png" alt="The popup"><br><sub><b>The popup.</b> A mode switch, one big red button, and your last meeting.</sub></td>
  <td width="50%" valign="top"><img src="docs/img/popup-recording.png" alt="The popup while recording"><br><sub><b>Recording.</b> Live meters for the meeting and your mic, a red timer, and one red Stop button.</sub></td>
@@ -179,6 +192,7 @@ Debrief Pro is in active development. This is what has and hasn't been seen work
 | Recording plumbing, transcription clients, minutes pipeline, both layouts | Me / others attribution with the mixed mic + tab stream |
 | Background job: minutes written with no tab open, resume after a restart, one job per meeting | The automatic email after closing every Debrief tab |
 | Voices: naming, merge, ▶ Play sample, cleanup | The mail relay v8 on a real Apps Script deployment |
+| 1.5.0: unit suites (one Windows-only test-harness failure in `test/pro-review.mjs`) and screenshots from real headless Chrome | 1.5.0 on a real call, and its real-Chrome suites |
 | Org template, migration of existing installs, tour, attendance names | Speaker-recognition accuracy (only one small smoke test so far) |
 
 Known limits: the Gemini free tier still runs out on long meetings; matching names gets slow with 800+ invitees sharing a first name; names with accents don't match addresses; speaker names, captions and attendance are Google Meet only (other apps: audio recording, best-effort mute and end detection). Details in [docs/AUDIT.md](docs/AUDIT.md).
