@@ -343,4 +343,168 @@ await test('webhook: a slow webhook does not hold up the email', async () => {
   assert.deepEqual(order, ['hook-start', 'mail', 'hook-end']);
 });
 
+await test('nothing but failed audio: the job says it is kept, and a later run transcribes it and writes the minutes', async () => {
+  seed({ segments: [] });
+  const { savePending, listPending } = await import('../src/audiostore.js');
+  await savePending({ meetingId: 'm1', src: 'others', t: 0, wav: new Blob([new Uint8Array(44 + 32000)]), error: 'Failed to fetch' });
+  calls = 0;
+  const down = runner({ transcribeFn: async () => { throw new Error('Failed to fetch'); } });
+  down.run('m1', { force: true });
+  await down.whenIdle();
+  let m = await getMeeting('m1');
+  assert.equal(m.job.state, 'failed');
+  assert.match(m.job.error, /could not be transcribed yet \(Failed to fetch\)/);
+  assert.equal((await listPending('m1')).length, 1);
+  assert.equal(calls, 0);
+  const up = runner({ transcribeFn: async () => 'We agreed to ship on Friday.' });
+  up.run('m1', { force: true });
+  await up.whenIdle();
+  m = await getMeeting('m1');
+  assert.equal(m.job.state, 'done');
+  assert.deepEqual(m.segments.map((x) => [x.text, x.recovered]), [['We agreed to ship on Friday.', true]]);
+  assert.match(m.mom, /Ship on Friday/);
+  assert.equal((await listPending('m1')).length, 0);
+});
+
+// ---- audit fixes: the minutes job ----
+await test('hold() followed at once by Write minutes is exactly one write', async () => {
+  for (const wait of [30, 0]) {
+    seed();
+    calls = 0;
+    const r = runner({ countdownMs: 5000 });
+    r.run('m1');
+    if (wait) await new Promise((res) => setTimeout(res, wait)); // held during the countdown, and before it began
+    r.hold('m1');
+    r.run('m1', { force: true });
+    await r.whenIdle();
+    const m = await getMeeting('m1');
+    assert.deepEqual([m.job.state, calls], ['done', 1], `wait ${wait}`);
+    assert.equal(r.count(), 0);
+  }
+});
+
+await test('Write minutes arriving while the held job is ending is not lost, and no idle is reported in between', async () => {
+  seed();
+  calls = 0;
+  const idle = [];
+  let r;
+  const answers = [];
+  r = runner({ countdownMs: 5000, onIdle: (n) => idle.push(n), emit: (m) => { if (m.job?.held && !answers.length) answers.push(r.run('m1', { force: true })); } });
+  r.run('m1');
+  await new Promise((res) => setTimeout(res, 30));
+  r.hold('m1');
+  await r.whenIdle();
+  assert.deepEqual(answers, [{ ok: true, started: true }]);
+  assert.deepEqual([(await getMeeting('m1')).job.state, calls, idle], ['done', 1, [0]]);
+});
+
+const { patchMeeting } = await import('../src/store.js');
+await test('a change made during the countdown is used: the format and the notes', async () => {
+  seed();
+  const asked = [];
+  const r = runner({ countdownMs: 60, generate: async (o) => (asked.push(`${o.system}\n${o.user}`), generate(o)) });
+  r.run('m1');
+  await new Promise((res) => setTimeout(res, 20));
+  await patchMeeting('m1', { format: 'template', notes: 'FALCONCTX' });
+  await r.whenIdle();
+  assert.match(asked[0], /FALCONCTX/);
+  const plain = [];
+  seed();
+  const r2 = runner({ generate: async (o) => (plain.push(o.system), generate(o)) });
+  r2.run('m1');
+  await r2.whenIdle();
+  assert.notEqual(asked[0].split('\n')[0] + asked[0].length, plain[0], 'sanity');
+  assert.ok(!asked[0].startsWith(plain[0]), 'the organisation template prompt, not the standard one');
+});
+
+await test('title and "no transcript" chosen while the minutes are written are what is sent, to me and to others', async () => {
+  seed({ transcriptMine: true, transcriptShare: true });
+  mem.settings = { ...SETTINGS, emailTranscript: true, shareMode: 'auto', shareList: 'a@co.com', emailTo: 'me@co.com' };
+  const r = runner({ generate: async (o) => { await patchMeeting('m1', { title: 'Renamed call', transcriptMine: false, transcriptShare: false }); return generate(o); } });
+  r.run('m1');
+  await r.whenIdle();
+  assert.equal(sent.length, 2);
+  for (const s of sent) {
+    assert.match(s.subject, /Renamed call/);
+    assert.ok(!JSON.stringify(s).includes('Transcript Sync') && !JSON.stringify(s).includes('Transcript Renamed'), 'no transcript file');
+  }
+});
+
+await test('Stop while failed audio is transcribed again ends at once, and the piece is kept', async () => {
+  const { savePending, listPending, deletePending } = await import('../src/audiostore.js');
+  seed();
+  await savePending({ meetingId: 'm1', t: 40, src: 'others', wav: new Blob([new Uint8Array(32044)]), error: '503' });
+  const r = runner({ transcribeFn: () => new Promise(() => {}) });
+  r.run('m1', { force: true });
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal((await getMeeting('m1')).job.state, 'transcribing-retry');
+  const from = Date.now();
+  r.abort('m1');
+  await r.whenIdle();
+  assert.ok(Date.now() - from < 100, `${Date.now() - from} ms`);
+  const m = await getMeeting('m1');
+  assert.deepEqual([m.job.state, m.job.aborted, m.job.error], ['failed', true, 'Stopped.']);
+  const left = await listPending('m1');
+  assert.equal(left.length, 1);
+  for (const p of left) await deletePending(p.id);
+});
+
+await test('nobody spoke: marked empty (not a failure to act on), and a later run clears the mark', async () => {
+  const { meetingStatus } = await import('../src/meetingslogic.js');
+  seed({ segments: [] });
+  const r = runner();
+  r.run('m1', { force: true });
+  await r.whenIdle();
+  let m = await getMeeting('m1');
+  assert.equal(m.job.empty, true);
+  assert.deepEqual(meetingStatus(m), { key: 'empty', label: 'No speech heard', tone: '' });
+  assert.equal(meetingStatus({ ...m, job: { state: 'failed', error: 'x' } }).todo, true);
+  await patchMeeting('m1', { segments: [{ t: 1, src: 'me', text: 'Ship it.' }] });
+  r.run('m1', { force: true });
+  await r.whenIdle();
+  m = await getMeeting('m1');
+  assert.ok(m.job.state === 'done' && !m.job.empty);
+});
+
+await test('a share that reached nobody is not "shared"; a partly refused one keeps the refused held', async () => {
+  const { shareMinutes } = await import('../src/jobs.js');
+  const real = globalThis.fetch;
+  let answer;
+  globalThis.fetch = async () => ({ status: 200, text: async () => JSON.stringify(answer) });
+  try {
+    const share = async (list) => {
+      const meeting = await getMeeting('m1');
+      return shareMinutes({ meeting, settings: SETTINGS, list, how: 'to', patch: (f) => patchMeeting('m1', f), ctxFor: () => ({}) });
+    };
+    seed({ mom: 'x', shareHeld: ['z@other.com', 'y@other.com'] });
+    answer = { ok: true, to: '', skipped: ['Z@other.com'] };
+    await share(['z@other.com']);
+    let m = await getMeeting('m1');
+    assert.deepEqual([m.sharedAt, m.sharedTo, m.shareHeld], [undefined, undefined, ['z@other.com', 'y@other.com']]);
+    seed({ mom: 'x' });
+    await share(['z@other.com']);
+    m = await getMeeting('m1');
+    assert.match(m.shareStatus, /Not allowed by your script: Z@other\.com/);
+    seed({ mom: 'x', shareHeld: ['z@other.com', 'y@other.com'] });
+    answer = { ok: true, to: 'y@other.com', skipped: ['z@other.com'] };
+    await share(['z@other.com', 'y@other.com']);
+    m = await getMeeting('m1');
+    assert.ok(m.sharedAt);
+    assert.deepEqual([m.sharedTo, m.shareHeld], [['y@other.com'], ['z@other.com']]);
+    answer = { ok: true, to: '', skipped: ['z@other.com'] };
+    await share(['z@other.com']);
+    assert.equal((await getMeeting('m1')).sharedAt, m.sharedAt, 'an earlier share stays recorded');
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+await test('a fix made by hand reaches the structured items, but no id, status or date', async () => {
+  const { replaceInItems } = await import('../src/dictionary.js');
+  const items = { actions: [{ id: 'Prya', owner: 'Prya', text: 'Prya sends notes', due: 'Prya', status: 'Prya', at: 3 }], decisions: [{ text: 'Prya owns it' }] };
+  const out = replaceInItems(items, 'Prya', 'Priya');
+  assert.deepEqual(out, { actions: [{ id: 'Prya', owner: 'Priya', text: 'Priya sends notes', due: 'Prya', status: 'Prya', at: 3 }], decisions: [{ text: 'Priya owns it' }] });
+  assert.equal(items.actions[0].owner, 'Prya', 'a copy');
+});
+
 console.log(`\n${passed} passed`);

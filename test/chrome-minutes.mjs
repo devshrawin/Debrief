@@ -342,6 +342,14 @@ try {
     check('"Keep what I have" changes nothing', (await p1.evaluate(`(${READ})('mn1').then((m) => m.segments.map((s) => s.text).join('|'))`)) === 'Row A text.|Row B text.|Row C text.|Row D text.|Row E text.' && !(await p1.evaluate(`document.querySelector('.rr-dialog')`)));
     await p1.evaluate(`document.querySelector('.pb-again').click()`, true);
     await p1.waitFor(`!document.querySelector('.rr-dialog .primary')?.disabled`, 8000);
+    // the dialog's main button is readable, and looks off when it is off, in both themes
+    for (const scheme of ['light', 'dark']) {
+      await p1.media([{ name: 'prefers-color-scheme', value: scheme }]);
+      await sleep(400);
+      const look = await p1.evaluate(`(() => { const b = document.querySelector('.rr-dialog .rr-btns .primary'); const lum = (c) => { const [r, g, bl] = c.match(/[\\d.]+/g).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; }; const s = getComputedStyle(b); const [hi, lo] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x); const ratio = (hi + 0.05) / (lo + 0.05); b.disabled = true; const probe = b.parentElement.appendChild(document.createElement('span')); probe.style.color = 'var(--text-3)'; const want = getComputedStyle(probe).color; probe.remove(); b.style.transition = 'none'; const off = getComputedStyle(b).color; b.disabled = false; b.style.transition = ''; return { ratio, off, want }; })()`);
+      check(`"Replace these lines" reads at 4.5:1 or better, and is greyed when disabled (${scheme})`, look.ratio >= 4.5 && look.off === look.want, JSON.stringify(look));
+    }
+    await p1.media([{ name: 'prefers-color-scheme', value: 'light' }]);
     await p1.evaluate(`[...document.querySelectorAll('.rr-dialog button')].find((b) => b.textContent === 'Replace these lines').click()`);
     await sleep(900);
     const rep = await p1.evaluate(`(async () => { const m = await (${READ})('mn1'); return { texts: m.segments.map((s) => s.text), flags: m.segments.map((s) => !!s.reread), src: m.segments.map((s) => s.src), ts: m.segments.map((s) => s.t), rows: [...document.querySelectorAll('#transcript .tline')].map((r) => r.children[2].textContent.replace(/Read this part again/, '')), status: document.getElementById('genStatus').textContent, mom: m.mom === ${JSON.stringify(mom1)} }; })()`);
@@ -579,7 +587,7 @@ try {
   }
   await ap.resize(1280);
   // keyboard: every control reachable, focus visible on the checkbox
-  const kb = await ap.evaluate(`(() => { const c = document.querySelector('.ac-row input'); c.focus(); return { shadow: getComputedStyle(c).boxShadow, hit: document.querySelector('.ac-tick').getBoundingClientRect().height, tabbable: [...document.querySelectorAll('#modes button, #q, #showDone, .ac-row input')].every((e) => e.tabIndex >= 0) }; })()`);
+  const kb = await ap.evaluate(`(() => { const c = document.querySelector('.ac-row input'); c.focus(); return { shadow: getComputedStyle(c).boxShadow, hit: document.querySelector('.ac-tick').getBoundingClientRect().height, tabbable: [...document.querySelectorAll('#q, #showDone, .ac-row input')].every((e) => e.tabIndex >= 0) && [...document.querySelectorAll('#modes button')].filter((e) => e.tabIndex >= 0).length === 1 }; })()`);
   check('tick boxes have a 44 px target, are keyboard reachable and show a focus ring', kb.hit >= 44 && kb.tabbable && kb.shadow !== 'none', JSON.stringify(kb));
 
   if (SHOTS) {
@@ -623,13 +631,13 @@ try {
   await seed(forActions);
   const pop = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 700, wait: 1800 });
   const pl = await pop.evaluate(`(() => { const a = document.getElementById('openActions'); return { hidden: a.classList.contains('hidden'), text: a.textContent.replace(/\\s+/g, ' ').trim(), label: a.getAttribute('aria-label') }; })()`);
-  check('the popup shows "Open actions" with the count of open actions', !pl.hidden && pl.text === 'Open actions 6' && pl.label === 'Open actions, 6 open', JSON.stringify(pl));
+  check('the Actions link in the popup carries the count of open actions', !pl.hidden && pl.text === 'Actions 6' && pl.label === 'Actions, 6 open', JSON.stringify(pl));
   await pop.shot('popup-actions-light-380');
   await pop.resize(380);
   await pop.close();
   await seed({ mn1: none });
   const pop2 = await openPage(`chrome-extension://${id}/popup.html`, { width: 380, height: 700, wait: 1800 });
-  check('with nothing open the link is not shown', await pop2.evaluate(`document.getElementById('openActions').classList.contains('hidden')`));
+  check('with nothing open the link has no count', await pop2.evaluate(`document.getElementById('actionsN').classList.contains('hidden')`));
   await pop2.close();
   if (SHOTS) {
     await seed(forActions);

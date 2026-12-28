@@ -28,8 +28,6 @@ You need **Google Chrome 116 or newer** and [Node.js](https://nodejs.org) (only 
 5. Click **Load unpacked** and choose the **`extension`** folder inside the project.
 6. Click the puzzle-piece icon in Chrome's toolbar and **pin Debrief** so the icon is always visible.
 
-> The prebuilt files are already in the repository, so if you cannot install Node.js you can skip the two `npm` commands and load the `extension` folder as it is.
-
 ## 2. Get a free Gemini API key
 
 Debrief uses Google Gemini to turn speech into text and to write the minutes. The free tier is enough for normal use.
@@ -46,17 +44,13 @@ Debrief uses Google Gemini to turn speech into text and to write the minutes. Th
 
 **The quick way:** when you first install Debrief, a guided tour opens automatically. It walks you through the steps below, tests each one as you go, and teaches how to record, what happens when a meeting ends, and how email and sharing work. If you closed it, reopen it from the popup (**Take the tour**) or from the bottom of the Settings sidebar. The manual steps follow for reference.
 
-Click the Debrief icon, then **Settings** (or right-click the icon → *Options*). The settings page has five sections on the left: **Get started**, **General**, **Speech to text**, **Minutes** and **Email**. *Get started* ticks off each step as you finish it.
+Click the Debrief icon, then **Settings** (or right-click the icon → *Options*). The settings pages are listed on the left: **Get started**; **Recording**, **Voices** and **Names and terms** (in the meeting); **Minutes**, **Email and sharing** and **Integrations** (after the meeting); **Speech to text**, **Usage**, **Appearance** and **Backup and reset** (services and app). *Get started* ticks off each step as you finish it.
 
-1. **Get started:** paste the key into **API key** under *Google Gemini*.
-2. **General → Profile:** type your **name**. Lines from your own microphone are tagged with it.
-3. **General → Microphone:** click **Allow microphone** and choose *Allow*. This lets Debrief include your own voice. Skip it if you only want other people's audio.
-4. **General → Language:** pick the **Language spoken in meetings**:
-   - *Auto*: Hindi, English and Malayalam in any mix (default).
-   - *Hindi + English*: Hinglish meetings.
-   - *Malayalam + English*: Manglish meetings.
-5. Choose the **Language of the minutes** (English, Hindi or Malayalam).
-6. Press **Save changes**. Then open **Minutes** and press **Test connection**. You should see `works ✓`.
+1. **Get started:** paste the key into **Main key** under *Google Gemini*.
+2. **Names and terms → Profile:** type **Your name**. Lines from your own microphone are tagged with it.
+3. **Recording → Microphone:** click **Allow microphone** and choose *Allow*. This lets Debrief include your own voice. Skip it if you only want other people's audio.
+4. **Names and terms → Language:** tick the **Languages spoken in your meetings** (for example Hindi and English for Hinglish, Malayalam and English for Manglish), and choose the **Language of the minutes**.
+5. Press **Save changes**. Then open **Minutes** and press **Test connection**. You should see `works ✓`.
 
 ## 4. Record a meeting
 
@@ -64,7 +58,7 @@ Click the Debrief icon, then **Settings** (or right-click the icon → *Options*
 2. Click the Debrief icon, then **Start recording this tab** (or press `Alt+Shift+M`). The icon shows a red **REC** badge.
 3. Talk as usual. In the popup, the **meeting audio** bar should move when others speak. The first transcript segment appears after about 2 to 3 minutes.
 4. **Your microphone:** use the switch in the popup, or press `Alt+Shift+K`, to include or ignore your voice at any time. Debrief also ignores your mic automatically while *you are muted in Meet*.
-5. When the meeting ends, Debrief stops by itself: it notices Meet's *"You left the meeting"* or *"The meeting has ended"* screen, or that you left the call page, and opens the minutes in a background tab. (Turn this off, or change the silence safety net, under **Settings → General → Recording**.) You can also click **Stop & write MOM** yourself at any time. The minutes page opens and the minutes are written for you. You can edit them, copy them, or save as Markdown, Word or PDF.
+5. When the meeting ends, Debrief stops by itself: it notices Meet's *"You left the meeting"* or *"The meeting has ended"* screen, or that you left the call page, and opens the minutes in a background tab. (Turn this off, or change the silence safety net, under **Settings → Recording**.) You can also click **Stop and write minutes** yourself at any time. The minutes page opens and the minutes are written for you. You can edit them, copy them, or save as Markdown, Word or PDF.
 
 Good practice: tell participants you are recording, and use headphones so your mic doesn't pick up the speakers.
 
@@ -93,16 +87,16 @@ Debrief can email you the minutes as soon as they are ready. It uses a small scr
 | **Transcript (.txt)** | The full transcript |
 
 **Day to day**
-- After a meeting, leave the minutes tab open until it says **Emailed to … ✓**.
+- After a meeting you can close the tab: the minutes are still written and emailed. The minutes page shows **Emailed to … ✓** once it has gone.
 - Rewriting or editing the minutes never re-sends by itself. Press **Email me** on the minutes page to send again.
 - Limit: about 100 emails per day for a normal Gmail account.
 
 **If you change the script later:** press **Deploy → Manage deployments → pencil → Version: New version → Deploy**. Saving alone doesn't update the live copy.
 
 ### Sharing the minutes with your team (optional)
-1. **Settings → Email → Sharing with others**: list the people (a default list, and a list per recurring meeting, matched by words in the title).
+1. **Settings → Email and sharing → Who else gets a copy**: list the people (a default list, and a list per recurring meeting, matched by words in the title).
 2. Press **Copy script with these people allowed**, paste it over your script at script.google.com, save, and **Deploy → Manage deployments → pencil → Version: New version → Deploy**. The script only ever emails you plus the people you allow. Tick *Allow everyone at their company* to allow whole domains instead of single addresses.
-3. After a meeting you receive the email. Open the minutes page, check names and numbers, and press **Share** under *Share these minutes with others*. Choose *Send to them automatically* in Settings if you would rather skip the review.
+3. After a meeting you receive the email. Open the minutes page, check names and numbers, and press **Share**. Choose *Send to them automatically* in Settings if you would rather skip the review.
 
 ### When you stop a recording
 The minutes page opens with a card: choose the **format** and whether to include the **transcript** in the email to you and in what you share with others (shared transcripts are off unless you tick them). Do nothing and it writes the minutes after 10 seconds. Afterwards you can switch the format from the toolbar (it rewrites the minutes in the other format) and tick or untick the transcript before emailing or sharing.
@@ -119,15 +113,15 @@ The table lists every invitee with their reply, whether they were seen in the ca
 
 ### Who is speaking: voice recognition (optional)
 Names the speakers in the transcript and minutes by their voice. It is a best guess, off by default, and everything happens in your browser.
-1. Open **Settings → Voices** and click **Allow microphone** on the General page if Chrome has not asked yet.
-2. Under **Add a person** type the name, choose the language they use in meetings (English, Hindi, Malayalam or *Speak freely* for anything else), press **Record** and read the text for about 20 seconds in a quiet room. The meter should move. Play it back. Press **Save this voice**. Only a fingerprint (256 numbers) is stored, never the recording.
+1. Open **Settings → Voices** and if Chrome has not asked for the microphone yet, press **Allow microphone** on the **Recording** page.
+2. Under **Add a person** type the name, choose the language they use in meetings (English, Hindi, Malayalam or *Speak freely* for anything else), press **Record** and read the text for about 20 seconds in a quiet room. The meter should move. Play it back. Press **Save voice**. Only a fingerprint (256 numbers) is stored, never the recording.
 3. Do the same for each regular colleague, ideally recorded on their own computer and microphone. For someone who uses two languages, press **Add recording** and record the other one. **Re-record** replaces a voice.
 4. Turn on **Name speakers by their voice** and press **Save changes**. Record your next meeting as usual; the names appear on the minutes page, in the downloaded and emailed transcript, in the minutes, and in the attendance table.
-5. **Learn on its own (optional):** turn on *Learn who is who from my meetings*. No captions or particular language needed: voices that keep coming back are listed as *Unnamed voice 1, 2…* after a recording stops. Rename one (check the transcript at its times) and it is named from then on. If Meet's captions are on and name a single speaker, Debrief uses that to name the voice for you. A learned voice is used only after about 45 seconds of clean speech from two meetings. Voices from your latest meeting that match nobody also appear under *Unnamed voices in your latest meeting*, where you can name them straight away.
-6. **Share with a colleague:** *Export voices* gives a `.json` file; they use *Import voices*. Only share fingerprints of people who have agreed.
+5. **Learn on its own (optional):** turn on *Learn voices on its own*. No captions or particular language needed: voices that keep coming back are listed as *Unnamed voice 1, 2…* after a recording stops. Rename one (check the transcript at its times) and it is named from then on. If Meet's captions are on and name a single speaker, Debrief uses that to name the voice for you. A learned voice is used only after about 45 seconds of clean speech from two meetings. Voices from your latest meeting that match nobody also appear under *Unnamed voices in your latest meeting*, where you can name them straight away.
+6. **Share with a colleague:** **Settings → Backup and reset → Export voices…** gives a `.json` file; they use **Import a file…** there. Only share fingerprints of people who have agreed.
 7. **Hear a voice:** *Keep short samples of voices* is on by default whenever learning is on (switch it off in Settings → Voices if people on your calls have not agreed). After the next recording, every learned voice (named or not) gets a **▶ Play sample** button in Settings → Voices with about 8 seconds of that voice; people you record by hand get one when you save them. The clip is deleted when you delete or merge the voice, or forget all voices. This is the only audio Debrief keeps for voice recognition; leave it off if people on your calls have not agreed.
 8. **A meeting in a room, or only you (optional):** use the **Online meeting / In a room** switch in the popup before you press Start. It is already set by the tab's link (a meeting link means online, any other tab means a room). In a room your microphone is treated as the meeting: its lines say "Room" or the person's name once you have named the voices, your mic is not paused when Meet shows you muted, and the minutes writer is told several people share it. Open any normal web page tab (not a Chrome settings page), press Start recording, and speak. Accuracy drops with distance from the microphone, echo and overlapping speech.
-9. **Forget all voices** deletes every fingerprint and clip, including fingerprints saved inside past meetings.
+9. **Forget all voices…** (under **Settings → Backup and reset**) deletes every fingerprint and clip, including fingerprints saved inside past meetings.
 
 What to expect: names are right most of the time for clear speech and wrong or *Unknown speaker* when people overlap, speak briefly or sound alike. Where Meet's captions disagree, both names are shown. Check by listening before relying on a name. Privacy and limits are in the README under *Voice recognition*.
 
@@ -135,11 +129,11 @@ What to expect: names are right most of the time for clear speech and wrong or *
 
 | Provider | When to use it | Setup |
 |---|---|---|
-| **Sarvam AI** | Best accuracy for Hinglish and Malayalam | Get a key at <https://dashboard.sarvam.ai>, choose *Sarvam* under Speech-to-text, paste the key |
+| **Sarvam AI** | Best accuracy for Hinglish and Malayalam | Get a key at <https://dashboard.sarvam.ai>, choose *Sarvam* under **Settings → Speech to text**, paste the key |
 | **Deepgram** | Hindi and English only (no Malayalam) | Key from <https://console.deepgram.com> |
 | **Whisper-compatible** | Groq, OpenAI or a local server | Enter the base URL, key and model. Custom URLs ask for a permission once |
 
-For the minutes you can also pick **Claude** (Anthropic key) or any **OpenAI-compatible** model under *MOM writer*.
+For the minutes you can also pick **Claude** (Anthropic key) or any **OpenAI-compatible** model under **Settings → Minutes**.
 
 ## Minutes format (organisation template)
 
@@ -160,7 +154,7 @@ For a PDF with page numbers use **Print / PDF** on the minutes page (Chrome 131 
 | Red **API limit reached** | A free daily quota is used up. Debrief tries other models and keeps any audio it couldn't transcribe. Wait for the reset, add a second key from a **different** Google project, or enable billing |
 | Red **API key rejected** | The key is wrong or lacks access. Paste it again in Settings |
 | Meeting audio bar says **silent** | The Meet tab is muted or nobody is talking |
-| **No audio data arriving** | Stop and start the recording again |
+| **No sound data** or **No audio is arriving** | Stop and start the recording again |
 | Mic bar says **silent** | Wrong input device, or you are muted in Meet |
 | Test email: *"set up for a different Debrief install"* | You reinstalled Debrief or use a new browser profile. Copy the script again from Settings → Email, paste it over the old one, save and deploy a new version. (An old script with no `SECRET` line says *"locked"*: choose **resetSecret**, press **Run** once, or just replace it with the new script.) |
 | Test email: *"asked for a Google sign-in"* | The web app is not set to **Who has access: Anyone**. Deploy again with that setting |

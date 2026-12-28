@@ -36,7 +36,8 @@ export function normalizeTypes(list) {
     if (!t || typeof t !== 'object') continue;
     const name = clean(t.name);
     const match = String(t.match || '').split(',').map(clean).filter(Boolean).join(', ');
-    const code = clean(t.code).toLowerCase().replace(/[^a-z-]/g, '');
+    const raw = clean(t.code).toLowerCase(); // a pasted Meet link is as good as the code itself
+    const code = (raw.match(/[a-z]{3}-[a-z]{4}-[a-z]{3}/) || [])[0] || raw.replace(/[^a-z-]/g, '');
     if (!name && !match && !code) continue;
     let id = clean(t.id) || slug(name) || 'type';
     for (let n = 2; used.has(id); n++) id = `${slug(name) || 'type'}-${n}`;

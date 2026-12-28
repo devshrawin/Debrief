@@ -1,6 +1,6 @@
 // Page readers (Meet and generic), checked against hand-made pages shaped like the real ones.
 // Meet's real markup could not be inspected for these tests, so they show the logic works on the
-// structure we expect; the "Check page detection" link in the popup shows what a live page gives.
+// structure we expect; "Check this page" in the popup shows what a live page gives.
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 

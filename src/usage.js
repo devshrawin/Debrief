@@ -148,7 +148,7 @@ export function estimateCost(rows, prices) {
 // (USD per million tokens: audio in 1.00, text in 0.30, out 2.50 - Gemini 2.5 Flash's published prices, used
 // as a rough stand-in because Google does not publish prices for every model name). Local models cost nothing.
 // Only successful requests carry tokens, so failed (rate-limited) requests add nothing.
-export const PAID_DEFAULTS = { stt: { in: 1.0, out: 2.5 }, llm: { in: 0.3, out: 2.5 } };
+export const PAID_DEFAULTS = { stt: { in: 1.0, out: 2.5 }, llm: { in: 0.3, out: 2.5 }, vision: { in: 0.3, out: 2.5 } };
 
 export function paidCost(row, prices = {}) {
   if (row.provider === 'ollama' || row.provider === 'whisper' || row.provider === 'local') return { usd: 0, assumed: false };

@@ -705,7 +705,7 @@ export async function initVoices() {
       $('enrolStop').focus();
       setMsg('Listening… keep going until about 20 seconds.', 'info');
     } catch (e) {
-      setMsg(e.name === 'NotAllowedError' ? 'The microphone is blocked. Use “Allow microphone” on the Recording page, then try again.' : e.name === 'NotFoundError' ? 'No microphone is available. Allow it in General, under Microphone, or plug one in.' : `Could not start the microphone: ${e.message}`, 'bad');
+      setMsg(e.name === 'NotAllowedError' ? 'The microphone is blocked. Use “Allow microphone” on the Recording page, then try again.' : e.name === 'NotFoundError' ? 'No microphone is available. Press “Allow microphone” on the Recording page, or plug one in.' : `Could not start the microphone: ${e.message}`, 'bad');
     }
   };
   $('enrolStop').onclick = () => {
@@ -733,11 +733,21 @@ export async function initVoices() {
   $('voiceForget').onclick = async () => {
     const ok = await modal({ text: 'Forget all voices? This deletes every enrolled fingerprint and the voice fingerprints saved with past meetings. It cannot be undone.', buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Forget all voices', value: 'yes', danger: true }] });
     if (ok?.value !== 'yes') return;
-    const n = await forgetAllVoices();
+    // the button is on the Backup and reset page, so the answer is said there too
+    const done = (text, cls) => { $('voiceForgetMsg').textContent = text; $('voiceForgetMsg').className = `status ${cls}`; };
+    let n;
+    try {
+      n = await forgetAllVoices();
+    } catch (e) {
+      return done(`Could not forget the voices: ${e.message}`, 'bad');
+    }
     people = [];
     renderList();
     closeClient();
-    setMsg(`All voices forgotten${n ? ` (and fingerprints removed from ${n} saved meeting${n === 1 ? '' : 's'})` : ''}.`, 'ok');
+    renderBlocked(); // that list is cleared too
+    const said = `All voices forgotten${n ? ` (and fingerprints removed from ${n} saved meeting${n === 1 ? '' : 's'})` : ''}.`;
+    setMsg(said, 'ok');
+    done(said, 'ok');
   };
   chrome.storage.onChanged.addListener((c) => {
     if (c.voices) refresh();

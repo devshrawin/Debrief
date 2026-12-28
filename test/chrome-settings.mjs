@@ -4,7 +4,7 @@
 // A copy of the extension that already holds 127.0.0.1 is loaded, so the permission prompt resolves at once.
 // Usage: node test/chrome-settings.mjs   (SHOTS=<dir> also writes full-page screenshots, light and dark, at 1280 and 420 px)
 import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -22,6 +22,7 @@ mkdirSync(downloads);
 
 // A receiver for the webhook test, and a stand-in for an OpenAI-compatible server (its model list).
 const hits = [];
+const modelAuth = []; // the Authorization header of each model list request
 const server = createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
@@ -32,6 +33,7 @@ const server = createServer((req, res) => {
       return res.end('ok');
     }
     if (req.url === '/v1/models') {
+      modelAuth.push(req.headers.authorization || '');
       res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({ data: [{ id: 'llama-3' }] }));
     }
@@ -73,6 +75,15 @@ const errors = [];
 listeners.push((m) => {
   if (m.method === 'Runtime.exceptionThrown') errors.push(`${m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text}`);
   if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(`console.error: ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`);
+});
+
+// Leaving or reloading Settings with unsaved changes asks first: the tests answer "leave" unless one says otherwise.
+const dialogs = [];
+let leave = true;
+listeners.push((m) => {
+  if (m.method !== 'Page.javascriptDialogOpening') return;
+  dialogs.push(m.params.type);
+  send('Page.handleJavaScriptDialog', { accept: leave }, m.sessionId).catch(() => {});
 });
 
 let failed = false;
@@ -343,12 +354,27 @@ try {
   await send('Page.reload', {}, pg.sessionId);
   await sleep(1500);
   await send('Fetch.enable', { patterns: [{ urlPattern: 'https://generativelanguage.googleapis.com/*' }] }, pg.sessionId);
+  let listAsks = 0;
+  let refuse = false;
   listeners.push((m) => {
     if (m.method !== 'Fetch.requestPaused' || m.sessionId !== pg.sessionId) return;
     const body = JSON.stringify({ models: ['gemini-3.5-transcribe', 'gemini-3.9-flash', 'gemini-3.5-flash'].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) });
-    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, pg.sessionId).catch(() => {});
+    if (m.params.request.method === 'GET') listAsks++;
+    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: refuse ? 403 : 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, pg.sessionId).catch(() => {});
   });
   await tab('start');
+  await click('#checkModels');
+  await sleep(1500);
+  const asked = listAsks;
+  await click('#checkModels');
+  await sleep(1500);
+  check('Check model names asks the provider again each time it is pressed', asked >= 1 && listAsks === asked * 2, `${asked} then ${listAsks}`);
+  refuse = true; // the key is now one the provider refuses
+  await click('#checkModels');
+  await sleep(1500);
+  const refused = await ev(`document.getElementById('modelOut').textContent + ' / ' + document.getElementById('checkupMsg').textContent`);
+  check('a refused key is not answered from the list fetched earlier', /Could not check/.test(refused), refused);
+  refuse = false;
   await click('#checkModels');
   await sleep(1500);
   const mrows = await ev(`[...document.querySelectorAll('#modelOut li')].map((li) => ({ text: li.textContent, use: [...li.querySelectorAll('button')].map((b) => b.textContent) }))`);
@@ -439,6 +465,351 @@ try {
   const mac = caps.n >= 1 && caps.texts.every((t) => /^[⌃⌥⇧⌘]+[A-Z]$/.test(t)); // Chrome on a Mac names a shortcut ⌥⇧M: symbols without "+", one keycap
   check('U10 the tour draws "Alt+Shift+M" as separate keycaps, not one wide one', mac || (caps.n >= 3 && caps.texts.every((t) => !t.includes('+')) && /Alt\+Shift\+M|Alt\+Shift\+K/.test(caps.joined)), JSON.stringify(caps));
   await send('Target.closeTarget', { targetId: wp.targetId });
+
+  // ---- 8c. settings audit: saving, restoring, meters, search, model pickers, tests before Save, the tour ----
+  const fresh = async (settings = {}, extra = {}) => {
+    await ev(`(async () => { await chrome.storage.local.clear(); await chrome.storage.local.set(${JSON.stringify({ schema: 3, settings, ...extra })}); })()`);
+    await send('Page.reload', {}, pg.sessionId);
+    await sleep(1500);
+  };
+  const saveOff = () => get('#save', 'disabled');
+  const chooseBackup = async (f) => {
+    const doc = await send('DOM.getDocument', {}, pg.sessionId);
+    const node = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#backupFile' }, pg.sessionId);
+    await send('DOM.setFileInputFiles', { files: [f], nodeId: node.nodeId }, pg.sessionId);
+  };
+  const until = async (expr, ms = 60000) => {
+    for (let t0 = Date.now(); Date.now() - t0 < ms; await sleep(250)) if (await ev(expr)) return true;
+    return false;
+  };
+
+  // minutes format and the preset enable Save
+  await fresh({});
+  await tab('minutes');
+  await click('#minutesFormatSeg button[data-v="template"]');
+  check('choosing a minutes format enables Save', (await saveOff()) === false);
+  await save();
+  check('the format is saved', (await saved()).minutesFormat === 'template');
+  await click('#minutesFormatSeg button[data-v="standard"]');
+  await click('#undo');
+  const seg = await ev(`(() => { const b = document.querySelector('#minutesFormatSeg button[data-v="template"]'); return { on: b.classList.contains('active'), pressed: b.getAttribute('aria-pressed') }; })()`);
+  check('Undo puts the highlighted format button back', seg.on && seg.pressed === 'true', JSON.stringify(seg));
+  await fresh({});
+  await tab('minutes');
+  await click('#useAmnexPreset');
+  check('the Amnex preset enables Save', (await saveOff()) === false);
+  await save();
+  const amnex = await saved();
+  check('the preset is stored', !!amnex.orgName && !!amnex.orgAccent && !!amnex.myOrgDomains && amnex.minutesFormat === 'template', JSON.stringify([amnex.orgName, amnex.orgAccent, amnex.myOrgDomains]));
+
+  // meters and error text
+  await fresh({}, { usage: { [day]: { 'gemini|gemini-3.8-flash|llm': { req: 10, fail: 0, rl: 0, tin: 0, tout: 0, audioSec: 0 } } }, learnedLimits: { 'gemini-3.8-flash': 100 } });
+  await tab('usage');
+  const meter = await ev(`(() => { const m = document.querySelector('#usageTable .meter'); const i = m.firstElementChild; return { h: m.getBoundingClientRect().height, w: m.getBoundingClientRect().width, iw: i.getBoundingClientRect().width, bg: getComputedStyle(i).backgroundColor, now: Number(m.getAttribute('aria-valuenow')) }; })()`);
+  check('the usage meter is drawn and filled to its value', meter.h >= 4 && meter.bg !== 'rgba(0, 0, 0, 0)' && Math.abs(meter.iw - (meter.w * meter.now) / 100) < 1.5 && meter.now === 90, JSON.stringify(meter));
+  await tab('voices');
+  const level = await ev(`(() => { const m = document.querySelector('.levelbox .meter'); for (let e = m; e; e = e.parentElement) e.hidden = false; m.firstElementChild.style.width = '60%'; return { h: m.getBoundingClientRect().height, ih: m.firstElementChild.getBoundingClientRect().height }; })()`);
+  check('the microphone level bar is visible', level.h >= 4 && level.ih >= 4, JSON.stringify(level));
+  await tab('minutes');
+  await setVal('#webhookUrl', 'ftp://example.com/x');
+  await save();
+  const err = await ev(`(() => { const p = document.createElement('p'); p.style.color = 'var(--rec-text)'; document.body.append(p); const want = getComputedStyle(p).color; p.remove(); const e = document.getElementById('webhookErr'); return { got: getComputedStyle(e).color, want, visible: e.checkVisibility(), page: document.querySelector('.page.active').dataset.page, focus: document.activeElement.id }; })()`);
+  check('an invalid webhook address is shown on Integrations, in the error colour, with the field focused', err.page === 'integrations' && err.visible && err.focus === 'webhookUrl' && err.got === err.want, JSON.stringify(err));
+
+  // backup keys and meeting types: redrawn after Save and after a change made elsewhere
+  await fresh({ geminiKey: 'AIzaMAIN0000000000' });
+  const typeInto = (sel, v) => ev(`(() => { const f = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); f.value = ${JSON.stringify(v)}; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await tab('speech');
+  await click('#addKey');
+  await typeInto('.bk-in', 'AIzaBACKUP00000001');
+  await tab('minutes');
+  await click('#addType');
+  await typeInto('.mt-card input[id$="-name"]', 'Daily');
+  await save();
+  check('a saved backup key turns into dots', (await ev(`!document.querySelector('.bk-in') && document.querySelector('.bk-row .chip')?.textContent`)) === 'Saved');
+  await typeInto('.mt-card input[id$="-name"]', 'Daily sync');
+  await save();
+  let lists = await saved();
+  check('renaming a meeting type just saved keeps its id', lists.meetingTypes?.[0]?.id === 'daily' && lists.meetingTypes[0].name === 'Daily sync', JSON.stringify(lists.meetingTypes));
+  await ev(`(async () => { const s = (await chrome.storage.local.get('settings')).settings; await chrome.storage.local.set({ settings: { ...s, geminiBackups: [...s.geminiBackups, 'AIzaFROMTOUR'], meetingTypes: [...s.meetingTypes, { id: 'elsewhere', name: 'Elsewhere' }] } }); })()`);
+  await sleep(600);
+  const shown = await ev(`({ keys: document.querySelectorAll('.bk-row').length, types: document.querySelectorAll('.mt-card').length, off: document.getElementById('save').disabled })`);
+  check('keys and types added elsewhere appear, and the page is not "changed"', shown.keys === 2 && shown.types === 2, JSON.stringify(shown));
+  await tab('speech');
+  await click('#addKey');
+  await typeInto('.bk-in', 'AIzaTHIRD');
+  await tab('minutes');
+  await click('#addType');
+  await typeInto('.mt-card input[id$="-name"]', 'Mine');
+  await save();
+  lists = await saved();
+  check('adding one more of each keeps them all', lists.geminiBackups.join() === 'AIzaBACKUP00000001,AIzaFROMTOUR,AIzaTHIRD' && lists.meetingTypes.map((t) => t.name).join() === 'Daily sync,Elsewhere,Mine', JSON.stringify([lists.geminiBackups, lists.meetingTypes.map((t) => t.name)]));
+
+  // the setup card and Check my setup name the service that has no key
+  const checks = async () => {
+    await tab('start');
+    await click('#checkup');
+    await until(`!document.getElementById('checkup').disabled`, 15000);
+    return ev(`({ g1: document.getElementById('g1').classList.contains('done'), text: document.querySelector('#g1 [data-text]').textContent, rows: [...document.querySelectorAll('#checkupOut li')].map((li) => ({ mark: li.querySelector('.ic').textContent, text: li.querySelector('.ck').textContent, btn: li.querySelector('button')?.textContent || '' })) })`);
+  };
+  const row = (r, t) => r.rows.find((x) => x.text.startsWith(t)) || {};
+  await fresh({ sttProvider: 'deepgram', llmProvider: 'anthropic' });
+  let cu = await checks();
+  check('no keys: both services fail with a button, step 1 is not done', !cu.g1 && cu.text === 'Finish setting up your speech service' && row(cu, 'Speech-to-text service').mark === '✗' && row(cu, 'Speech-to-text service').btn === 'Open Speech to text' && row(cu, 'Minutes service').mark === '✗' && row(cu, 'Minutes service').btn === 'Open Minutes', JSON.stringify(cu));
+  await click('#g1go');
+  await sleep(300);
+  check('the step 1 button opens Speech to text', (await ev(`document.querySelector('.page.active').dataset.page`)) === 'speech');
+  await fresh({ sttProvider: 'deepgram', llmProvider: 'anthropic', deepgramKey: 'dg-test', anthropicKey: 'sk-ant-test' });
+  cu = await checks();
+  check('with both keys the services pass and step 1 is done', cu.g1 && row(cu, 'Speech-to-text service').mark === '✓' && row(cu, 'Minutes service').mark === '✓' && !JSON.stringify(cu).includes('dg-test'), JSON.stringify(cu));
+  await fresh({ sttProvider: 'sarvam', sarvamKey: 'sv-test', geminiKey: 'AIzaMAIN0000000000' });
+  cu = await checks();
+  check('no quota line for a Gemini model that is not used', !cu.rows.some((x) => /gemini-3.5-transcribe/.test(x.text)) && cu.rows.some((x) => /^Quota today/.test(x.text)), JSON.stringify(cu.rows.map((x) => x.text)));
+
+  // unsaved changes are not thrown away without a question
+  await fresh({});
+  await tab('voices');
+  await setVal('#dictionary', 'Asha | Aasha');
+  dialogs.length = 0;
+  leave = false;
+  await click('.rail-brand');
+  await sleep(800);
+  check('leaving with unsaved changes asks, and staying keeps the text', dialogs.join() === 'beforeunload' && /options\.html/.test(await ev(`location.href`)) && (await get('#dictionary')) === 'Asha | Aasha', dialogs.join());
+  const restoreFile = path.join(work, 'dirty.json');
+  writeFileSync(restoreFile, JSON.stringify({ app: 'debrief', version: 1, schema: 3, meetings: [], voices: [] }));
+  await chooseBackup(restoreFile);
+  await sleep(600);
+  check('restore is refused while there are unsaved changes', /unsaved changes/.test(await get('#backupRestoreMsg', 'textContent')) && !(await ev(`!!document.querySelector('dialog.dbmodal')`)) && (await get('#dictionary')) === 'Asha | Aasha');
+  leave = true;
+  await click('#undo');
+  dialogs.length = 0;
+  await send('Page.reload', {}, pg.sessionId);
+  await sleep(1500);
+  check('with nothing changed there is no question', dialogs.length === 0, dialogs.join());
+
+  // search in a narrow window
+  await send('Emulation.setDeviceMetricsOverride', { width: 420, height: 800, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  await fresh({});
+  await click('#settingsBack');
+  await ev(`document.getElementById('settingsSearch').focus()`);
+  for (const c of 'webhook') {
+    await send('Input.insertText', { text: c }, pg.sessionId);
+    await sleep(80);
+  }
+  const listed = await ev(`({ focus: document.activeElement.id, view: document.querySelector('.settings').dataset.view, pages: [...document.querySelectorAll('#nav a[data-tab]:not(.hidden-by-search)')].map((a) => a.dataset.tab) })`);
+  check('420 px: typing filters the list and keeps the search box', listed.focus === 'settingsSearch' && listed.view === 'home' && listed.pages.includes('integrations') && listed.pages.length < 4, JSON.stringify(listed));
+  await click('#nav [data-tab="integrations"]');
+  await sleep(300);
+  check('420 px: the opened page has its match marked', await ev(`document.querySelector('.page.active').dataset.page === 'integrations' && !!document.getElementById('webhookUrl').closest('.search-hit')`));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  await fresh({});
+  await setVal('#settingsSearch', 'webhook');
+  check('1280 px: typing still opens the first matching page', (await ev(`document.querySelector('.page.active').dataset.page`)) !== 'start');
+
+  // model pickers
+  for (const key of ['geminiModel', 'sttGeminiModel']) {
+    await fresh({ [key]: 'gemini-3.5-flash' });
+    const pickOther = (answer) => ev(`(() => { window.prompt = () => ${JSON.stringify(answer)}; const s = document.getElementById('${key}'); s.value = '__other'; s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()`);
+    const kept = await pickOther(null);
+    check(`${key}: cancelling "Other…" keeps the stored model`, kept === 'gemini-3.5-flash' && (await saveOff()) === true, kept);
+    const typed = await pickOther('gemini-typed-name');
+    check(`${key}: a typed name is added and selected`, typed === 'gemini-typed-name' && (await saveOff()) === false, typed);
+  }
+  await fresh({ llmProvider: 'anthropic', anthropicModel: 'claude-opus-5-7' });
+  check('a Claude model that is not listed is still shown', (await get('#anthropicModel')) === 'claude-opus-5-7' && (await saveOff()) === true);
+
+  // numbers chosen in Settings are stored as numbers
+  await fresh({});
+  await setVal('#autoStopQuietMin', '30');
+  await setVal('#usdInr', '91.5');
+  await save();
+  const nums = await saved();
+  check('silent minutes and the exchange rate are stored as numbers', nums.autoStopQuietMin === 30 && nums.usdInr === 91.5, JSON.stringify([nums.autoStopQuietMin, nums.usdInr]));
+  await send('Page.reload', {}, pg.sessionId);
+  await sleep(1500);
+  check('and the page is not "changed" after a reload', (await saveOff()) === true && (await get('#autoStopQuietMin')) === '30' && (await get('#usdInr')) === '91.5');
+
+  // "Test it" before Save: asks for the address, sends the typed key
+  await fresh({});
+  await ev(`(() => { window.__asked = []; chrome.permissions.contains = async () => false; chrome.permissions.request = async (o) => { window.__asked.push(...o.origins); return true; }; })()`);
+  await tab('speech');
+  await click('#useWhisper');
+  await setVal('#sttBase', `http://127.0.0.1:${port}/v1`);
+  await setVal('#sttKey', 'local-test-key');
+  modelAuth.length = 0;
+  await click('#testWhisper');
+  await sleep(800);
+  const tw = await ev(`({ msg: document.getElementById('whisperStatus').textContent, asked: window.__asked })`);
+  check('Test it asks for the server, sends the typed key and succeeds', tw.msg === 'The server answered ✓' && tw.asked.includes(`http://127.0.0.1:${port}/*`) && modelAuth.at(-1) === 'Bearer local-test-key', JSON.stringify([tw, modelAuth]));
+  await ev(`window.__asked = []`);
+  await setVal('#oaBase', `http://127.0.0.1:${port}/v1`);
+  await click('#findOllama');
+  await sleep(800);
+  check('Find my installed models asks for the address first', (await ev(`window.__asked`)).includes(`http://127.0.0.1:${port}/*`));
+
+  // a backup larger than 64 MB can be restored, downloaded and restored again
+  await fresh({});
+  const big = path.join(work, 'big.json');
+  const print = 'A'.repeat(360);
+  writeFileSync(big, JSON.stringify({ app: 'debrief', version: 1, schema: 3, voices: [], meetings: Array.from({ length: 160 }, (_, n) => ({ id: `m17100000${String(n).padStart(5, '0')}`, title: `Long ${n}`, startedAt: 1710000000000 + n, segments: Array.from({ length: 700 }, (_x, i) => ({ t: i * 5, who: 'Others', text: 'A line of what somebody said in this long meeting.' })), voiceSegs: Array.from({ length: 1000 }, (_x, i) => ({ t: i * 3, d: 2, e: print })) })) }));
+  await tab('general');
+  await chooseBackup(big);
+  await until(`!!document.querySelector('dialog.dbmodal')`);
+  await ev(`document.querySelector('dialog.dbmodal button[data-value="merge"]').click()`);
+  await until(`/meetings added|Nothing was/.test(document.getElementById('backupRestoreMsg').textContent)`, 180000);
+  check('160 long meetings restore', /160 meetings added/.test(await get('#backupRestoreMsg', 'textContent')), await get('#backupRestoreMsg', 'textContent'));
+  const bigDir = path.join(work, 'big-download');
+  mkdirSync(bigDir);
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: bigDir, eventsEnabled: true });
+  await click('#backupDownload');
+  await until(`/Saved |too large|Could not/.test(document.getElementById('backupDownloadMsg').textContent)`, 180000);
+  let made = '';
+  for (let i = 0; i < 200 && !made; i++, await sleep(250)) made = readdirSync(bigDir).find((x) => x.endsWith('.json')) || '';
+  const size = made ? statSync(path.join(bigDir, made)).size : 0;
+  check('their backup is over 64 MB', size > 64 * 1048576, String(size));
+  await chooseBackup(path.join(bigDir, made));
+  await until(`!!document.querySelector('dialog.dbmodal') || /too large|could not/.test(document.getElementById('backupRestoreMsg').textContent)`);
+  const bigDlg = await ev(`document.querySelector('dialog.dbmodal')?.textContent || document.getElementById('backupRestoreMsg').textContent`);
+  check('and the downloaded file is accepted back', /160 meetings/.test(bigDlg), bigDlg.slice(0, 120));
+  await ev(`document.querySelector('dialog.dbmodal button[data-value="no"]')?.click()`);
+  await fresh({});
+
+  // the tour: a refused key is not called working because the backup one works
+  const tp = await openPage(`chrome-extension://${id}/welcome.html?restart=1`);
+  const held = [];
+  let hold = true;
+  const answer = (p) => {
+    const bad = p.request.headers['x-goog-api-key'] === 'AIzaBADKEY';
+    const body = bad ? JSON.stringify({ error: { code: 400, message: 'API key not valid. API_KEY_INVALID' } }) : `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] }, finishReason: 'STOP' }] })}\n\n`;
+    send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: bad ? 400 : 200, responseHeaders: [{ name: 'content-type', value: bad ? 'application/json' : 'text/event-stream' }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, tp.sessionId).catch(() => {});
+  };
+  listeners.push((m) => {
+    if (m.method !== 'Fetch.requestPaused' || m.sessionId !== tp.sessionId) return;
+    hold ? held.push(m.params) : answer(m.params);
+  });
+  await send('Fetch.enable', { patterns: [{ urlPattern: 'https://generativelanguage.googleapis.com/*' }] }, tp.sessionId);
+  const testKey = (main, backup) => tp.ev(`(() => { document.getElementById('t-key').value = ${JSON.stringify(main)}; document.getElementById('t-key2').value = ${JSON.stringify(backup)}; [...document.querySelectorAll('#stage button')].find((b) => b.textContent === 'Test my key').click(); })()`);
+  const verdict = async () => {
+    for (let i = 0; i < 60; i++, await sleep(200)) if (await tp.ev(`!!document.querySelector('#t-key-r .chip')`)) break;
+    return tp.ev(`chrome.storage.local.get('tour').then((r) => ({ chip: document.querySelector('#t-key-r .chip')?.textContent, keyOk: r.tour?.keyOk }))`);
+  };
+  await testKey('AIzaBADKEY', 'AIzaGOODKEY');
+  await sleep(500);
+  const spin = await tp.ev(`(() => { const s = document.querySelector('.spin'); return s && { w: s.getBoundingClientRect().width, anim: getComputedStyle(s).animationName }; })()`);
+  check('the tour shows a spinner while it asks Google', spin?.w >= 14 && spin.anim === 'spin', JSON.stringify(spin));
+  hold = false;
+  held.splice(0).forEach(answer);
+  let v = await verdict();
+  check('a refused main key is not working, even with a good backup key', v.chip === 'Not working' && v.keyOk === false, JSON.stringify(v));
+  await testKey('AIzaGOODKEY', '');
+  await sleep(300);
+  v = await verdict();
+  check('a good main key is working', v.chip === 'Working' && v.keyOk === true, JSON.stringify(v));
+  await tp.ev(`document.getElementById('t-key').value = ''; document.getElementById('next').click()`);
+  await sleep(500);
+  await tp.ev(`document.getElementById('next').click()`);
+  await sleep(500);
+  await tp.ev(`document.querySelector('#stage .checklist button').click()`);
+  await sleep(500);
+  await tp.ev(`[...document.querySelectorAll('#stepsNav button')].at(-1).click()`);
+  await sleep(500);
+  const last = await tp.ev(`[...document.querySelectorAll('.checkcard li')].map((li) => li.textContent)[0]`);
+  check('an emptied key is "Not set" on the last step', /Gemini key/.test(last) && /Not added yet/.test(last) && /Not set/.test(last), last);
+  await send('Target.closeTarget', { targetId: tp.targetId });
+  await fresh({});
+
+  // ---- 8d. the second half of Settings: restore and Appearance, a change saved elsewhere, the accent, search, arrows, narrow ----
+  await fresh({});
+  await tab('minutes');
+  const accent = await ev(`({ v: document.getElementById('orgAccent').value, hex: document.getElementById('orgAccentHex').textContent, off: document.getElementById('save').disabled })`);
+  check('with no accent stored, the colour the minutes use (#334155) is shown and nothing is unsaved', accent.v === '#334155' && accent.hex === '#334155' && accent.off, JSON.stringify(accent));
+  await setVal('#myName', 'Accent Test');
+  await save();
+  check('saving another field stores no accent colour', !(await saved()).orgAccent, JSON.stringify(await saved()));
+  await sleep(3000);
+  await setVal('#orgAccent', '#000000');
+  check('black can be picked: Save is enabled', (await get('#save', 'disabled')) === false);
+  await save();
+  check('and black is stored', (await saved()).orgAccent === '#000000');
+
+  // a field written to storage from elsewhere on the page (a voice rename writes the people directory) is not "unsaved"
+  await fresh({});
+  await tab('general');
+  await setVal('#myName', 'Still Typing');
+  await setVal('#dictionary', 'Acme Metro');
+  await ev(`chrome.storage.local.set({ settings: { dictionary: 'Acme Metro' } })`);
+  await sleep(500);
+  check('a different unsaved field still counts as unsaved', (await get('#save', 'disabled')) === false && /dirty/.test(await get('#savebar', 'className')));
+  await setVal('#myName', '');
+  await sleep(300);
+  check('a field that already shows what was stored is not "unsaved changes"', (await get('#save', 'disabled')) === true && !/dirty/.test(await get('#savebar', 'className')), await get('#savebar', 'className'));
+
+  await tab('speech');
+  const search = async (q) => {
+    await setVal('#settingsSearch', q);
+    await sleep(300);
+    return ev(`[...document.querySelectorAll('.search-hit')].map((e) => ({ seen: e.checkVisibility(), field: e.querySelector('select, input, textarea')?.id }))`);
+  };
+  const g = await search('spoken language');
+  check('search: a setting hidden by the provider choice marks the Service field', g.some((x) => x.field === 'sttProvider') && g.every((x) => x.seen), JSON.stringify(g));
+  await setVal('#settingsSearch', '');
+  await setVal('#sttProvider', 'sarvam');
+  const s3 = await search('spoken language');
+  check('search: with Sarvam chosen it marks Spoken language itself', s3.length >= 1 && s3.every((x) => x.seen && x.field !== 'sttProvider'), JSON.stringify(s3));
+  await setVal('#settingsSearch', '');
+
+  // Appearance: arrows, and a restore repaints the controls
+  await fresh({});
+  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel'])`);
+  await tab('appearance');
+  const stops = () => ev(`['uiTheme', 'uiBackdrop', 'uiSize'].map((id) => [...document.querySelectorAll('#' + id + ' > button')].filter((b) => b.tabIndex === 0).length).join()`);
+  check('Appearance: one Tab stop in each group', (await stops()) === '1,1,1', await stops());
+  for (const [box, k] of [['uiTheme', 'uiTheme'], ['uiBackdrop', 'uiBackdrop'], ['uiSize', 'uiSize']]) {
+    await ev(`document.querySelector('#${box} > button[aria-checked="true"]').focus(); 0`);
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }, pg.sessionId);
+    await sleep(300);
+    const r = await ev(`chrome.storage.local.get('${k}').then((s) => { const b = [...document.querySelectorAll('#${box} > button')]; return { v: s['${k}'], want: b[1].dataset.v, checked: b[1].getAttribute('aria-checked'), focus: document.activeElement === b[1] }; })`);
+    check(`${box}: ArrowRight moves to the next option and applies it`, r.v === r.want && r.checked === 'true' && r.focus, JSON.stringify(r));
+  }
+  check('Appearance: still one Tab stop in each group', (await stops()) === '1,1,1', await stops());
+  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel'])`); // adding to what is here keeps choices already made
+  await sleep(300);
+  await tab('backup');
+  writeFileSync(file, JSON.stringify({ app: 'debrief', version: 1, schema: 3, meetings: [], voices: [], uiPrefs: { uiTheme: 'dark', uiSize: 'larger', uiBackdrop: 'still', uiPanel: false }, settings: { sttBase: 'http://10.0.0.5/v1' } }));
+  const { root: root2 } = await send('DOM.getDocument', {}, pg.sessionId);
+  const n3 = await send('DOM.querySelector', { nodeId: root2.nodeId, selector: '#backupFile' }, pg.sessionId);
+  await send('DOM.setFileInputFiles', { files: [file], nodeId: n3.nodeId }, pg.sessionId);
+  await sleep(700);
+  await ev(`document.querySelector('dialog.dbmodal button[data-value="merge"]').click()`);
+  await sleep(1200);
+  const painted = await ev(`chrome.storage.local.get(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel']).then((s) => ({ s, shown: { uiTheme: document.querySelector('#uiTheme [aria-checked=true]').dataset.v, uiSize: document.querySelector('#uiSize [aria-checked=true]').dataset.v, uiBackdrop: document.querySelector('#uiBackdrop [aria-checked=true]').dataset.v, uiPanel: document.getElementById('uiPanel').checked }, warn: { text: document.getElementById('backupWarnings').textContent, seen: document.getElementById('backupWarnings').checkVisibility() } }))`);
+  check('after a restore the Appearance controls match storage', Object.keys(painted.shown).every((k) => painted.shown[k] === painted.s[k]) && painted.s.uiTheme === 'dark', JSON.stringify(painted));
+  check('a restore says which unsafe address was left out', painted.warn.seen && /not a safe address/.test(painted.warn.text), JSON.stringify(painted.warn));
+  await ev(`chrome.storage.local.set({ uiTheme: 'auto', uiSize: 'auto', uiBackdrop: 'lively', uiPanel: true })`);
+
+  // a narrow window: the Back bar is opaque and the focus is not dropped
+  await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  await ev(`document.getElementById('settingsBack').click(); 0`);
+  await ev(`document.querySelector('#nav [data-tab="voices"]').focus(); document.querySelector('#nav [data-tab="voices"]').click(); 0`);
+  await sleep(300);
+  check('400 px: choosing a page moves the focus to its heading', await ev(`!!document.activeElement.closest('#page-voices') && /^H[12]$/.test(document.activeElement.tagName)`), await ev(`document.activeElement.tagName`));
+  for (const scheme of ['light', 'dark']) {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }, pg.sessionId);
+    await ev(`window.scrollTo(0, 300); 0`);
+    await sleep(300);
+    const bg = await ev(`getComputedStyle(document.getElementById('settingsBack')).backgroundColor`);
+    check(`400 px, ${scheme}: the Back bar is opaque`, /^rgb\(/.test(bg), bg);
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      writeFileSync(path.join(SHOTS, `back-bar-${scheme}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, pg.sessionId)).data, 'base64'));
+    }
+  }
+  await send('Emulation.setEmulatedMedia', { features: [] }, pg.sessionId);
+  await ev(`document.getElementById('settingsBack').click(); 0`);
+  check('400 px: Back returns the focus to the page just left', (await ev(`document.activeElement.dataset.tab`)) === 'voices', await ev(`document.activeElement.tagName`));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  await ev(`document.querySelector('#nav [data-tab="minutes"]').focus(); document.querySelector('#nav [data-tab="minutes"]').click(); 0`);
+  check('1280 px: the focus stays on the clicked entry', (await ev(`document.activeElement.dataset.tab`)) === 'minutes');
 
   // ---- 9. no page scrolls sideways, none logs an error ----
   for (const w of [1280, 900, 420]) {

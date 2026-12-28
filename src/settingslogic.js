@@ -20,6 +20,10 @@ export const DEPENDENTS = {
   nudgeSkipOneOnOne: 'recordNudge',
 };
 
+// The largest backup that is written and read back: about the longest string Chrome can hold, so a file Debrief lets you
+// download can always be restored.
+export const MAX_BACKUP_BYTES = 512 * 1048576;
+
 export const backupFileName = (d = new Date()) => `debrief-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
 
 export function formatMB(bytes) {

@@ -59,7 +59,7 @@ const KEY_FOR = { sttBase: 'sttKey', oaBase: 'oaKey', emailWebhook: 'emailSecret
 // Keys that are only taken from a file when the person ticks 'apiKeys' (the ones tied to a server address included).
 const FILE_KEYS = ['geminiKey', 'geminiBackups', 'sarvamKey', 'deepgramKey', 'anthropicKey', 'oaKey', 'sttKey', 'emailSecret'];
 const URL_SETTINGS = ['sttBase', 'oaBase', 'webhookUrl', 'emailWebhook', 'voiceModelUrl'];
-export const UI_PREFS = ['uiTheme', 'uiMotion', 'uiSolid', 'uiEffects', 'uiPanel', 'uiSize'];
+export const UI_PREFS = ['uiTheme', 'uiMotion', 'uiSolid', 'uiEffects', 'uiPanel', 'uiSize', 'uiBackdrop'];
 export const LIMITS = { meetings: 5000, string: 20 * 1024 * 1024, voices: 1000 };
 const ID = /^m\d{10,16}$/;
 
@@ -148,7 +148,8 @@ function cleanSettings(raw, schema) {
     const d = DEFAULTS[k];
     if (Array.isArray(d)) {
       if (Array.isArray(v) && v.every((x) => typeof x === 'string' || isObj(x))) out[k] = v;
-    } else if (typeof v === typeof d) out[k] = v;
+    } else if (typeof d === 'number' && typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) out[k] = Number(v); // Settings once stored these as text
+    else if (typeof v === typeof d) out[k] = v;
   }
   return out;
 }
@@ -171,6 +172,27 @@ function cleanMeeting(raw, warnings) {
   m.errors ||= [];
   if (typeof m.title !== 'string') m.title = 'Meeting';
   if (!Number.isFinite(m.startedAt)) m.startedAt = 0;
+  // one damaged field must not take a page down: what has the wrong shape is left out
+  const leftOut = (k, what) => warnings.push(`Meeting ${String(raw.id).slice(0, 40)}: ${k} was not ${what} and was left out.`);
+  if (m.mom != null && typeof m.mom !== 'string') {
+    leftOut('mom', 'text');
+    delete m.mom;
+  }
+  if (m.attendees != null) {
+    if (Array.isArray(m.attendees)) m.attendees = m.attendees.filter((x) => typeof x === 'string');
+    else {
+      leftOut('attendees', 'a list');
+      delete m.attendees;
+    }
+  }
+  if (m.endedAt != null && !Number.isFinite(m.endedAt)) delete m.endedAt; // null: still being recorded when saved
+  if (isObj(m.items)) {
+    m.items = { ...m.items };
+    for (const k of ['actions', 'decisions', 'risks', 'questions', 'next']) if (k in m.items) m.items[k] = Array.isArray(m.items[k]) ? m.items[k].filter(isObj) : [];
+  } else if (m.items != null) delete m.items;
+  if (m.presence != null && !isObj(m.presence)) delete m.presence;
+  if (Array.isArray(m.invited)) m.invited = m.invited.filter(isObj);
+  else if (m.invited != null) delete m.invited;
   // who gets mail is decided here, never by a file: the sharing and sending fields are dropped
   for (const k of ['shareTo', 'shareHeld', 'shareStatus', 'sharedTo', 'sharedAt', 'transcriptShare', 'transcriptMine', 'emailedTo', 'emailedAt', 'emailSending', 'webhookAt', 'webhookError']) delete m[k];
   // nothing runs or sends by itself after a restore: no job is resumed or started when the meeting is opened

@@ -14,11 +14,12 @@ export function isLocalBase(base) {
 
 // Plain-language reason for a failed connection to a local server.
 export function explain(err, status, what = 'Ollama') {
-  if (status === 403) return `${what} refused the extension. Start it with the environment variable OLLAMA_ORIGINS=chrome-extension://* (see the local models guide), then restart it.`;
-  if (status === 404) return `${what} answered but this address is wrong. For Ollama use http://localhost:11434/v1.`;
+  const ollama = what === 'Ollama'; // its own setup advice would mislead about any other server
+  if (status === 403) return ollama ? `${what} refused the extension. Start it with the environment variable OLLAMA_ORIGINS=chrome-extension://* (see the local models guide), then restart it.` : `${what} refused the request.`;
+  if (status === 404) return `${what} answered but this address is wrong.${ollama ? ' For Ollama use http://localhost:11434/v1.' : ''}`;
   if (status) return `${what} answered with HTTP ${status}.`;
   const m = String(err?.message || err || '');
-  if (/failed to fetch|networkerror|load failed|connection|refused/i.test(m)) return `Could not reach ${what}. Is it running? For Ollama, start it with "ollama serve", and allow the extension with OLLAMA_ORIGINS=chrome-extension://*.`;
+  if (/failed to fetch|networkerror|load failed|connection|refused/i.test(m)) return ollama ? `Could not reach ${what}. Is it running? For Ollama, start it with "ollama serve", and allow the extension with OLLAMA_ORIGINS=chrome-extension://*.` : `Could not reach ${what}. Is it running, and is the address right?`;
   return `${what}: ${m || 'unknown error'}`;
 }
 

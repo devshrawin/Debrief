@@ -4,9 +4,9 @@ Live page: https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-mi
 
 Source: the brand sheet (no longer kept in the repo).
 
-## Short description (115 of 132 characters)
+## Short description (117 of 132 characters)
 
-Records your Meet, Zoom or Teams tab and writes the minutes, in English, Hindi and Malayalam. Speaker names and who joined come from Google Meet only; on other apps it records the audio. Keys stay in your browser.
+Records a meeting tab (Meet, Zoom, Teams and more), transcribes Hindi, English and Malayalam, and writes the minutes.
 
 ## Long description
 
@@ -23,7 +23,7 @@ What it does
 Your data
 - Your own API keys stay in your browser. Debrief has no server of its own.
 - Audio is sent only to the transcription service you pick.
-- Optional voice samples are off by default and deleted when you name, delete or forget a voice.
+- Voice recognition is off by default. When you use it, one short clip per voice is kept on your computer, and deleted when you delete, merge or forget the voice, or never made if you switch samples off.
 
 The icon tells you what is going on: an amber ring around the mark when a call is on and Debrief is idle, a red REC badge while recording, and a dark "!" badge when something needs attention (a rejected key, a quota hit, a silent microphone).
 

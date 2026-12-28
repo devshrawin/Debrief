@@ -332,16 +332,10 @@ export function transcriptRendered() {
 }
 
 // the quiet line that says why there is no playback: shown whenever the meeting has no kept audio; Dismiss hides it for this page view
-const HINT_KEY = 'db.mom.keepHint';
-const hintMark = () => {
-  try {
-    localStorage.setItem(HINT_KEY, '1');
-  } catch {}
-};
 export function paintKeepHint(settings) {
   const box = $('keepHint');
   if (!box) return;
-  const show = !hasAudio();
+  const show = !hasAudio() && !box.dataset.dismissed;
   const msg = box.querySelector('span');
   if (msg) {
     msg.textContent = settings.keepAudio
@@ -352,7 +346,7 @@ export function paintKeepHint(settings) {
   if (show && !box.dataset.ready) {
     box.dataset.ready = '1';
     $('keepHintX').onclick = () => {
-      hintMark();
+      box.dataset.dismissed = '1';
       box.classList.add('hidden');
     };
   }
@@ -383,10 +377,10 @@ function openReread([from, rawTo], trigger) {
   outText.setAttribute('aria-label', 'The text read again');
   const err = el('p', { className: 'rr-err hidden' });
   err.setAttribute('role', 'alert');
-  const keep = el('button', { type: 'button', textContent: 'Keep what I have' });
+  const keep = el('button', { type: 'button', className: 'btn', textContent: 'Keep what I have' });
   const many = requests > 1; // a long stretch waits for a press: it sends one request per minute
-  const retry = el('button', { type: 'button', textContent: 'Read it again', hidden: !many });
-  const replace = el('button', { type: 'button', className: 'primary', textContent: 'Replace these lines', disabled: true });
+  const retry = el('button', { type: 'button', className: 'btn', textContent: 'Read it again', hidden: !many });
+  const replace = el('button', { type: 'button', className: 'btn primary', textContent: 'Replace these lines', disabled: true });
   const btns = el('div', { className: 'dbbtns rr-btns' }, keep, retry, replace);
   dlg.append(title, sub, el('div', { className: 'rr-cols' }, colNow, colNew), err, btns);
   document.body.append(dlg);
@@ -565,6 +559,8 @@ export function decorateActions(root) {
   const count = el('span', { className: 'act-count' });
   const link = el('a', { href: 'actions.html', textContent: 'All open actions' });
   actionBox.line = el('p', { className: 'act-summary no-print' }, count, ' ', link, live);
+  actionBox.line.id = 'actions'; // the Meetings and Actions pages link to mom.html?id=..#actions
+  actionBox.line.tabIndex = -1;
   actionBox.count = count;
   actionBox.live = live;
   (table.closest('.tablewrap') || table).before(actionBox.line);

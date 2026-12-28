@@ -64,4 +64,12 @@ await test('upsertRow: a person is added once, details fill in, empty details ne
   assert.equal(upsertRow(rows, { name: '  ' }).length, 2);
 });
 
+await test('a six-column spreadsheet row (the tip\'s order, no Chair column) keeps its email', () => {
+  const [a, b] = parsePasted('Asha Rao\tSmt.\tTransport\tDirector\tMetro\tasha@example.com\nRavi\tSri.\tIT\tHead\tMetro\tChair\travi@example.com');
+  assert.equal(a.email, 'asha@example.com');
+  assert.equal(a.chair, false);
+  assert.equal(b.chair, true);
+  assert.equal(b.email, 'ravi@example.com');
+});
+
 console.log(`\n${passed} passed`);

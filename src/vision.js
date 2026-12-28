@@ -3,6 +3,7 @@
 import { geminiChainFetch, modelChain } from './gemini.js';
 import { httpError } from './store.js';
 import { record } from './usage.js';
+import { isLocalBase } from './local.js';
 import { bytesToBase64 } from './dom.js';
 
 const MAX_CHARS = 600;
@@ -98,13 +99,13 @@ async function viaOpenAI({ settings, system, text, data }) {
       ],
     }),
   }).catch((e) => {
-    record({ provider: 'openai', model: settings.oaModel, kind: 'vision', req: 1, fail: true });
+    record({ provider: isLocalBase(settings.oaBase) ? 'local' : 'openai', model: settings.oaModel, kind: 'vision', req: 1, fail: true });
     throw e;
   });
-  record({ provider: 'openai', model: settings.oaModel, kind: 'vision', req: 1, fail: !res.ok, rl: res.status === 429 });
+  record({ provider: isLocalBase(settings.oaBase) ? 'local' : 'openai', model: settings.oaModel, kind: 'vision', req: 1, fail: !res.ok, rl: res.status === 429 });
   if (!res.ok) throw await httpError(res, 'LLM', 200);
   const j = await res.json();
-  if (j.usage) record({ provider: 'openai', model: settings.oaModel, kind: 'vision', tin: j.usage.prompt_tokens, tout: j.usage.completion_tokens });
+  if (j.usage) record({ provider: isLocalBase(settings.oaBase) ? 'local' : 'openai', model: settings.oaModel, kind: 'vision', tin: j.usage.prompt_tokens, tout: j.usage.completion_tokens });
   return j.choices?.[0]?.message?.content || '';
 }
 

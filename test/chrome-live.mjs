@@ -181,7 +181,9 @@ try {
   await until(async () => (await lineCount(p, 'Filler line number 59')) === 1, 9000);
   await sleep(300);
   // the page is the only scroller: the transcript flows in the window
-  const nearBottom = `(() => { const l = document.scrollingElement; return l.scrollHeight - l.scrollTop - l.clientHeight < 60; })()`;
+  // following means the newest line is in view, under the top bar and above the control bar (not: at the end of the document,
+  // which in a narrow window holds the cards under the log)
+  const nearBottom = `(() => { const r = document.querySelector('#log .transcript-line:last-child').getBoundingClientRect(); const bar = document.getElementById('liveBar'); const floor = bar.offsetHeight ? bar.getBoundingClientRect().top : innerHeight; return r.top >= document.querySelector('.topbar').getBoundingClientRect().bottom && r.bottom <= floor; })()`;
   check('at the bottom the log follows new lines', (await p.evaluate(nearBottom)) && (await p.evaluate(`document.scrollingElement.scrollHeight > innerHeight + 200`)));
   await bcast({ kind: 'segment', item: { t: 900, src: 'others', text: 'FOLLOWED line one at the bottom.' } });
   await sleep(400);
@@ -194,6 +196,42 @@ try {
   await p.evaluate(`document.getElementById('newLines').click()`);
   await sleep(400);
   check('"New lines" jumps to the bottom and hides', (await p.evaluate(nearBottom)) && (await p.evaluate(`document.getElementById('newLines').classList.contains('hidden')`)));
+
+  let extra = 0;
+  const add = async () => {
+    await bcast({ kind: 'segment', item: { t: 920 + ++extra, src: 'others', text: `SIZED line ${extra} with enough words in it to wrap onto a second row in a narrow window.` } });
+    await sleep(500);
+  };
+  const top = () => p.evaluate(`document.scrollingElement.scrollTop`);
+  for (const [width, height] of [[360, 640], [760, 600], [900, 620], [1280, 800]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, p.sessionId);
+    await sleep(500);
+    await p.evaluate(`document.getElementById('newLines').click(); document.getElementById('log').blur()`);
+    await sleep(400);
+    await add();
+    check(`${width}x${height}: following, a new line is in view`, await p.evaluate(nearBottom));
+    await p.evaluate(`window.scrollTo(0, 0)`);
+    await sleep(400);
+    await add();
+    check(`${width}x${height}: scrolled up, the view stays and "New lines" shows`, (await top()) < 5 && (await p.evaluate(`!document.getElementById('newLines').classList.contains('hidden')`)));
+    await p.evaluate(`document.getElementById('newLines').click()`);
+    await sleep(400);
+    check(`${width}x${height}: "New lines" brings the newest line into view`, await p.evaluate(nearBottom));
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: false }, p.sessionId);
+  await sleep(500);
+  await p.evaluate(`document.querySelector('#askBox input').scrollIntoView({ block: 'center' })`);
+  await sleep(400);
+  // the log grows above what is being read, so the browser moves the scroll position to keep the card where it is on screen
+  const askAt = () => p.evaluate(`document.querySelector('#askBox input').getBoundingClientRect().top`);
+  const atAsk = await askAt();
+  await add();
+  check('360 px, reading the Ask card: a new line does not move what is on screen', Math.abs((await askAt()) - atAsk) < 2 && (await p.evaluate(`!document.getElementById('newLines').classList.contains('hidden')`)), `${atAsk} -> ${await askAt()}`);
+  await p.evaluate(`document.getElementById('newLines').click()`);
+  await sleep(400);
+  check('360 px: "New lines" goes back up to the newest line', await p.evaluate(nearBottom));
+  await send('Emulation.clearDeviceMetricsOverride', {}, p.sessionId);
+  await sleep(400);
 
   check('only the page scrolls: the transcript has no scroller of its own, the header stays at the top, the side column stays in view', await p.evaluate(`(() => { const log = document.getElementById('log'); const head = document.querySelector('.topbar'); window.scrollTo(0, 400); const t = head.getBoundingClientRect().top; const side = getComputedStyle(document.querySelector('.lv-side')).position; return getComputedStyle(log).overflowY === 'visible' && log.scrollHeight <= log.clientHeight + 1 && t >= 0 && t < 40 && (innerWidth < 900 || side === 'sticky'); })()`));
   await p.evaluate(`window.scrollTo(0, 0)`);
@@ -224,7 +262,7 @@ try {
   const narrow = await p.evaluate(`(() => { const chip = document.querySelector('#askBox .chipbtn'); const panel = document.querySelector('.lv-side .card'); return { holder: document.querySelector('#askBox input').placeholder, radius: getComputedStyle(chip).borderTopLeftRadius, align: getComputedStyle(chip).textAlign, panelBg: getComputedStyle(panel).backgroundColor }; })()`);
   check('U6 at 360 px the Ask placeholder is the short one (not cut off mid-word)', narrow.holder === 'Ask about this meeting', JSON.stringify(narrow));
   check('U7 a suggestion chip that wraps is a rounded chip with its text at the start, not a tall pill', narrow.radius === '16px' && /^(start|left)$/.test(narrow.align), JSON.stringify(narrow));
-  check('U10 the "Summary so far" panel is an opaque reading surface', /^rgb\(/.test(narrow.panelBg) || /, 1\)$/.test(narrow.panelBg), narrow.panelBg);
+  check('U10 the "Summary so far" panel is a pane dense enough to read on (its contrast is checked in chrome-backdrop)', +(narrow.panelBg.match(/, ([\d.]+)\)$/)?.[1] ?? 1) >= 0.5, narrow.panelBg);
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }, p.sessionId);
   await sleep(300);
   check('U6 at 1280 px the long example placeholder is shown', (await p.evaluate(`document.querySelector('#askBox input').placeholder`)).startsWith('e.g.'));
@@ -246,7 +284,7 @@ try {
   await opts.evaluate(`chrome.storage.session.remove('rec')`);
   // no id and nothing recording
   const e = await openPage(`chrome-extension://${id}/live.html`, 2500);
-  check('with nothing recording it says so and links to the meetings', await e.evaluate(`/^Nothing is being recorded right now\\./.test(document.getElementById('log').textContent) && document.querySelector('#log a')?.getAttribute('href') === 'ask.html'`), await e.evaluate(`document.getElementById('log').textContent`));
+  check('with nothing recording it says so and links to the meetings', await e.evaluate(`/^Nothing is being recorded right now\\./.test(document.getElementById('log').textContent) && document.querySelector('#log a')?.getAttribute('href') === 'meetings.html'`), await e.evaluate(`document.getElementById('log').textContent`));
   files.push(await shot(e, 'live-empty', { width: 1280, dark: false }));
   // a meeting with nothing said yet
   // it is really being recorded: the background says so (the recording state lives in session storage)
@@ -257,6 +295,26 @@ try {
   check('a recording with nothing said yet reads "Recording", not "Ended"; no "Open minutes"', await w.evaluate(`/^Recording/.test(document.getElementById('chipText').textContent) && document.getElementById('minutesLink').classList.contains('hidden')`), await w.evaluate(`document.getElementById('chipText').textContent`));
   check('"Summarise so far" waits until there is enough to summarise', await w.evaluate(`document.getElementById('sumGo').disabled`));
   files.push(await shot(w, 'live-waiting', { width: 1280, dark: true }));
+
+  // after Stop, discard and delete
+  const meetingLv4 = `{ 'meeting:lv4': { id: 'lv4', title: 'To go', startedAt: Date.now() - 60000, segments: [{ t: 3, src: 'others', text: 'SECRET line that should not stay.' }], errors: [] }, meetingIds: ['lv4', 'lv1', 'lv2'] }`;
+  const rec4 = (extra = '') => `chrome.storage.session.set({ rec: { recording: true, meetingId: 'lv4', tabId: 1, startedAt: Date.now() - 60000, mic: true, micOn: true, micWanted: true ${extra} } })`;
+  await opts.evaluate(`chrome.storage.local.set(${meetingLv4})`);
+  await opts.evaluate(rec4(', stopping: true'));
+  const q = await openPage(`chrome-extension://${id}/live.html?id=lv4`, 2500);
+  check('while the last pieces are transcribed the chip says so, not "Recording", and there is no "Open minutes"', await q.evaluate(`document.getElementById('chipText').textContent === 'Finishing transcription…' && !document.getElementById('chip').classList.contains('rec') && document.getElementById('minutesLink').classList.contains('hidden')`), await q.evaluate(`document.getElementById('chipText').textContent`));
+  const goneState = `JSON.stringify([document.querySelectorAll('.transcript-line').length, document.getElementById('minutesLink').classList.contains('hidden'), document.getElementById('chipText').textContent, document.getElementById('empty')?.textContent, document.getElementById('sumGo').disabled])`;
+  await bcast({ meetingId: 'lv4', kind: 'state', item: { recording: false, discarded: true } });
+  await sleep(500);
+  const discarded = JSON.parse(await q.evaluate(goneState));
+  check('a discard takes the transcript off the page and offers no minutes', discarded[0] === 0 && discarded[1] && discarded[2] === 'Deleted' && /discarded/.test(discarded[3]) && discarded[4], JSON.stringify(discarded));
+  await opts.evaluate(rec4());
+  const d = await openPage(`chrome-extension://${id}/live.html?id=lv4`, 2500);
+  await opts.evaluate(`chrome.storage.local.remove('meeting:lv4')`);
+  await until(() => d.evaluate(`document.getElementById('chipText').textContent === 'Deleted'`), 9000);
+  const deleted = JSON.parse(await d.evaluate(goneState));
+  check('a meeting deleted elsewhere is taken off the page at the next look', deleted[0] === 0 && deleted[1] && /was deleted/.test(deleted[3]), JSON.stringify(deleted));
+  await opts.evaluate(`chrome.storage.session.remove('rec')`);
 
   check('no errors on any page', errors.length === 0, errors.slice(0, 3).join(' | '));
   console.log('screenshots:\n' + files.join('\n'));

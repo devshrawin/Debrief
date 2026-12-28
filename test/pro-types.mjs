@@ -52,6 +52,15 @@ await test('pick: the meeting\'s own choice beats matching; "" means none; an un
   assert.equal(T.pickType(undefined, meeting), null);
 });
 
+await test('a pasted Meet link is stored as its code, and matches that room', () => {
+  for (const given of ['https://meet.google.com/abc-defg-hij', 'https://meet.google.com/ABC-defg-hij?authuser=0', ' abc-defg-hij ']) {
+    const [t] = T.normalizeTypes([{ name: 'Room', code: given }]);
+    assert.equal(t.code, 'abc-defg-hij', given);
+    assert.equal(T.matchType([t], meeting)?.id, 'room');
+  }
+  assert.equal(T.normalizeTypes([{ name: 'x', code: 'My Room 12!' }])[0].code, 'myroom');
+});
+
 // ---------------- the table ----------------
 await test('parse: a model table becomes rows with exactly the columns; header, separator and chatter are ignored', () => {
   const cols = ['Yesterday', 'Today', 'Blockers'];

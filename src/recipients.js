@@ -76,7 +76,7 @@ export function mountRecipients(host, listTa, groupsTa) {
         draw(`${ri + 1}.email`);
       });
       email.dataset.key = `${ri}.email`;
-      const group = groupsTa ? make('input', { class: 'rec-in', type: 'text', value: r.group, placeholder: 'all meetings', 'aria-label': `Only for meetings titled, person ${ri + 1}`, autocomplete: 'off' }) : null;
+      const group = groupsTa ? make('input', { class: 'rec-in', type: 'text', value: r.group, placeholder: 'usual list', 'aria-label': `Only for meetings titled, person ${ri + 1}`, autocomplete: 'off' }) : null;
       group?.addEventListener('input', () => {
         r.group = group.value;
         emit();
@@ -95,7 +95,7 @@ export function mountRecipients(host, listTa, groupsTa) {
       rows.push(blank());
       draw(`${rows.length - 1}.email`);
     });
-    host.append(make('div', { class: 'rec-table', role: 'table', 'aria-label': 'Who else gets a copy' }, head, body), make('div', { class: 'rec-foot' }, add, make('span', { class: 'hint' }, groupsTa ? 'Leave the second box empty for people who get every meeting. Words from a meeting title (like Cadence Call) give that meeting its own list.' : 'Paste several addresses at once if you like.')));
+    host.append(make('div', { class: 'rec-table', role: 'table', 'aria-label': 'Who else gets a copy' }, head, body), make('div', { class: 'rec-foot' }, add, make('span', { class: 'hint' }, groupsTa ? 'Leave the second box empty for your usual list. Words from a meeting title (like Cadence Call) give that meeting its own list, used instead of the usual one.' : 'Paste several addresses at once if you like.')));
     if (focus) host.querySelector(`[data-key="${focus}"]`)?.focus();
   }
   const load = () => {

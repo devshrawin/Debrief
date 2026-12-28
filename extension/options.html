@@ -11,14 +11,15 @@
   <link rel="stylesheet" href="compat.css">
   <link rel="stylesheet" href="options.css">
   <script src="theme.js"></script>
+  <script src="dist/backdrop.js" defer></script>
   <script src="uiscale.js"></script>
 </head>
 <body class="ui-scale">
 <div class="settings" data-view="page">
   <aside class="settings-rail" aria-label="Settings sections">
-    <div class="rail-brand"><svg class="mark lg" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1F5FBF"/><path d="M24.13 21.99 L40.87 28.51 Q46.00 30.50 46.00 36.00 L46.00 64.00 Q46.00 69.50 40.87 71.49 L24.13 78.01 Q19.00 80.00 19.00 74.50 L19.00 25.50 Q19.00 20.00 24.13 21.99 Z" fill="#FFFFFF"/><path d="M59.13 28.51 L75.87 21.99 Q81.00 20.00 81.00 25.50 L81.00 74.50 Q81.00 80.00 75.87 78.01 L59.13 71.49 Q54.00 69.50 54.00 64.00 L54.00 36.00 Q54.00 30.50 59.13 28.51 Z" fill="#A9C7F5"/></svg><div><b style="font-size:16px">Debrief</b><small>Settings</small></div></div>
+    <a class="rail-brand" href="meetings.html" aria-label="Back to your meetings"><svg class="mark lg" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1F5FBF"/><path d="M24.13 21.99 L40.87 28.51 Q46.00 30.50 46.00 36.00 L46.00 64.00 Q46.00 69.50 40.87 71.49 L24.13 78.01 Q19.00 80.00 19.00 74.50 L19.00 25.50 Q19.00 20.00 24.13 21.99 Z" fill="#FFFFFF"/><path d="M59.13 28.51 L75.87 21.99 Q81.00 20.00 81.00 25.50 L81.00 74.50 Q81.00 80.00 75.87 78.01 L59.13 71.49 Q54.00 69.50 54.00 64.00 L54.00 36.00 Q54.00 30.50 59.13 28.51 Z" fill="#A9C7F5"/></svg><div><b style="font-size:16px">Debrief</b><small>← Your meetings</small></div></a>
     <div class="search rail-search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="settingsSearch" class="input" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"></div>
-    <nav class="nav" id="nav" aria-label="Settings"><div class="nav-group"><a href="#start" data-tab="start"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Get started</span><span class="badge accent" id="navStartBadge" hidden></span></a></div><div class="nav-group"><div class="nav-head">Capture</div><a href="#recording" data-tab="recording"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Recording</span></a><a href="#speech" data-tab="speech"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg><span>Speech to text</span></a><a href="#voices" data-tab="voices"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><span>Voices</span></a><a href="#terms" data-tab="terms"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 20a2 2 0 0 0 2 1h12"/></svg><span>Names and terms</span></a></div><div class="nav-group"><div class="nav-head">Output</div><a href="#minutes" data-tab="minutes"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7a0 0 0 0 1 0 0z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Minutes</span></a><a href="#email" data-tab="email"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Email and sharing</span></a><a href="#integrations" data-tab="integrations"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>Integrations</span></a></div><div class="nav-group"><div class="nav-head">Account</div><a href="#usage" data-tab="usage"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6M3 20h18"/></svg><span>Usage</span></a><a href="#backup" data-tab="backup"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg><span>Backup and reset</span></a><a href="#appearance" data-tab="appearance"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg><span>Appearance</span></a></div></nav>
+    <nav class="nav" id="nav" aria-label="Settings"><div class="nav-group"><a href="#start" data-tab="start"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Get started</span><span class="badge accent" id="navStartBadge" hidden></span></a></div><div class="nav-group"><div class="nav-head">In the meeting</div><a href="#recording" data-tab="recording"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Recording</span></a><a href="#voices" data-tab="voices"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><span>Voices</span></a><a href="#terms" data-tab="terms"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 20a2 2 0 0 0 2 1h12"/></svg><span>Names and terms</span></a></div><div class="nav-group"><div class="nav-head">After the meeting</div><a href="#minutes" data-tab="minutes"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7a0 0 0 0 1 0 0z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Minutes</span></a><a href="#email" data-tab="email"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Email and sharing</span></a><a href="#integrations" data-tab="integrations"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span>Integrations</span></a></div><div class="nav-group"><div class="nav-head">Services and app</div><a href="#speech" data-tab="speech"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg><span>Speech to text</span></a><a href="#usage" data-tab="usage"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6M3 20h18"/></svg><span>Usage</span></a><a href="#appearance" data-tab="appearance"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg><span>Appearance</span></a><a href="#backup" data-tab="backup"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg><span>Backup and reset</span></a></div></nav>
     <div class="rail-foot">
       <a class="setup-card" href="#start" data-tab="start" style="text-decoration:none;color:inherit"><div class="row-x"><b>Setup</b><span class="spacer"></span><span class="t-small muted" id="setupCount"></span></div><div class="progress"><i id="setupFill" style="width:0"></i></div><span class="t-small muted" id="setupNext"></span></a>
       <div class="row-x" style="--gap:4px"><a class="btn sm plain" href="welcome.html?restart=1" target="_blank">Take the tour</a></div>
@@ -99,7 +100,7 @@
             </select>
             <p class="hint">Meet's live captions say who is speaking. Debrief uses that to put names to the minutes (your own transcript text is still used). Turning captions on shows subtitles on your screen. Who joined and left is read from the participant tiles either way.</p>
           </div>
-          <div class="trow"><div class="tx"><label for="otherSites">Work with other meeting apps</label><p class="hint" id="otherSites-d">Zoom (in the browser), Microsoft Teams, Webex, Whereby, Jitsi, GoTo Meeting, BlueJeans, Amazon Chime, Zoho Meeting and Skype for Web. Debrief's toolbar icon glows amber during a call as a reminder to record, follows your mute button and stops when the call ends. Recording itself works on any tab, but speaker names, captions and who joined come from Google Meet only. These apps use best-effort generic detection that may not fit every layout; "Check page detection" in the popup shows what it can read. The installed desktop apps cannot be recorded by a browser extension.</p></div><input type="checkbox" class="sw" role="switch" id="otherSites" aria-describedby="otherSites-d"></div>
+          <div class="trow"><div class="tx"><label for="otherSites">Work with other meeting apps</label><p class="hint" id="otherSites-d">Zoom (in the browser), Microsoft Teams, Webex, Whereby, Jitsi, GoTo Meeting, BlueJeans, Amazon Chime, Zoho Meeting and Skype for Web. Debrief's toolbar icon glows amber during a call as a reminder to record, follows your mute button and stops when the call ends. Recording itself works on any tab, but speaker names, captions and who joined come from Google Meet only. These apps use best-effort generic detection that may not fit every layout; "Check this page" (under "Something not working?") in the popup shows what it can read. The installed desktop apps cannot be recorded by a browser extension.</p></div><input type="checkbox" class="sw" role="switch" id="otherSites" aria-describedby="otherSites-d"></div>
         </div>
       </section>
 
@@ -144,7 +145,7 @@
       <section class="card" aria-labelledby="hKeep">
         <h2 id="hKeep" class="lbl">Keep the recording</h2>
         <div class="rows">
-          <div class="trow"><div class="tx"><label for="keepAudio">Keep the recording on this computer</label><p class="hint" id="keepAudio-d">Lets you play back any line and read a stretch again with another model. About 11 MB per hour. It stays on this computer, unless you use "Read this part again", which sends that stretch to your speech-to-text service. Recordings already kept stay until they expire or you delete them, even if you turn this off.</p></div><input type="checkbox" class="sw" role="switch" id="keepAudio" aria-describedby="keepAudio-d"></div>
+          <div class="trow"><div class="tx"><label for="keepAudio">Keep the recording on this computer</label><p class="hint" id="keepAudio-d">Lets you download the recording as an MP3, play back any line, and read a stretch again with another model. About 11 MB per hour. It stays on this computer, unless you use "Read this part again", which sends that stretch to your speech-to-text service. Recordings already kept stay until they expire or you delete them, even if you turn this off.</p></div><input type="checkbox" class="sw" role="switch" id="keepAudio" aria-describedby="keepAudio-d"></div>
           <div class="fld">
             <label for="keepAudioDays">Delete kept recordings after (days)</label>
             <input id="keepAudioDays" class="num-in" type="number" min="0" max="365" step="1" inputmode="numeric" aria-describedby="keepAudioDays-d">
@@ -280,7 +281,7 @@
         <div class="tiles">
           <div class="tile"><strong>Stays in this browser</strong><span>Recognition runs on your computer. No voice is sent to Google, Claude or anyone else.</span></div>
           <div class="tile"><strong>256 numbers per person</strong><span>A voiceprint is a list of numbers. It can't be played back as speech.</span></div>
-          <div class="tile"><strong>Gone in one click</strong><span>Delete one person below, or everyone at the bottom of this page.</span></div>
+          <div class="tile"><strong>Gone in one click</strong><span>Delete one person below, or everyone on the Backup and reset page.</span></div>
         </div>
         <p class="hint">The recording you make here is kept in memory while this page is open, so you can play it back, and is never uploaded. Apart from the optional short samples of voices (learned, named or recorded by you), only a fingerprint is stored, in this browser's local extension storage, and it cannot be turned back into your voice. The speaker model (WeSpeaker ResNet34, 26 MB, CC-BY-4.0) is part of the extension, so nothing is downloaded and no audio is sent to any service for this. <b>Forget all voices</b> deletes every fingerprint, including the ones kept with past meetings.</p>
       </section>
@@ -536,7 +537,7 @@
     </section>
 
     <section class="settings-page page" id="page-email" data-page="email">
-      <header><h1>Email</h1><p class="lede">Get the minutes in your inbox the moment they are written. The email is sent from your own Google account through a small script you control. No Debrief server is involved.</p></header>
+      <header><h1>Email and sharing</h1><p class="lede">Get the minutes in your inbox the moment they are written. The email is sent from your own Google account through a small script you control. No Debrief server is involved.</p></header>
 
       <section class="card" aria-labelledby="hConn">
         <h2 id="hConn" class="lbl">Connect and send</h2>
@@ -650,7 +651,7 @@
         <section class="card">
           <label for="usageLimits" class="lbl">Daily limits</label>
           <textarea id="usageLimits" class="mono" placeholder="gemini-3.8-flash=20" rows="5"></textarea>
-          <p class="hint">One <code>model=requests per day</code> per line. Debrief also learns limits from Google's quota errors, and warns you in the popup at 80%. Days roll over at midnight Pacific time, which is about 12:30 pm in India.</p>
+          <p class="hint">One <code>model=requests per day</code> per line. Debrief also learns limits from Google's quota errors, and warns you in the popup at 80%. Days roll over at midnight Pacific time, which is 12:30 pm or 1:30 pm in India, depending on the season.</p>
           <div class="trow"><div class="tx"><label for="quotaWarnings">Warn me near a daily limit</label><p class="hint" id="quotaWarnings-d">Turn off if your key is on a paid plan with no daily limit.</p></div><input type="checkbox" class="sw" role="switch" id="quotaWarnings" aria-describedby="quotaWarnings-d" checked></div>
         </section>
         <section class="card">
@@ -685,7 +686,7 @@
 
       <section class="card" aria-labelledby="hShareV">
         <h2 id="hShareV" class="lbl">Share voices with a colleague</h2>
-        <p class="hint">Export saves the voiceprints (numbers, no audio) as a file a teammate can import, so their Debrief recognises the same people. Debrief checks that the same speaker model was used. Each person also has their own export in the list above.</p>
+        <p class="hint">Export saves the voiceprints (numbers, no audio) as a file a teammate can import, so their Debrief recognises the same people. Debrief checks that the same speaker model was used. Each person also has their own export on the Voices page, under More.</p>
         <div class="callout warnc"><p>Only share a person's voice if they have agreed, and only with someone you trust. A voiceprint identifies someone, like a photo does.</p></div>
         <div class="btnrow"><button type="button" id="voiceExport" class="btn">Export voices…</button><button type="button" id="voiceImport" class="btn">Import a file…</button><input type="file" id="voiceImportFile" accept=".json,application/json" hidden><span id="voiceShareMsg" class="hint" role="status"></span></div>
       </section>
@@ -693,10 +694,11 @@
       <section class="card danger-zone" aria-labelledby="hForget">
         <div class="forget-text"><h2 id="hForget" class="lbl">Forget</h2><p class="hint tight-top">Deletes every enrolled voice and every voice fingerprint saved with past meetings. Transcripts and minutes are not touched.</p></div>
         <button type="button" id="voiceForget" class="btn danger">Forget all voices…</button>
+        <span class="status" id="voiceForgetMsg" role="status"></span>
       </section>
 
       <section class="card danger-zone" aria-labelledby="hReset">
-        <div><h2 id="hReset" class="lbl">Reset</h2><p class="hint tight-top">Clears these numbers only. Meetings and settings are kept.</p></div>
+        <div><h2 id="hReset" class="lbl">Reset</h2><p class="hint tight-top">Clears the counters on the Usage page only. Meetings and settings are kept.</p></div>
         <button type="button" id="usageReset" class="btn danger">Reset counters…</button>
       </section>
     </section>
@@ -704,7 +706,7 @@
     <section class="settings-page page" id="page-appearance" data-page="appearance">
       <header><h1>Appearance</h1><p class="lede">How Debrief looks. These apply at once, on every Debrief page, and are kept on this computer.</p></header>
 
-      <section class="card" aria-labelledby="hTheme" data-keywords="theme dark light colour color mode">
+      <section class="card" aria-labelledby="hTheme" data-keywords="theme dark light colour color mode background moving motion animation battery">
         <h2 id="hTheme" class="lbl">Colour</h2>
         <div class="fld">
           <span class="lab" id="uiThemeLab">Theme</span>
@@ -714,6 +716,15 @@
             <button type="button" role="radio" data-v="dark" aria-checked="false">Dark</button>
           </div>
           <p class="hint">Match my computer follows your system setting. Light and Dark stay as chosen.</p>
+        </div>
+        <div class="fld">
+          <span class="lab" id="uiBackdropLab">Background</span>
+          <div class="seg-ctl" id="uiBackdrop" role="radiogroup" aria-labelledby="uiBackdropLab">
+            <button type="button" role="radio" data-v="lively" aria-checked="true">Lively</button>
+            <button type="button" role="radio" data-v="calm" aria-checked="false">Calm</button>
+            <button type="button" role="radio" data-v="still" aria-checked="false">Still</button>
+          </div>
+          <p class="hint">Lively moves by itself, follows your pointer and picks up with the sound while a meeting is recorded. Still is one picture and uses the least battery. If your computer asks for less motion, it always stands still.</p>
         </div>
       </section>
 

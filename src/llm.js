@@ -3,6 +3,7 @@
 import { geminiChainFetch, modelChain } from './gemini.js';
 import { httpError } from './store.js';
 import { record } from './usage.js';
+import { isLocalBase } from './local.js';
 
 // Models that support adaptive thinking, effort and server-side refusal fallbacks.
 const MODERN_CLAUDE = /^claude-(opus-5|fable-5|sonnet-5-5)/;
@@ -103,6 +104,7 @@ export function isRetryable(e) {
 
 // OpenAI Chat Completions shape: OpenAI, Groq, OpenRouter, Ollama, LM Studio, etc.
 async function openaiCompat({ settings, system, user, onText, signal, temperature, json, onMeta }) {
+  const provider = isLocalBase(settings.oaBase) ? 'local' : 'openai'; // a model on this computer costs nothing
   const headers = { 'Content-Type': 'application/json' };
   if (settings.oaKey) headers.Authorization = `Bearer ${settings.oaKey}`;
   const post = (withJson) =>
@@ -124,10 +126,10 @@ async function openaiCompat({ settings, system, user, onText, signal, temperatur
   let res = await post(!!json);
   // JSON mode is optional: a server that does not know response_format must not lose the result over it, so step down once.
   if (json && (res.status === 400 || res.status === 422)) {
-    record({ provider: 'openai', model: settings.oaModel, kind: 'llm', req: 1, fail: true });
+    record({ provider, model: settings.oaModel, kind: 'llm', req: 1, fail: true });
     res = await post(false);
   }
-  record({ provider: 'openai', model: settings.oaModel, kind: 'llm', req: 1, fail: !res.ok, rl: res.status === 429 });
+  record({ provider, model: settings.oaModel, kind: 'llm', req: 1, fail: !res.ok, rl: res.status === 429 });
   if (!res.ok) throw await httpError(res, 'LLM');
   let text = '';
   let cut = false;

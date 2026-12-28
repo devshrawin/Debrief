@@ -165,7 +165,7 @@ try {
     out.done = { label: q('edit').textContent, shown: q('mom').textContent.includes('ship on Monday'), status: q('mailStatus').textContent, chip: [...document.querySelectorAll('#chips .chip')].some((c) => /Edited/.test(c.textContent)) };
     return out;
   })()`);
-  check('Edit minutes: ordinary fields, preview, text tab, autosave, "Edited by you", and a clear next step', ed.label0 === 'Edit minutes' && ed.fields && ed.preview && ed.autosaved && ed.text && ed.done.label === 'Edit minutes' && ed.done.shown && /Email me/.test(ed.done.status) && ed.done.chip, JSON.stringify(ed));
+  check('Edit minutes: ordinary fields, preview, text tab, autosave, "Edited by you", and a clear next step', ed.label0 === 'Edit minutes' && ed.fields && ed.preview && ed.autosaved && ed.text && ed.done.label === 'Edit minutes' && ed.done.shown && /Press Send to email/.test(ed.done.status) && ed.done.chip, JSON.stringify(ed));
 
   // 4. the background document closes itself when nothing is left to do
   await sleep(4000);

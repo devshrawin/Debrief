@@ -293,6 +293,40 @@ await test('12 a second recording in the same tab gets the participants again', 
   assert.equal(names(), 2);
 });
 
+await test('12b an unchanged participant list is sent again after 15 s, not before (attendance "last seen")', async () => {
+  const f = fakeChrome();
+  const rec = { recording: true, tabId: 1, startedAt: 1e12, meetingId: 'm1' };
+  f.reply = (m) => (m.type === 'whoami' ? { tabId: 1 } : m.type === 'pill-state' ? { ok: true, rec, counts: { segs: 0, errs: 0 } } : null);
+  let now = rec.startedAt + 1000;
+  page('pill', f, { html: false, url: 'https://meet.google.com/abc-defg-hij', setup: (w) => {
+    w.Date.now = () => now;
+    w.document.body.innerHTML = '<button aria-label="Leave call"></button><div role="list" aria-label="Participants"><div role="listitem" aria-label="Asha Rao"></div></div>';
+  } });
+  const snaps = () => f.sent.filter((m) => m.type === 'meet-snap' && m.names);
+  await wait(2300);
+  assert.equal(snaps().length, 1);
+  now += 13000;
+  await wait(1300);
+  assert.equal(snaps().length, 1);
+  now += 3000;
+  await wait(1300);
+  assert.equal(snaps().length, 2);
+  assert.equal(snaps()[1].t, 17);
+});
+
+await test('12c the pill chip names a microphone alert, and a room without one is not called a recorded call', async () => {
+  const f = fakeChrome();
+  const rec = { recording: true, tabId: 1, startedAt: Date.now(), meetingId: 'm1', room: true, mic: false, alert: { kind: 'mic', title: 'The room is not being recorded', detail: 'd', at: 1 } };
+  f.reply = (m) => (m.type === 'whoami' ? { tabId: 1 } : m.type === 'pill-state' ? { ok: true, rec, showPill: true, counts: { segs: 0, errs: 0 } } : null);
+  const w = page('pill', f, { html: false, url: 'https://meet.google.com/abc-defg-hij' });
+  await wait(2300);
+  const root = w.document.querySelector('[data-debrief]').__debriefRoot;
+  assert.equal(root.querySelector('.warn-chip').textContent, 'Mic');
+  root.querySelector('.toggle').click();
+  await wait(1300);
+  assert.match(root.textContent, /nothing in the room is being recorded/);
+});
+
 // ---- 13 and 20. Ask ----
 await test('13 ranking finds the right chunk across scripts and counts only what the question asks', async () => {
   const { rankChunks } = await import('../src/ask.js');

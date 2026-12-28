@@ -1,7 +1,7 @@
-/* Minutes page (mom.html) on Harbor: the parts that are not in style.css. Tokens come from style.css and compat.css. */
+/* Minutes page (mom.html): the parts that are not in style.css. Tokens come from style.css and compat.css. */
 .mom-col { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .mom-col > .page-head { margin-bottom: 0; }
-#title { display: block; width: 100%; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--text); resize: none; overflow: hidden; margin: 0; font-family: inherit; }
+#title { display: block; width: 100%; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--text); resize: none; overflow: hidden; margin: 0; font-family: inherit; field-sizing: content; }
 #title:hover { border-color: var(--border); }
 #title:focus { border-color: var(--focus); background: var(--surface); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -11,7 +11,7 @@
 .menu[open] > summary { background: var(--surface-2); }
 .panel { display: flex; flex-direction: column; gap: 16px; }
 .panel.hidden { display: none; }
-.mom-col > .tabs { border-bottom: 1px solid var(--border); margin-bottom: -4px; overflow-x: auto; max-width: 100%; }
+.mom-col > .tabs { overflow-x: auto; max-width: 100%; }
 .people-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .people-grid .wide { grid-column: 1 / -1; }
 details.card > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; font-weight: 600; list-style: none; }
@@ -20,7 +20,7 @@ details.card > summary::before { content: ""; width: 7px; height: 7px; border-ri
 details.card[open] > summary::before { transform: rotate(45deg); }
 details.card[open] > summary { border-bottom: 1px solid var(--border); }
 .namebox h2 { font-size: 16px; margin: 0 0 4px; }
-.startcard { background: var(--surface); border: 1px solid var(--primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.startcard { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .startcard h2 { margin: 0; font-size: 16px; }
 .startcard .row-x { flex-wrap: wrap; gap: 12px; }
 .actbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
@@ -29,6 +29,10 @@ details.card[open] > summary { border-bottom: 1px solid var(--border); }
 .sharebar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .share-body { padding-top: 16px; }
 .tline .t, .tline time { color: var(--text-2); }
+
+#errors { flex-direction: column; align-items: flex-start; gap: 4px; }
+#errors p { margin: 0; }
+#errors.hidden { display: none; }
 
 /* collapsible boxes: People, Share */
 .namerow { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
@@ -100,59 +104,59 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .state.none .hint { margin: 0; }
 
 /* the minutes article (token based so a print stylesheet can override it) */
-#mom { padding: 8px 40px 32px; min-height: 120px; overflow-wrap: anywhere; }
-#mom > :first-child { margin-top: 24px; }
-#mom h1 { font-size: 22px; margin: 24px 0 6px; }
-#mom h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand); margin: 28px 0 10px; }
-#mom h3 { font-size: 15px; margin: 18px 0 6px; }
-#mom p, #mom li { font-size: 15px; line-height: 1.75; text-wrap: pretty; max-width: none; }
-#mom p { margin: 0 0 10px; }
-#mom ul, #mom ol { margin: 0 0 10px; padding-left: 22px; }
-#mom ul { display: flex; flex-direction: column; gap: 4px; }
-#mom li > p { margin: 0; }
-#mom a { overflow-wrap: anywhere; }
-#mom .tablewrap { overflow-x: auto; margin: 8px 0 12px; }
-#mom table { width: 100%; border-collapse: collapse; font-size: 14px; }
-#mom th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--line); }
-#mom td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.6; }
-#mom td .chip { font-size: 12px; padding: 1px 9px; }
+/* The editor's Preview shows the finished document, so it takes the same rules. */
+:is(#mom, #mdPreview) { padding: 8px 40px 32px; min-height: 120px; overflow-wrap: anywhere; }
+:is(#mom, #mdPreview) > :first-child { margin-top: 24px; }
+:is(#mom, #mdPreview) h1 { font-size: 22px; margin: 24px 0 6px; }
+:is(#mom, #mdPreview) h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tint); margin: 28px 0 10px; }
+:is(#mom, #mdPreview) h3 { font-size: 15px; margin: 18px 0 6px; }
+:is(#mom, #mdPreview) p, :is(#mom, #mdPreview) li { font-size: 15px; line-height: 1.75; text-wrap: pretty; max-width: none; }
+:is(#mom, #mdPreview) p { margin: 0 0 10px; }
+:is(#mom, #mdPreview) ul, :is(#mom, #mdPreview) ol { margin: 0 0 10px; padding-left: 22px; }
+:is(#mom, #mdPreview) ul { display: flex; flex-direction: column; gap: 4px; }
+:is(#mom, #mdPreview) li > p { margin: 0; }
+:is(#mom, #mdPreview) a { overflow-wrap: anywhere; }
+:is(#mom, #mdPreview) .tablewrap { overflow-x: auto; margin: 8px 0 12px; }
+:is(#mom, #mdPreview) table { width: 100%; border-collapse: collapse; font-size: 14px; }
+:is(#mom, #mdPreview) th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--line); }
+:is(#mom, #mdPreview) td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.6; }
+:is(#mom, #mdPreview) td .chip { font-size: 12px; padding: 1px 9px; }
 /* long "Name (address)" cells must not squeeze the other columns into one letter per line: only the first column breaks anywhere */
-#mom td, #mom th { overflow-wrap: break-word; }
-#mom td:first-child, #mom th:first-child { overflow-wrap: anywhere; min-width: 140px; }
-#mom table { min-width: 560px; }
-#mom td[data-label^="Owner"], #mom td[data-label^="Due"] { white-space: normal; min-width: 90px; }
-#mom td[data-label^="Action"] { overflow-wrap: anywhere; }
-#mom:has(> .amx) { overflow-x: auto; }
-#mom .amx td, #mom .amx th { overflow-wrap: anywhere; }
-#mom .amx table { max-width: 100%; }
-#mdPreview { overflow-wrap: anywhere; min-width: 0; }
-#mdPreview a { overflow-wrap: anywhere; }
-#mdPreview table { display: block; overflow-x: auto; }
-#mom table[data-stack] td[data-label^="Action"] { min-width: 260px; }
-#mom hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
-#mom blockquote { margin: 8px 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
-#mom code { font: 13px ui-monospace, Consolas, monospace; background: var(--sunk); padding: 1px 5px; border-radius: 5px; }
-#mom .added { margin: 26px 0 0; padding: 16px 18px; border-radius: 12px; background: var(--info-bg); border: 1px dashed var(--info-line); }
-#mom .added h2 { margin: 0 0 8px; color: var(--brand); font-size: 11.5px; }
-#mom .added p, #mom .added li { font-size: 14.5px; }
-#mom .added > :last-child { margin-bottom: 0; }
-#mom .added p.note, #mom .added p.note em { font-size: 12.5px; color: var(--muted); font-style: normal; }
-#mom p.foot, #mom p.foot em { margin-top: 18px; font-size: 12.5px; color: var(--muted); font-style: normal; }
+:is(#mom, #mdPreview) td, :is(#mom, #mdPreview) th { overflow-wrap: break-word; }
+:is(#mom, #mdPreview) td:first-child, :is(#mom, #mdPreview) th:first-child { overflow-wrap: anywhere; min-width: 140px; }
+:is(#mom, #mdPreview) table { min-width: 560px; }
+:is(#mom, #mdPreview) td[data-label^="Owner"], :is(#mom, #mdPreview) td[data-label^="Due"] { white-space: normal; min-width: 90px; }
+:is(#mom, #mdPreview) td[data-label^="Action"] { overflow-wrap: anywhere; }
+:is(#mom, #mdPreview):has(> .amx) { overflow-x: auto; }
+:is(#mom, #mdPreview) .amx td, :is(#mom, #mdPreview) .amx th { overflow-wrap: anywhere; }
+:is(#mom, #mdPreview) .amx table { max-width: 100%; }
+#mdPreview { min-width: 0; }
+:is(#mom, #mdPreview) table[data-stack] td[data-label^="Action"] { min-width: 260px; }
+:is(#mom, #mdPreview) hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+:is(#mom, #mdPreview) blockquote { margin: 8px 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
+:is(#mom, #mdPreview) code { font: 13px ui-monospace, Consolas, monospace; background: var(--sunk); padding: 1px 5px; border-radius: 5px; }
+:is(#mom, #mdPreview) .added { margin: 26px 0 0; padding: 16px 18px; border-radius: 12px; background: var(--info-bg); border: 1px dashed var(--info-line); }
+:is(#mom, #mdPreview) .added h2 { margin: 0 0 8px; color: var(--tint); font-size: 11.5px; }
+:is(#mom, #mdPreview) .added p, :is(#mom, #mdPreview) .added li { font-size: 14.5px; }
+:is(#mom, #mdPreview) .added > :last-child { margin-bottom: 0; }
+:is(#mom, #mdPreview) .added p.note, :is(#mom, #mdPreview) .added p.note em { font-size: 12.5px; color: var(--muted); font-style: normal; }
+:is(#mom, #mdPreview) p.foot, :is(#mom, #mdPreview) p.foot em { margin-top: 18px; font-size: 12.5px; color: var(--muted); font-style: normal; }
 /* the official sheet fills its card with the same space on every side */
-@media screen { #mom:has(> .amx) { padding: 20px; } #mom:has(> .amx) > .amx { max-width: none !important; margin: 0 !important; border-radius: var(--r-sm); } #mom:has(> .amx) > :first-child { margin-top: 0; } }
-/* the official sheet on a narrow screen: its tables reflow (cells wrap, the fixed column widths give way) instead of running past the card. Screen only: print, Word and email use the markup as it is. */
-@media screen and (max-width: 600px) {
-  #mom:has(> .amx) { padding: 8px; }
-  #mom .amx { padding: 8px 4px !important; }
-  #mom .amx table { min-width: 0; }
-  #mom .amx { overflow-x: auto; }
-  #mom .amx th, #mom .amx td { width: auto !important; min-width: 0 !important; padding: 3px 4px !important; font-size: 9pt !important; overflow-wrap: break-word; hyphens: auto; }
-  #mom .amx th { font-size: 8.5pt !important; }
-  #mom .amx td p, #mom .amx td li { font-size: 9pt; line-height: 1.35; }
-  #mom .amx th[width="56"], #mom .amx td[width="56"] { width: 34px !important; padding-inline: 2px !important; }
-  #mom .amx .amx-nw { white-space: nowrap; overflow-wrap: normal; hyphens: none; }
-  #mom .amx .amx-h1 { font-size: 24pt !important; }
-}
+@media screen { :is(#mom, #mdPreview):has(> .amx) { padding: 20px; } :is(#mom, #mdPreview):has(> .amx) > .amx { max-width: none !important; margin: 0 !important; border-radius: var(--r-sm); } :is(#mom, #mdPreview):has(> .amx) > :first-child { margin-top: 0; } }
+/* the official sheet in a narrow column (a small window, or the lists on both sides): its tables reflow (cells wrap, the fixed column widths give way) instead of running past the card. Screen only: print, Word and email use the markup as it is. */
+#momTab { container: minutes / inline-size; }
+@media screen { @container minutes (max-width: 660px) {
+  :is(#mom, #mdPreview):has(> .amx) { padding: 8px; }
+  :is(#mom, #mdPreview) .amx { padding: 8px 4px !important; }
+  :is(#mom, #mdPreview) .amx table { min-width: 0; }
+  :is(#mom, #mdPreview) .amx { overflow-x: auto; }
+  :is(#mom, #mdPreview) .amx th, :is(#mom, #mdPreview) .amx td { width: auto !important; min-width: 0 !important; padding: 3px 4px !important; font-size: 9pt !important; overflow-wrap: break-word; hyphens: auto; }
+  :is(#mom, #mdPreview) .amx th { font-size: 8.5pt !important; }
+  :is(#mom, #mdPreview) .amx td p, :is(#mom, #mdPreview) .amx td li { font-size: 9pt; line-height: 1.35; }
+  :is(#mom, #mdPreview) .amx th[width="56"], :is(#mom, #mdPreview) .amx td[width="56"] { width: 34px !important; padding-inline: 2px !important; }
+  :is(#mom, #mdPreview) .amx .amx-nw { white-space: nowrap; overflow-wrap: normal; hyphens: none; }
+  :is(#mom, #mdPreview) .amx .amx-h1 { font-size: 24pt !important; }
+} }
 #mom.streaming > :last-child::after { content: ""; display: inline-block; width: 8px; height: 18px; margin-left: 3px; background: var(--brand); vertical-align: text-bottom; animation: bl 1s steps(2) infinite; }
 @keyframes bl { 50% { opacity: 0; } }
 #mom .skel { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
@@ -165,7 +169,7 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .editor.hidden, .editor .hidden { display: none; }
 .ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .ed { display: flex; flex-direction: column; gap: 14px; }
-.ed-block { background: var(--card, #fff); border: 1px solid var(--line, #e3e5ea); border-radius: 14px; padding: 12px 14px; }
+.ed-block { background: var(--read); border: 1px solid var(--line, #e3e5ea); border-radius: 14px; padding: 12px 14px; }
 .ed-block.ed-head { padding: 6px 10px; background: transparent; border-color: transparent; }
 .ed-f { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; resize: none; overflow: hidden; line-height: 1.5; }
 .ed-f:hover { border-color: var(--line, #e3e5ea); }
@@ -179,8 +183,8 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .ed-bullet { text-align: center; padding-top: 7px; color: var(--muted, #6b7280); }
 .ed-x { border: 0; background: transparent; color: var(--muted, #6b7280); font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
 .ed-x:hover, .ed-x:focus-visible { background: var(--rec-bg, #fde8e8); color: var(--rec-ink, #b42318); }
-.ed-add { border: 1px dashed var(--line-strong, #c9cdd6); background: transparent; color: var(--brand, #1F5FBF); border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; margin-top: 8px; }
-.ed-add:hover { background: var(--tint, #eeecfb); }
+.ed-add { border: 1px dashed var(--line-strong, #c9cdd6); background: transparent; color: var(--tint); border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; margin-top: 8px; }
+.ed-add:hover { background: var(--tint-soft); }
 .ed-rm { display: block; margin: 10px 0 0 auto; border: 0; background: transparent; color: var(--muted, #6b7280); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
 .ed-rm:hover { color: var(--rec-ink, #b42318); }
 .ed-scroll { overflow-x: auto; }
@@ -196,7 +200,7 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 #transcript { padding: 8px 0; }
 .tline { display: grid; grid-template-columns: 80px 150px minmax(0, 1fr); gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); align-items: baseline; }
 .tline:first-child { border-top: 0; }
-.tline .t { font: 12.5px ui-monospace, Consolas, monospace; color: var(--brand); white-space: nowrap; }
+.tline .t { font: 12.5px ui-monospace, Consolas, monospace; color: var(--tint); white-space: nowrap; }
 .tline .who { max-width: 100%; min-width: 0; overflow-wrap: anywhere; justify-self: start; display: inline-flex; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 7px; background: var(--sunk); color: var(--text); border: 1px solid var(--line); }
 .tline .who.named { background: var(--tint-soft); color: var(--tint); border-color: transparent; }
 .tline .who.pick { cursor: pointer; }
@@ -216,12 +220,14 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .tline .who.unknown { background: transparent; color: var(--muted); border: 1px dashed var(--line-strong); }
 .tline .who.conflict { background: var(--amber-bg); color: var(--amber-ink); border: 1px solid var(--amber-line); }
 .tline .text { min-width: 0; font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; }
+/* the count on the selected tab sits on a lighter tint: full text colour keeps it readable */
+.tabs [role="tab"][aria-selected="true"] .count { color: var(--text); }
 .tr-empty { padding: 28px 20px; text-align: center; color: var(--muted); margin: 0; }
 
 @media (max-width: 600px) {
   main { padding: 20px 16px 48px; }
   #title { font-size: 24px; }
-  #mom { padding: 4px 16px 24px; }
+  :is(#mom, #mdPreview) { padding: 4px 16px 24px; }
   .tline { grid-template-columns: 76px minmax(0, 1fr); padding: 10px 14px; }
   .tline .text { grid-column: 1 / -1; }
   .tabs button { padding: 0 12px; }
@@ -239,7 +245,7 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
   #mom .added { background: none; border-color: #999; }
 }
 
-/* playing a line, the player bar, ticking actions, notes about the screen, the re-read dialog (from the 1.4 page, on Harbor tokens) */
+/* playing a line, the player bar, ticking actions, notes about the screen, the re-read dialog (from the 1.4 page, tokens) */
 /* Minutes page: playing a line, the player bar, ticking actions, notes about the screen, the re-read dialog */
 .carried { margin: 0; font: var(--t-subheadline); color: var(--label-2); }
 .carried .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent, #0b57d0); text-decoration: underline; cursor: pointer; }
@@ -270,7 +276,7 @@ span.timebtn { cursor: default; } /* no recording was kept: the same chip, just 
 span.timebtn:hover { background: var(--tint-soft); }
 
 /* the one player bar */
-.playbar { position: sticky; z-index: 50; bottom: 16px; margin: 16px auto 0; width: min(620px, 100%); box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); padding: 6px 8px; border-radius: var(--r-lg); background: var(--mat-thick); -webkit-backdrop-filter: var(--blur-thick); backdrop-filter: var(--blur-thick); box-shadow: var(--edge), var(--shadow-3); color: var(--label); }
+.playbar { position: sticky; z-index: 50; bottom: 16px; margin: 16px auto 0; width: min(620px, 100%); box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); padding: 6px 8px; border-radius: 999px; background: var(--mat-thick); box-shadow: var(--edge), var(--shadow-3); color: var(--label); }
 .pb-audio { display: none; }
 .pb-play { flex: none; width: var(--hit); height: var(--hit); min-height: 0; padding: 0; border-radius: 50%; background: var(--tint); color: var(--on-tint); }
 .pb-play { display: grid; place-items: center; }
@@ -356,3 +362,8 @@ body.has-playbar { scroll-padding-bottom: 112px; } /* paging and scrollIntoView 
   .timebtn { background: none; color: inherit; padding: 0; margin: 0; font-weight: inherit; }
   #transcript .tline[aria-current="true"] { background: none; box-shadow: none; }
 }
+
+/* Send: opened from the button at the top, gone when closed */
+#shareBox:not([open]) { display: none; }
+.share-body h3 { margin: 0; font-size: 14px; }
+.share-body hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }

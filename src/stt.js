@@ -12,6 +12,7 @@ import { cleanTranscript, cleanTerms, latinShare, looksTransliterated, keepsOthe
 import { isLoopNoise, cutLoops } from './noise.js';
 import { errorDetail, DEFAULTS } from './store.js';
 import { record } from './usage.js';
+import { isLocalBase } from './local.js';
 import { parseDictionary, hintTerms } from './dictionary.js';
 import { chosenLanguages, languagesOf, languageHint, geminiCodes, singleLanguage, joinNames, SARVAM_CODES } from './languages.js';
 import { bytesToBase64 } from './dom.js';
@@ -291,14 +292,16 @@ function tidyUtterances(list, text, dur, terms) {
 
 // { text, utterances }: utterances is null or [{ t0, t1, text, spk? }] in seconds from the start of this piece
 // (spk only means something inside this one piece). One retry loop serves both transcribe() and transcribeDetailed().
-export async function transcribeDetailed(wav, settings) {
+export async function transcribeDetailed(wav, settings, { signal } = {}) {
   const fn = PROVIDERS[settings.sttProvider];
   if (!fn) throw new Error(`Unknown STT provider ${settings.sttProvider}`);
+  // a server on this computer costs nothing, and the Usage page must know it
+  const usageName = settings.sttProvider === 'openai' && isLocalBase(settings.sttBase) ? 'local' : settings.sttProvider;
   let delay = 1500;
   for (let attempt = 0; ; attempt++) {
     try {
       const got = await fn(wav, settings.sttProvider === 'gemini' ? { ...settings, _attempts: { left: GEMINI_REQUESTS_PER_TRY } } : settings);
-      if (settings.sttProvider !== 'gemini') record({ provider: settings.sttProvider, model: sttModelName(settings), kind: 'stt', req: 1, audioSec: audioSeconds(wav) });
+      if (settings.sttProvider !== 'gemini') record({ provider: usageName, model: sttModelName(settings), kind: 'stt', req: 1, audioSec: audioSeconds(wav) });
       const raw = typeof got === 'string' ? got : got?.text;
       let text = stripTimestamps(raw).trim();
       if (isLoopNoise(text)) {
@@ -307,20 +310,21 @@ export async function transcribeDetailed(wav, settings) {
       }
       return { text, utterances: typeof got === 'string' ? null : tidyUtterances(got?.utterances, text, audioSeconds(wav), sttTerms(settings)) };
     } catch (e) {
-      if (settings.sttProvider !== 'gemini') record({ provider: settings.sttProvider, model: sttModelName(settings), kind: 'stt', req: 1, fail: true, rl: e.status === 429 });
+      if (settings.sttProvider !== 'gemini') record({ provider: usageName, model: sttModelName(settings), kind: 'stt', req: 1, fail: true, rl: e.status === 429 });
       // A cancelled request (AbortError) or a used-up request budget is final. Other errors that are not an HTTP answer (the
       // network dropped) are tried again, an HTTP answer only when it is a rate limit or a server fault.
-      const retryable = e?.name !== 'AbortError' && !e?.noRetry && (!(e instanceof SttError) || e.status === 429 || e.status >= 500);
+      const retryable = !signal?.aborted && e?.name !== 'AbortError' && !e?.noRetry && (!(e instanceof SttError) || e.status === 429 || e.status >= 500);
       if (!retryable || attempt >= (e?.name === 'TimeoutError' ? 1 : 3)) throw e; // no answer for minutes: one more try, then the audio is kept
       // Every model is over its daily limit: do not sit through minutes of backoff, keep the audio for later.
       if (settings.sttProvider === 'gemini' && e.status === 429 && (await allExhausted([settings.sttGeminiModel, ...modelChain(settings.geminiModel)]))) throw e;
       // Free-tier rate limits reset per minute, so back off harder on 429.
       await new Promise((r) => setTimeout(r, e.status === 429 ? Math.max(delay, 20000) : delay));
+      if (signal?.aborted) throw e; // stopped while waiting: the audio is not sent again
       delay *= 2;
     }
   }
 }
 
-export async function transcribe(wav, settings) {
-  return (await transcribeDetailed(wav, settings)).text;
+export async function transcribe(wav, settings, opts) {
+  return (await transcribeDetailed(wav, settings, opts)).text;
 }

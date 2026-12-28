@@ -146,9 +146,9 @@ await test('E1 the Ask box has a short placeholder on a narrow screen', () => {
   assert.match(src('askui.js'), /opts\.placeholderNarrow \|\| 'Ask a question'/);
   assert.match(src('askpage.js'), /placeholderNarrow: 'Ask about your meetings'/);
 });
-await test('E2 the live page sits under the opaque top bar of the shared layout', () => {
+await test('E2 the live page sits under the floating top bar of the shared layout', () => {
   assert.match(ext('live.html'), /<header class="topbar">/);
-  assert.match(ext('style.css'), /\.topbar \{[^}]*background: var\(--surface\)/);
+  assert.match(ext('style.css'), /\.topbar \{ position: sticky/);
 });
 await test('E3 a disabled button is grey with readable text, not faded', () => {
   assert.match(ext('style.css'), /\.btn:disabled, \.btn\[aria-disabled="true"\] \{ background: var\(--surface-2\); color: var\(--text-3\)/);
@@ -170,7 +170,7 @@ await test('E7 date, time and serial cells of the organisation template carry a 
   assert.match(html, /<td class="amx-nw"[^>]*>(?:<b>)?18-Nov-26/);
   assert.match(html, /<td class="amx-nw"[^>]*>(?:<b>)?10:00 AM/);
   assert.match(html, /<th class="amx-nw"[^>]*>(?:<b>)?<span[^>]*>Sr\./);
-  assert.match(ext('mom.css'), /@media screen and \(max-width: 600px\) \{[\s\S]*#mom \.amx \.amx-nw \{ white-space: nowrap;/);
+  assert.match(ext('mom.css'), /@media screen \{ @container minutes \(max-width: 660px\) \{[^@]*:is\(#mom, #mdPreview\) \.amx \.amx-nw \{ white-space: nowrap;/);
 });
 
 // ---- F1 an unnamed voice can be removed; F2 the live page follows the shared page layout ----

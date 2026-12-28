@@ -56,8 +56,8 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .mic:hover { filter:brightness(1.08); } .mic:active { transform:scale(.95); }
   .pillx { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; margin-left:-2px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--dim); font:inherit; font-size:17px; line-height:1; cursor:pointer; }
   .pillx:hover { background:rgba(255,255,255,.14); color:#fff; }
-  .pillx:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
-  .mic:focus-visible, .stop:focus-visible, .alertbox button:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
+  /* one ring for every button; !important so it also shows on the card's buttons, whose inline style starts with all:unset */
+  button:focus-visible { outline:3px solid rgba(138,184,244,.8) !important; outline-offset:2px !important; }
   .mic:disabled { opacity:.5; cursor:default; }
   @media (prefers-contrast: more) { .wrap { --line:#8a9bb0; --dim:#d4dce6; } }
   .mic svg { width:14px; height:14px; flex:none; }
@@ -65,7 +65,6 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .mic.off { background:transparent; border-color:var(--line); color:var(--dim); }
   .mic.paused, .mic.muted { background:var(--warn); color:#241703; } /* mic held by the call mute: saffron, like the paused state */
   .toggle { display:flex; align-items:center; gap:10px; min-height:32px; margin:0; padding:0; border:0; border-radius:999px; background:none; color:inherit; font:inherit; line-height:1; cursor:inherit; white-space:nowrap; }
-  .toggle:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
 
   .panel { width:288px; overflow-y:auto; padding:14px 16px 16px; border-radius:20px; color:var(--ink);
     background:var(--glass-thick);
@@ -79,6 +78,8 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .meter .top span:last-child { color:var(--ink); font-weight:600; }
   .alertbox { margin:10px 0; padding:10px 12px; border-radius:12px; background:rgba(255,90,78,.14); border:1px solid rgba(255,90,78,.45); }
   .alertbox.key { background:rgba(255,179,64,.12); border-color:rgba(255,179,64,.45); }
+  /* the card stands alone over the web page (no panel behind it), so it brings its own solid surface */
+  .alertbox.card { background:linear-gradient(rgba(255,179,64,.12), rgba(255,179,64,.12)), var(--glass-thick); box-shadow:0 18px 44px rgba(0,0,0,.4); }
   .alertbox strong { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; margin-bottom:4px; color:#ffc4bf; }
   .alertbox.key strong { color:#ffd59a; }
   .alertbox p { margin:0; color:#ececf2; font-size:12px; line-height:1.5; }
@@ -100,7 +101,6 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .note strong { display:block; margin-bottom:2px; color:#ffd59a; font-size:12.5px; }
   .note .x { all:unset; position:absolute; top:6px; right:6px; width:24px; height:24px; display:grid; place-items:center; cursor:pointer; color:var(--dim); font-size:16px; line-height:1; border-radius:8px; }
   .note .x:hover { background:rgba(255,255,255,.12); color:var(--ink); }
-  .note .x:focus-visible, .psw:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(138,184,244,.8); }
   .row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:40px; margin:12px 0 4px; }
   .row .grow { flex:1; min-width:0; color:#ececf2; font-size:12.5px; }
   .psw { all:unset; box-sizing:border-box; position:relative; flex:none; width:40px; height:24px; border-radius:999px; background:rgba(255,255,255,.18); cursor:pointer; transition:background .25s; }
@@ -237,7 +237,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     const style = el('style');
     style.textContent = CSS;
     wrap = el('div', 'wrap');
-    card = el('div', 'alertbox key hidden');
+    card = el('div', 'alertbox key card hidden');
     card.style.cssText = 'width:288px;margin:0';
     panel = el('div', 'panel hidden');
     panel.id = 'dbPanel';
@@ -467,7 +467,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     silentMsg.classList.toggle('hidden', !!fresh && !isPaused);
     const alert = rec.alert;
     warnChip.classList.toggle('show', !!alert);
-    warnChip.textContent = alert?.kind === 'key' ? 'API key' : 'Limit';
+    warnChip.textContent = alert?.kind === 'key' ? 'API key' : alert?.kind === 'mic' ? 'Mic' : 'Limit';
 
     const wanted = rec.micWanted ?? rec.micOn;
     const paused = wanted && !rec.micOn;
@@ -519,7 +519,9 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     else if (!wanted) panel.append(meter('Your mic', null, 'Ignored'));
     else panel.append(meter('Your mic', fresh ? lv.mic : null));
     const line = !rec.mic
-      ? "Debrief can't reach your microphone. The call is still recorded."
+      ? rec.room
+        ? "Debrief can't reach your microphone, so nothing in the room is being recorded."
+        : "Debrief can't reach your microphone. The call is still recorded."
       : paused
         ? 'Only the call is being recorded. Your mic comes back when you unmute.'
         : wanted
@@ -633,19 +635,25 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
 
   // Who is in the call and who is speaking, sampled once per second but only sent when it changes.
   let lastPeople = '';
+  let lastPeopleAt = 0;
   let lastCaps = new Map();
   let captionTries = 0;
   let sampledFor = null; // the recording the three above belong to
   function sampleMeeting() {
     if (!S.rec.recording || S.rec.stopping || S.rec.tabId !== myTab || !app.hasPeople) return;
-    if (sampledFor !== S.rec.meetingId) [sampledFor, lastPeople, lastCaps, captionTries] = [S.rec.meetingId, '', new Map(), 0];
+    if (sampledFor !== S.rec.meetingId) {
+      [sampledFor, lastPeople, lastCaps, captionTries] = [S.rec.meetingId, '', new Map(), 0];
+      lastPeopleAt = 0;
+    }
     const mode = S.captionMode || 'read';
     const t = Math.max(0, (Date.now() - S.rec.startedAt) / 1000);
     const people = app.readParticipants(document);
     const key = people.join('|');
     const payload = {};
-    if (key !== lastPeople) {
+    // sent on every change, and again every 15 s: the worker moves "last seen" only when a list arrives
+    if (key !== lastPeople || (people.length && t - lastPeopleAt >= 15)) {
       lastPeople = key;
+      lastPeopleAt = t;
       payload.names = people;
     }
     if (mode !== 'off') {
@@ -758,8 +766,10 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   // Tells the extension when this tab has a live call, so its icon can glow amber as a reminder to record.
   let lastInCall;
   function reportCall(on) {
-    if (on !== lastInCall) {
-      lastInCall = on;
+    // said again on a new path: the worker ends the glow when a tab's path changes, and a single-page app may still be in its call
+    const said = `${on} ${location.pathname}`;
+    if (said !== lastInCall) {
+      lastInCall = said;
       send({ type: 'in-call', on, site: app.name });
     }
   }

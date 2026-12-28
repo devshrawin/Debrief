@@ -410,6 +410,19 @@ await test('export, wipe, import gives back identical meetings and settings', as
   assert.deepEqual(mem.meetingIds, ['m1700000000001', 'm1600000000000']);
 });
 
+await test('numbers an older Settings page stored as text are restored as numbers', async () => {
+  await seedAll();
+  const file = { app: 'debrief', version: 1, schema: 3, settings: { autoStopQuietMin: '5', usdInr: '91.5' } };
+  for (const k of Object.keys(mem)) delete mem[k];
+  await B.importAll(file, { acceptRouting: ['autoStopQuietMin'] });
+  assert.equal(mem.settings.autoStopQuietMin, 5);
+  assert.equal(mem.settings.usdInr, 91.5);
+  for (const k of Object.keys(mem)) delete mem[k];
+  await B.importAll({ ...file, settings: { autoStopQuietMin: 'abc', usdInr: '' } }, { acceptRouting: ['autoStopQuietMin'] });
+  assert.equal(mem.settings?.autoStopQuietMin, undefined);
+  assert.equal(mem.settings?.usdInr, undefined);
+});
+
 await test('merge skips meetings already here and keeps the keys set here; replace wipes the meetings first', async () => {
   await seedAll();
   const file = JSON.parse(JSON.stringify(await B.exportAll({ includeKeys: true })));

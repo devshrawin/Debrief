@@ -1,8 +1,11 @@
+import { chunkSecs } from './chunker.js';
 import { nearLimit, parseLimits, quotaCheck, nextQuotaReset, istClock } from './usage.js';
 import { isMeetingSite, platformHint } from './adapters/index.js';
 import { roomFor, modeHint, isMeetingUrl } from './room.js';
 import { allOpenActions } from './actions.js';
-import { getSettings, setSetting, sttReady, llmReady, getState, getMeetingMeta, listMeetingMetas, deleteMeetingAndStop, fmtTime } from './store.js';
+import { meetingStatus } from './meetingslogic.js';
+import { getSettings, setSetting, sttReady, llmReady, getState, getMeetingMeta, listMeetingMetas, fmtTime } from './store.js';
+import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -41,6 +44,7 @@ function whenOf(m) {
 }
 const openMinutes = (id) => chrome.tabs.create({ url: chrome.runtime.getURL(`mom.html?id=${id}`) });
 
+let loaded = {}; // the settings as read when the popup opened
 async function refresh() {
   const st = await getState();
   const recording = st.recording && !st.stopping;
@@ -52,10 +56,10 @@ async function refresh() {
   show('fullscreen', !!recording);
   show('liveLink', !!(recording && st.meetingId));
   $('pause').textContent = st.paused ? 'Resume recording' : 'Pause recording';
-  $('pause').setAttribute('aria-pressed', String(!!st.paused));
   $('timer').textContent = st.recording ? fmtTime((Date.now() - st.startedAt) / 1000) : '';
   show('start', !st.recording);
   show('modeBox', !st.recording && !blockedTab);
+  show('keepRow', !st.recording && !blockedTab);
   show('shortcutHint', !st.recording && !blockedTab);
   show('stop', !!recording);
   show('live', !!recording);
@@ -66,7 +70,7 @@ async function refresh() {
   $('micStateT').textContent = wanted && !st.micOn ? 'Paused: you are muted in the call' : wanted ? (st.meetMuted === false ? 'Your voice goes into the transcript (unmuted in the call)' : st.meetMuted == null ? 'Your voice goes into the transcript (the mute button in the call was not found, so your mic is always on)' : 'Your voice goes into the transcript') : 'Your voice is ignored';
   $('micState').className = `hint ${!wanted ? 'off' : !st.micOn ? 'paused' : st.meetMuted == null ? 'unknown' : ''}`;
   show('micWarn', !!(recording && st.micError));
-  $('micWarn').textContent = st.micError ? `Only other participants are being recorded. ${st.micError}` : '';
+  $('micWarn').textContent = st.micError ? `${st.room ? 'Nothing is being recorded: a room is heard only through your microphone.' : 'Only other participants are being recorded.'} ${st.micError}` : '';
 
   const a = recording ? st.alert : null;
   show('alert', !!a);
@@ -74,6 +78,8 @@ async function refresh() {
     $('alertTitle').textContent = a.title;
     $('alertText').textContent = a.detail;
     show('alertActionRow', a.kind === 'key' || a.kind === 'quota');
+    alertGemini = (a.provider || 'gemini') === 'gemini';
+    $('alertAction').textContent = alertGemini ? 'Add a backup key' : 'Check the key in Settings';
   }
 
   const { levels } = await chrome.storage.session.get('levels');
@@ -92,7 +98,10 @@ async function refresh() {
     const errs = m?.counts.errors || 0;
     const info = $('segInfo');
     const spans = [pieces(n), `${errs} error${errs === 1 ? '' : 's'}`];
-    if (!n) spans.push('First one lands after about 2 to 3 min.');
+    if (!n) {
+      const { maxSec } = chunkSecs(loaded); // pieces differ by speech service and by the "fewer requests" choice
+      spans.push(`First one lands after about ${maxSec < 90 ? `${maxSec} seconds` : `${Math.ceil(maxSec / 60)} minutes`}.`);
+    }
     info.replaceChildren(...spans.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
     info.title = errs ? 'Failed chunks are kept and can be retried from the minutes page.' : '';
     if (st.stopping) $('finInfo').textContent = `${pieces(n)} so far. Then the minutes are written, about 30 s. You can close this popup.`;
@@ -133,9 +142,6 @@ $('quotaWarnX').onclick = async () => {
   show('quotaWarn', false);
 };
 
-let armed = null;
-let allMeetings = [];
-const TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>';
 
 function emptyState(title, hint) {
   const d = document.createElement('div');
@@ -150,137 +156,30 @@ function emptyState(title, hint) {
   return d;
 }
 
+// The three latest meetings; the full list, its search and Delete are on the Meetings page.
 async function renderRecent() {
-  allMeetings = await listMeetingMetas({ counts: [] }); // titles, times and people only
-  show('clearAll', !!allMeetings.length);
-  $('meetCount').textContent = allMeetings.length;
-  const last = allMeetings[0];
-  show('lastBox', !!last);
-  if (last) {
-    $('lastTitle').textContent = last.title;
-    $('lastTitle').title = last.title;
-    $('lastWhen').textContent = whenOf(last);
-    show('lastMail', !!last.emailedAt);
-    $('lastOpen').onclick = (e) => {
-      e.preventDefault();
-      openMinutes(last.id);
-    };
-  }
-  await drawList();
-}
-
-async function drawList() {
-  const q = $('q').value.trim().toLowerCase();
-  const items = allMeetings.filter((m) => !q || `${m.title} ${(m.attendees || []).join(' ')}`.toLowerCase().includes(q));
-  if (!allMeetings.length) {
-    $('recent').replaceChildren(emptyState('No meetings yet', 'Recorded meetings and their minutes appear here.'));
-    return;
-  }
-  if (!items.length) {
-    $('recent').replaceChildren(emptyState('No match', 'No meeting has that in its title or people.'));
-    return;
-  }
+  const all = await listMeetingMetas({ counts: [] }); // titles, times and people only
+  $('meetCount').textContent = all.length;
+  if (!all.length) return $('recent').replaceChildren(emptyState('No meetings yet', 'Recorded meetings and their minutes appear here.'));
   const st = await getState();
   $('recent').replaceChildren(
-    ...items.map((m) => {
-      const row = document.createElement('div');
-      row.className = `item${armed === m.id ? ' armed' : ''}`;
-      const a = document.createElement('a');
-      a.className = 'open';
-      a.href = '#';
-      const t = document.createElement('div');
-      t.className = 't trunc';
-      t.textContent = m.title;
-      t.title = m.title;
-      const meta = document.createElement('div');
-      meta.className = 'm';
-      meta.append(Object.assign(document.createElement('span'), { textContent: whenOf(m) }));
-      if (m.emailedAt) meta.append(Object.assign(document.createElement('span'), { className: 'chip brand', textContent: 'Emailed' }));
-      a.append(t, meta);
+    ...all.slice(0, 3).map((m) => {
+      const s = meetingStatus(m, st);
+      const span = (cls, text) => Object.assign(document.createElement('span'), { className: cls, textContent: text });
+      const a = Object.assign(document.createElement('a'), { className: 'item open', href: '#' });
+      const meta = Object.assign(document.createElement('div'), { className: 'm' });
+      meta.append(span('', whenOf(m)), span(`badge ${s.tone}`, s.label));
+      const box = document.createElement('div');
+      box.append(Object.assign(document.createElement('div'), { className: 't', textContent: m.title, title: m.title }), meta);
+      a.append(box);
       a.onclick = (e) => {
         e.preventDefault();
         openMinutes(m.id);
       };
-      row.append(a);
-      const live = st.recording && st.meetingId === m.id;
-      if (!live) {
-        const del = document.createElement('button');
-        if (armed === m.id) {
-          del.className = 'confirm';
-          del.textContent = 'Delete?';
-          del.setAttribute('aria-label', `Confirm: delete ${m.title}`);
-        } else {
-          del.className = 'del';
-          del.innerHTML = TRASH;
-          del.title = 'Delete this meeting';
-          del.setAttribute('aria-label', `Delete ${m.title}`);
-        }
-        del.onclick = async () => {
-          if (armed !== m.id) {
-            armed = m.id;
-            await drawList();
-            $('recent').querySelector('.confirm')?.focus();
-            setTimeout(() => {
-              if (armed === m.id) {
-                armed = null;
-                drawList();
-              }
-            }, 3000);
-            return;
-          }
-          armed = null;
-          await deleteMeetingAndStop(m.id);
-          await renderRecent();
-          $('q').focus();
-        };
-        row.append(del);
-      }
-      return row;
+      return a;
     })
   );
 }
-
-$('q').oninput = drawList;
-
-function selectTab(b) {
-  document.querySelectorAll('#tabs [role=tab]').forEach((x) => {
-    x.setAttribute('aria-selected', String(x === b));
-    x.tabIndex = x === b ? 0 : -1;
-  });
-  document.querySelectorAll('[role=tabpanel]').forEach((p) => (p.hidden = p.id !== b.dataset.pane));
-}
-document.querySelectorAll('#tabs [role=tab]').forEach((b) => {
-  b.onclick = () => selectTab(b);
-  b.onkeydown = (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    const tabs = [...document.querySelectorAll('#tabs [role=tab]')];
-    const i = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (tabs.indexOf(b) + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    selectTab(tabs[i]);
-    tabs[i].focus();
-  };
-});
-
-$('clearAll').onclick = async () => {
-  const b = $('clearAll');
-  if (b.dataset.armed !== '1') {
-    b.dataset.armed = '1';
-    b.classList.add('armed');
-    b.textContent = 'Click again to delete all';
-    setTimeout(() => {
-      b.dataset.armed = '';
-      b.classList.remove('armed');
-      b.textContent = 'Clear all';
-    }, 3000);
-    return;
-  }
-  const st = await getState();
-  for (const m of await listMeetingMetas({ counts: [] })) if (!(st.recording && st.meetingId === m.id)) await deleteMeetingAndStop(m.id);
-  b.dataset.armed = '';
-  b.classList.remove('armed');
-  b.textContent = 'Clear all';
-  renderRecent();
-};
 
 // What Debrief can read from the current page (asks the page script). Null when it cannot answer.
 async function readPage() {
@@ -331,29 +230,28 @@ async function detectCall() {
   if (inCall) $('callSite').textContent = `${r.site || 'Meeting'} · this tab`;
 }
 
-$('askAll').onclick = (e) => {
-  e.preventDefault();
-  chrome.tabs.create({ url: chrome.runtime.getURL('ask.html') });
-};
-$('askHome').onclick = $('askAll').onclick;
-$('openActions').onclick = (e) => {
-  e.preventDefault();
-  chrome.tabs.create({ url: chrome.runtime.getURL('actions.html') });
-};
+for (const [link, page] of [['openMeetings', 'meetings.html'], ['openActions', 'actions.html'], ['askAll', 'ask.html']]) {
+  $(link).onclick = (e) => {
+    e.preventDefault();
+    chrome.tabs.create({ url: chrome.runtime.getURL(page) });
+  };
+}
 // The count of open actions, after the popup has painted: it reads only the small meeting records.
 async function paintActionCount() {
   try {
     const n = allOpenActions(await listMeetingMetas({ counts: [] })).length;
     $('actionsN').textContent = String(n);
-    $('openActions').setAttribute('aria-label', `Open actions, ${n} open`);
-    show('openActions', n > 0);
+    $('openActions').setAttribute('aria-label', `Actions, ${n} open`);
+    show('actionsN', n > 0);
   } catch {}
 }
 
 $('alertX').onclick = () => send({ type: 'dismiss-alert' }).then(refresh);
+// backup keys (Gemini only) are on Get started; the other services' keys are on Speech to text
+let alertGemini = true;
 $('alertAction').onclick = (e) => {
   e.preventDefault();
-  chrome.runtime.openOptionsPage();
+  chrome.tabs.create({ url: chrome.runtime.getURL(`options.html#${alertGemini ? 'start' : 'speech'}`) });
 };
 
 // Online meeting or a room: decided by the tab's link, and the user can flip it before pressing Start.
@@ -374,6 +272,7 @@ for (const [id, value] of [['modeOnline', false], ['modeRoom', true]]) {
     paintMode();
   };
 }
+radioKeys($('modeSeg'));
 
 // The first time ever, recording asks for one more tap: the person confirms they will tell the others on the call.
 let noticeAck = null;
@@ -388,6 +287,7 @@ $('start').onclick = async () => {
       return;
     }
     noticeAck = true;
+    delete $('start').dataset.notice; // confirmed: the button and the hint go back to their usual words
     setSetting({ noticeAck: true }).catch(() => {});
   }
   $('start').disabled = true;
@@ -402,9 +302,23 @@ $('start').onclick = async () => {
     show('error', true);
   } finally {
     $('start').disabled = false;
+    paintMode();
+    paintShortcutHint().catch(() => {});
     refresh();
   }
 };
+
+// The line under Start names the shortcuts as they are set in Chrome now (they can be changed or removed there).
+async function paintShortcutHint() {
+  const all = await chrome.commands.getAll();
+  const keys = (name) => all.find((c) => c.name === name)?.shortcut;
+  const kbd = (s) => `<kbd>${s.split('+').join('</kbd>+<kbd>')}</kbd>`;
+  const rec = keys('toggle-recording');
+  const mic = keys('toggle-mic');
+  $('shortcutHint').innerHTML = rec
+    ? `Tell people you are recording. ${kbd(rec)} also starts and stops${mic ? `, ${kbd(mic)} mutes your mic` : ''}.`
+    : 'Tell people you are recording. Set a start/stop shortcut at chrome://extensions/shortcuts.';
+}
 
 $('liveLink').onclick = async () => {
   const st = await getState();
@@ -475,6 +389,13 @@ for (const id of ['openSettings', 'openSettings1']) {
 
 (async () => {
   const s = await getSettings();
+  $('keepToggle').setAttribute('aria-checked', String(!!s.keepAudio));
+  $('keepToggle').onclick = async () => {
+    const on = $('keepToggle').getAttribute('aria-checked') !== 'true';
+    $('keepToggle').setAttribute('aria-checked', String(on));
+    await setSetting({ keepAudio: on });
+  };
+  loaded = s;
   const ready = sttReady(s) && llmReady(s);
   show('setup', !ready);
   const needGemini = (s.sttProvider === 'gemini' || s.llmProvider === 'gemini') && !s.geminiKey;
@@ -496,10 +417,7 @@ for (const id of ['openSettings', 'openSettings1']) {
   syncOnline();
   addEventListener('online', syncOnline);
   addEventListener('offline', syncOnline);
-  const cmd = (await chrome.commands.getAll()).find((c) => c.name === 'toggle-recording');
-  $('shortcutHint').innerHTML = cmd?.shortcut
-    ? `Tell people you are recording. <kbd>${cmd.shortcut.split('+').join('</kbd>+<kbd>')}</kbd> also starts and stops, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> mutes your mic.`
-    : 'Tell people you are recording. Set a start/stop shortcut at chrome://extensions/shortcuts.';
+  await paintShortcutHint();
   await refresh();
   usageWarning();
   await renderRecent();

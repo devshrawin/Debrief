@@ -1,5 +1,5 @@
-/* Harbor compatibility layer: the names that page scripts and the CSS they inject still use, mapped onto the Harbor tokens
-   in style.css. Load after style.css. Nothing here adds a look of its own; new markup should use the Harbor classes. */
+/* Compatibility layer: the names that page scripts and the CSS they inject still use, mapped onto the tokens
+   in style.css. Load after style.css. Nothing here adds a look of its own; new markup should use the classes in style.css. */
 :root {
   --card: var(--surface);
   --sunk: var(--surface-2);
@@ -11,14 +11,14 @@
   --label-2: var(--text-2);
   --dim: var(--text-2);
   --ink: var(--text);
-  --brand: var(--primary);
-  --on-brand: var(--on-primary);
+  --brand: var(--accent);
+  --on-brand: var(--on-accent);
   --tint: var(--accent-text);
-  --on-tint: var(--on-primary);
+  --on-tint: var(--on-accent);
   --tint-soft: var(--accent-soft);
-  --tint-hover: var(--primary-hover);
+  --tint-hover: var(--accent);
   --fill: var(--surface-2);
-  --surface-read: var(--surface);
+  --surface-read: var(--solid); /* opaque: tables and what floats over text */
   --rec-ink: var(--rec-text);
   --rec-bg: var(--rec-soft);
   --rec-line: var(--rec-text);
@@ -35,6 +35,8 @@
   --focus-color: var(--focus);
   --shadow: var(--shadow-1);
   --edge: var(--border);
+  --tier-red: var(--rec-soft);
+  --tier-orange: var(--warn-soft);
   --r-sm: var(--radius-sm);
   --r-md: var(--radius-md);
   --r-lg: var(--radius-lg);
@@ -62,11 +64,11 @@ button.chipbtn:hover { background: var(--surface-2); }
 .chip.ok:not(button) { background: var(--ok-soft); color: var(--ok-text); border-color: transparent; }
 .chip.warn:not(button) { background: var(--warn-soft); color: var(--warn-text); border-color: var(--warn-border); }
 
-/* the Ask box (src/askui.js): its own markup, Harbor controls */
-.ask-row input { height: var(--control-h); padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); }
+/* the Ask box (src/askui.js): its own markup, shared controls */
+.ask-row input { height: var(--control-h); padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); }
 .ask-row input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.ask-row button, .ask-notice button { display: inline-flex; align-items: center; justify-content: center; height: var(--control-h); padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; }
-.ask-row button.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.ask-row button, .ask-notice button { display: inline-flex; align-items: center; justify-content: center; height: var(--control-h); padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; }
+.ask-row button.primary { background: var(--primary); color: var(--on-primary); box-shadow: none; }
 .ask-row button.primary:hover { background: var(--primary-hover); }
 .ask-row button:disabled { background: var(--surface-2); color: var(--text-3); border-color: var(--border); cursor: not-allowed; }
 .ask { border-radius: var(--radius-lg); }
@@ -75,7 +77,7 @@ button.chipbtn:hover { background: var(--surface-2); }
 .ask.large .ask-row:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--focus); }
 
 /* in-page dialogs from src/modal.js */
-dialog.dbmodal { width: min(460px, calc(100% - 32px)); max-width: none; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-3); }
+dialog.dbmodal { width: min(460px, calc(100% - 32px)); max-width: none; padding: 24px; border: 0; border-radius: var(--radius-lg); background: var(--solid); color: var(--text); box-shadow: var(--shadow-3); }
 dialog.dbmodal::backdrop { background: var(--scrim); }
 dialog.dbmodal > h2 { font-size: 17px; line-height: 24px; margin: 0 0 8px; }
 dialog.dbmodal input, dialog.dbmodal select { width: 100%; height: var(--control-h); padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); }
@@ -104,13 +106,13 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 .ask-notice .hidden { display: none; }
 
 /* segmented controls the scripts mark with aria-checked (radiogroup) instead of aria-pressed */
-.seg button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1), 0 0 0 1px var(--border); }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
 
 /* Actions page */
 .ac-counts { font-variant-numeric: tabular-nums; }
 .ac-counts:empty { display: none; }
 .ac-tools { margin-bottom: 16px; }
-.ac-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); margin-bottom: 16px; overflow: hidden; }
+.ac-group { margin-bottom: 16px; overflow: hidden; }
 .ac-group > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 14px 16px 10px; font-size: 15px; line-height: 22px; font-weight: 600; }
 .ac-group > h2 { min-width: 0; }
 .ac-group > h2 a { overflow-wrap: anywhere; min-width: 0; color: var(--text); text-decoration: none; }
@@ -133,6 +135,31 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 .ac-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 48px 24px; text-align: center; }
 .ac-empty strong { font-size: 17px; }
 .ac-empty .hint { max-width: 46ch; text-wrap: balance; }
+/* the Meetings page */
+.mt-search { margin: 20px 0 12px; }
+.mt-search .input { height: 52px; padding-left: 44px; border-color: transparent; border-radius: 26px; box-shadow: var(--shadow-2); font-size: 16px; }
+.mt-search > .i { left: 18px; }
+.mt-setup { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.mt-ask { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 12px; padding: 8px 18px; border-radius: 22px; background: var(--accent-soft); color: var(--accent-text); text-decoration: none; overflow-wrap: anywhere; }
+.mt-ask:hover { text-decoration: underline; }
+.mt-filters { display: inline-flex; width: auto; margin-bottom: 8px; }
+.mt-ask.hidden, .mt-filters.hidden, .mt-setup.hidden { display: none; }
+.mt-group > h2 { margin: 20px 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-2); }
+.mt-list { list-style: none; margin: 0; padding: 6px; }
+.mt-row { display: flex; align-items: center; gap: 8px 12px; padding-right: 10px; }
+.mt-row { border-radius: 20px; }
+.mt-row:hover, .mt-row:focus-within { background: var(--surface); }
+.mt-row.armed { background: var(--rec-soft); }
+.mt-open { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; padding: 12px 0 12px 16px; color: var(--text); text-decoration: none; }
+.mt-title { font-weight: 600; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.mt-open:hover .mt-title { text-decoration: underline; }
+.mt-meta { font-size: 13px; line-height: 19px; color: var(--text-2); }
+.mt-side { display: flex; align-items: center; gap: 12px; flex: none; }
+.mt-acts { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.mt-del { color: var(--text-2); }
+.mt-foot { margin: 24px 0 0; text-align: center; }
+.mt-foot .btn { color: var(--text-2); white-space: normal; height: auto; min-height: 32px; }
+@media (max-width: 599px) { .mt-row { flex-wrap: wrap; padding-bottom: 10px; } .mt-open { flex-basis: calc(100% - 60px); padding-bottom: 0; } .mt-side { order: 3; width: 100%; padding-left: 16px; } }
 .ac-status { position: fixed; z-index: 40; inset-inline: 16px; bottom: 16px; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: var(--radius-md); background: var(--pill-bg); color: var(--pill-text); box-shadow: var(--shadow-2); }
 .ac-status:has(#statusText:empty) { opacity: 0; pointer-events: none; }
 .ac-status .btn { color: var(--pill-text); flex: none; }
@@ -151,7 +178,7 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 .ask.large .ask-chips { justify-content: center; }
 .sw { position: relative; width: 40px; height: 22px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: var(--border-strong); flex: none; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform var(--dur) var(--ease); }
-.sw[aria-checked="true"] { background: var(--accent); }
+.sw[aria-checked="true"] { background: var(--on); }
 .sw[aria-checked="true"]::after { transform: translateX(18px); }
 .pick .card-head { flex-wrap: wrap; }
 .pick-list { max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
@@ -165,9 +192,45 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 /* Live page */
 .lv-title { margin-top: 8px; overflow-wrap: anywhere; }
 .lv-title:empty { display: none; }
-.lv-log { padding-top: 0; }
+/* the transcript reads like subtitles: large, straight on the background, the newest line largest */
+.lv-log .transcript-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 14px 0 0; border: 0; color: var(--text-2); }
+.lv-log .transcript-line time { order: 2; }
+.lv-log .transcript-line .who { font-size: 13px; line-height: 19px; }
+.lv-log .transcript-line p { order: 3; flex: 1 0 100%; font: 600 19px/28px var(--font-sans); letter-spacing: -.01em; }
+.lv-log .transcript-line.cont { padding-top: 6px; }
+.lv-log .transcript-line.cont .who, .lv-log .transcript-line.cont time { display: none; }
+.lv-log .transcript-line:last-child p { color: var(--text); font-size: 26px; line-height: 36px; font-weight: 700; }
+@media (max-width: 599px) { .lv-log .transcript-line p { font-size: 17px; line-height: 25px; } .lv-log .transcript-line:last-child p { font-size: 21px; line-height: 30px; } }
+/* the control bar at the bottom while this meeting is recorded */
+.livebar { position: fixed; z-index: 30; inset-inline: 16px; bottom: 18px; margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 24px; border-radius: 999px; }
+.livebar .time { min-width: 4.2ch; font: 700 24px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.wave { display: flex; align-items: center; gap: 3px; height: 34px; margin-inline: 6px 10px; }
+.wave i { width: 3px; height: 100%; border-radius: 3px; background: var(--rec-text); transform: scaleY(.1); transition: transform .3s var(--ease); }
+body.has-livebar .page { padding-bottom: 130px; }
+body.has-livebar .lv-new { bottom: 96px; }
+@media (max-width: 639px) { .livebar { padding-left: 16px; gap: 6px; } .livebar .wave { display: none; } .livebar .btn { padding: 0 12px; } }
+/* the meetings beside the minutes, on a wide window */
+.with-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.side-list { display: none; }
+@media screen and (min-width: 1240px) {
+  .with-list:has(.side-list:not(.hidden)) { grid-template-columns: 272px minmax(0, 1fr); }
+  .side-list { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 80px; max-height: calc(100vh - 96px); padding: 12px; }
+}
+.side-list .input { height: 44px; border-color: transparent; border-radius: 22px; }
+.side-list .search > .i { left: 14px; }
+.side-list .search > .input { padding-left: 38px; }
+.side-list ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 2px; }
+.side-list li a { display: grid; gap: 1px; padding: 10px 14px; border-radius: 18px; color: var(--text); text-decoration: none; }
+.side-list li a:hover { background: var(--surface-2); }
+.side-list li a[aria-current] { background: var(--surface); box-shadow: var(--shadow-1); }
+.side-list .t { font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.side-list .m { font-size: 12.5px; line-height: 18px; color: var(--text-2); }
+.side-list .s { font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+.side-list .s.warn { color: var(--warn-text); }
+.side-list .s.rec { color: var(--rec-text); }
+.side-list .s.accent { color: var(--accent-text); }
 .lv-side { align-self: start; }
-@media (min-width: 1040px) { .lv-side { position: sticky; top: 72px; } }
+@media (min-width: 1040px) { .lv-side { position: sticky; top: 80px; } }
 @media (min-width: 1040px) { .lv-side.flow { position: static; } }
 .card .ask { padding: 0; border: 0; box-shadow: none; background: none; }
 :root {
@@ -176,7 +239,7 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
   --tint-soft-strong: var(--accent-soft);
   --fill-3: var(--surface-2);
   --red-soft: var(--rec-soft);
-  --mat-thick: var(--surface); --blur-thick: 0px;
+  --mat-thick: var(--read);
   --t-caption: 500 12px/16px var(--font-sans);
   --t-footnote: 400 13px/18px var(--font-sans);
   --t-subheadline: 400 14px/20px var(--font-sans);
@@ -190,8 +253,8 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 /* the popup inside the floating panel on a web page: the panel sizes to it and has no scrollbar strip */
 html.in-panel body { max-height: none; overflow-y: auto; }
 
-/* Bare form controls and buttons, at zero specificity: pages and scripts that did not use Harbor classes still get the Harbor look,
-   and any Harbor class (.input, .btn, ...) wins over these. */
+/* Bare form controls and buttons, at zero specificity: pages and scripts that did not use shared classes still get the shared look,
+   and any shared class (.input, .btn, ...) wins over these. */
 :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([role=switch]), select, textarea) {
   font: 400 14px/20px var(--font-sans); width: 100%; min-height: var(--control-h); padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text);
 }
@@ -207,21 +270,21 @@ html.in-panel body { max-height: none; overflow-y: auto; }
 :where(kbd) { font: 500 11px/1 var(--font-mono); border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; padding: 2px 5px; background: var(--surface-2); }
 :where(hr) { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 :where(button:not([class]), button.primary, button.plain, button.ghost, button.danger, button.small) {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control-h); padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: 600 14px/1 var(--font-sans); cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control-h); padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius-pill); box-shadow: var(--shadow-1); background: var(--surface); color: var(--text); font: 600 14px/1 var(--font-sans); cursor: pointer; white-space: nowrap;
 }
 :where(button:not([class]):hover, button.plain:hover, button.ghost:hover) { background: var(--surface-2); }
 :where(button.primary) { background: var(--primary); color: var(--on-primary); border-color: transparent; }
 :where(button.primary:hover) { background: var(--primary-hover); }
-:where(button.plain, button.ghost) { background: transparent; border-color: transparent; }
+:where(button.plain, button.ghost) { background: transparent; border-color: transparent; box-shadow: none; }
 :where(button.danger) { color: var(--rec-text); }
 :where(button.danger:hover) { background: var(--rec-soft); border-color: var(--rec-text); }
 :where(button:not([class]):disabled, button.primary:disabled, button.plain:disabled, button.ghost:disabled, button.danger:disabled) { background: var(--surface-2); color: var(--text-3); border-color: var(--border); cursor: not-allowed; }
 :where(button:focus-visible, a:focus-visible, summary:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* a checkbox with role=switch is the Harbor switch (the settings page uses these) */
+/* a checkbox with role=switch is the shared switch (the settings page uses these) */
 input[role=switch], .toggle input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; box-sizing: border-box; width: 40px !important; height: 22px; min-height: 0; padding: 0 !important; margin: 0 !important; max-width: none !important; border: 0 !important; border-radius: 999px; background: var(--border-strong); cursor: pointer; transition: background var(--dur) var(--ease); }
 input[role=switch]::after, .toggle input[type=checkbox]::after { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform var(--dur) var(--ease); }
-input[role=switch]:checked, .toggle input[type=checkbox]:checked { background: var(--accent); }
+input[role=switch]:checked, .toggle input[type=checkbox]:checked { background: var(--on); }
 input[role=switch]:checked::after, .toggle input[type=checkbox]:checked::after { transform: translateX(18px); }
 input[role=switch]:disabled, .toggle input[type=checkbox]:disabled { opacity: .45; cursor: not-allowed; }
 input[role=switch]:focus-visible, .toggle input[type=checkbox]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -234,11 +297,11 @@ input[role=switch]:focus-visible, .toggle input[type=checkbox]:focus-visible { o
 .steps li.done::before { content: "\2713"; background: var(--ok-soft); color: var(--ok-text); }
 .inp { }
 
-/* the older segmented control (a radiogroup of buttons marked aria-checked / .active) looks like Harbor's .seg */
-.seg-ctl { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: calc(var(--radius-md) + 2px); background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; }
-.seg-ctl > button { height: calc(var(--control-h) - 8px); padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font: 550 13px/1 var(--font-sans); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* the older segmented control (a radiogroup of buttons marked aria-checked / .active) looks like shared's .seg */
+.seg-ctl { display: inline-flex; flex-wrap: wrap; padding: 4px; gap: 2px; border-radius: 24px; background: var(--surface-2); max-width: 100%; }
+.seg-ctl > button { height: calc(var(--control-h) - 8px); padding: 0 12px; border: 0; box-shadow: none; border-radius: 20px; background: transparent; color: var(--text-2); font: 550 13px/1 var(--font-sans); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .seg-ctl > button:hover:not(:disabled) { color: var(--text); }
-.seg-ctl > button[aria-checked="true"], .seg-ctl > button[aria-selected="true"], .seg-ctl > button.active, .seg-ctl > button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1), 0 0 0 1px var(--border); }
+.seg-ctl > button[aria-checked="true"], .seg-ctl > button[aria-selected="true"], .seg-ctl > button.active, .seg-ctl > button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
 .seg-ctl.wide { display: flex; }
 .seg-ctl.wide > button { flex: 1; }
 .seg-ctl.small > button { height: 28px; }
@@ -282,6 +345,9 @@ html.in-panel body.ui-scale { --ui-zoom: 1; }
 html[data-ui-size="smaller"]:not(.in-panel) body.ui-scale { --ui-zoom: 1; }
 /* vh is measured on the screen, not inside the zoomed page: divide it back down so the rail and shell still fit exactly */
 body.ui-scale .settings { min-height: calc(100vh / var(--ui-zoom)); }
-body.ui-scale .settings-rail { height: calc(100vh / var(--ui-zoom)); }
+@media (min-width: 760px) { body.ui-scale .settings-rail { height: calc(100vh / var(--ui-zoom) - 28px); } }
 body.ui-scale.welcome { min-height: calc(100vh / var(--ui-zoom)); }
 body.ui-scale .shell { min-height: calc(100vh / var(--ui-zoom)); }
+
+/* mom.html#actions: the floating top bar must not cover what the link leads to */
+#actions, #mom h1, #mom h2, #mom h3 { scroll-margin-top: 96px; }

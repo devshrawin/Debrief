@@ -47,7 +47,7 @@ export function parsePasted(text) {
     .filter(Boolean)
     .map((l) => {
       const p = l.split(l.includes('\t') ? '\t' : '|').map((x) => x.trim());
-      return { name: p[0] || '', title: p[1] || '', dept: p[2] || '', desig: p[3] || '', org: p[4] || '', chair: /^(chair|chairperson|chairman|yes|y|\*)$/i.test(p[5] || ''), email: /@/.test(p[6] || '') ? p[6] : '' };
+      return { name: p[0] || '', title: p[1] || '', dept: p[2] || '', desig: p[3] || '', org: p[4] || '', chair: /^(chair|chairperson|chairman|yes|y|\*)$/i.test(p[5] || ''), email: /@/.test(p[6] || '') ? p[6] : /@/.test(p[5] || '') ? p[5] : '' };
     });
 }
 

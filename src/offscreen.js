@@ -300,34 +300,20 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   const dbgNote = (note) => chrome.runtime.sendMessage({ target: 'bg', type: 'dbg', meetingId, note }).catch(() => {});
   purgeOld(settings.keepAudioDays).catch(() => {}); // cheap: drops kept audio older than the setting
 
-  const tabStream = (r.tabStream = await navigator.mediaDevices.getUserMedia({
-    audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId } },
-    video: false,
-  }));
-  await gone();
-
-  // The picture is wanted only for screen notes. The audio above is already safe, so nothing here can cost it.
+  // The picture is wanted only for screen notes. A tab's stream id can be used once, so sound and picture are asked for in one
+  // call; if that call fails, the service worker starts again for sound only with a new id.
+  const tabSource = { chromeMediaSource: 'tab', chromeMediaSourceId: streamId };
+  let tabStream;
   let videoStream = null;
   if (settings.screenNotes) {
-    const tabSource = { chromeMediaSource: 'tab', chromeMediaSourceId: streamId };
     const video = { mandatory: { ...tabSource, maxWidth: 1280, maxHeight: 720, maxFrameRate: 1 } };
-    try {
-      videoStream = await navigator.mediaDevices.getUserMedia({ audio: false, video });
-    } catch {
-      // some Chrome versions allow one consumer per stream id: ask for both in one call, keep its picture, drop its second audio
-      try {
-        videoStream = await navigator.mediaDevices.getUserMedia({ audio: { mandatory: tabSource }, video });
-        videoStream.getAudioTracks().forEach((t) => t.stop());
-      } catch {
-        videoStream = null;
-      }
-    }
-    if (!videoStream?.getVideoTracks().length) {
-      videoStream?.getTracks().forEach((t) => t.stop());
-      videoStream = null;
-      dbgNote('screen notes: could not capture the tab picture');
-    }
-    r.videoStream = videoStream;
+    const raw = (r.tabStream = await navigator.mediaDevices.getUserMedia({ audio: { mandatory: tabSource }, video }));
+    await gone();
+    tabStream = r.tabStream = new MediaStream(raw.getAudioTracks());
+    videoStream = r.videoStream = raw.getVideoTracks().length ? new MediaStream(raw.getVideoTracks()) : null;
+    if (!videoStream) dbgNote('screen notes: could not capture the tab picture');
+  } else {
+    tabStream = r.tabStream = await navigator.mediaDevices.getUserMedia({ audio: { mandatory: tabSource }, video: false });
     await gone();
   }
 
@@ -355,10 +341,18 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch (e) {
-      micError = e.name === 'NotAllowedError' ? 'Microphone permission not granted (open Settings → Grant microphone).' : e.message;
+      micError = e.name === 'NotAllowedError' ? 'Microphone permission not granted. Press Allow microphone in Settings → Recording.' : e.message;
     }
     r.micStream = micStream;
     r.micOn = !!micStream;
+    // An unplugged or switched-off microphone ends its track (our own stop() in teardown does not fire this).
+    micStream?.getAudioTracks()[0].addEventListener('ended', () => {
+      if (rec !== r) return;
+      r.micOn = false;
+      applyKeepGains(r);
+      dbgNote('mic: the microphone was disconnected; your voice is no longer recorded');
+      chrome.runtime.sendMessage({ target: 'bg', type: 'mic-lost', meetingId }).catch(() => {});
+    });
     await gone();
   }
 
@@ -502,7 +496,10 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   }
 
   // Stop if the tab stops sharing audio (tab closed or navigated away).
-  tabStream.getAudioTracks()[0].addEventListener('ended', () => chrome.runtime.sendMessage({ target: 'bg', type: 'stop' }));
+  const tabTrack = tabStream.getAudioTracks()[0];
+  const tabEnded = () => chrome.runtime.sendMessage({ target: 'bg', type: 'stop' }).catch(() => {});
+  if (tabTrack.readyState === 'ended') tabEnded(); // closed while we were starting: the event has already passed
+  else tabTrack.addEventListener('ended', tabEnded);
 
   // Live input levels for the popup meter (0 = dead/silent source).
   r.resumeWatch = new ResumeWatch();

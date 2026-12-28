@@ -1,6 +1,6 @@
 // First-run tour: teaches Debrief step by step, saves each answer, and tests the pieces that can be tested
 // (the Gemini key, the microphone, the email relay) so the user finds out now, not in the middle of a meeting.
-import { getSettings, setSetting, DEFAULTS, ensureEmailSecret } from './store.js';
+import { getSettings, setSetting, DEFAULTS, ensureEmailSecret, sttReady } from './store.js';
 import { generate } from './llm.js';
 import { mountRecipients } from './recipients.js';
 import { sendMail, mailReady, scriptWithAllowList, scriptWithSecret, parseAddresses, WEBAPP_URL } from './mailer.js';
@@ -132,11 +132,13 @@ const ALL = [
         say(st, 'Asking Google…', 'load');
         await patch({ geminiKey: key, geminiBackups: withFirstBackup($('t-key2').value) });
         try {
-          const out = await generate({ settings: { ...S, llmProvider: 'gemini' }, system: 'You are a connectivity test.', user: 'Reply with exactly: OK', onText: () => {} });
+          const out = await generate({ settings: { ...S, llmProvider: 'gemini', geminiBackups: [], geminiKey2: '' }, system: 'You are a connectivity test.', user: 'Reply with exactly: OK', onText: () => {} });
           tour.keyOk = true;
           await saveTour();
           say(st, `Google accepted the key (it answered "${out.trim().slice(0, 12)}").`, 'ok', 'Working');
         } catch (e) {
+          tour.keyOk = false;
+          await saveTour();
           say(st, `That did not work: ${e.message.slice(0, 160)}`, 'bad', 'Not working');
         }
         test.disabled = false;
@@ -161,7 +163,11 @@ const ALL = [
           field('Backup key (optional)', 't-key2', S.geminiBackups?.[0] || S.geminiKey2 || '', { type: 'password', placeholder: 'A key from a different Google Cloud project', hint: 'Limits count per project, so a backup only helps if it comes from a different project.' })),
       ];
     },
-    save: async () => patch({ geminiKey: $('t-key').value.trim(), geminiBackups: withFirstBackup($('t-key2').value) }),
+    save: async () => {
+      const key = $('t-key').value.trim();
+      if (key !== S.geminiKey) tour.keyOk = false; // a different key has not been tested (go() stores the tour)
+      await patch({ geminiKey: key, geminiBackups: withFirstBackup($('t-key2').value) });
+    },
   },
   {
     id: 'mic',
@@ -197,8 +203,9 @@ const ALL = [
   {
     id: 'ready',
     label: 'Ready',
-    title: 'You are ready',
-    lede: 'Join your meeting in Chrome, click the Debrief icon and press Start recording this tab. Everything else is optional and can be done any time in Settings.',
+    // without a speech service nothing can be recorded, so the page must not say "ready"
+    get title() { return sttReady(S) ? 'You are ready' : 'One thing left'; },
+    get lede() { return sttReady(S) ? 'Join your meeting in Chrome, click the Debrief icon and press Start recording this tab. Everything else is optional and can be done any time in Settings.' : 'Debrief needs a key before it can record. Add it now, or later from the popup.'; },
     nodes: () => {
       const dictLines = S.dictionary.trim() ? S.dictionary.trim().split('\n').length : 0;
       const nShare = parseAddresses(S.shareList).length;
@@ -208,11 +215,13 @@ const ALL = [
         ['names', 'Names and terms', dictLines ? `${dictLines} ${dictLines === 1 ? 'entry' : 'entries'}.` : 'Spell your team\'s names right.', dictLines > 0],
         ['voices', 'Voices', 'Recognise people by their voice, on your computer.', !!S.voiceOn],
         ['email', 'Email the minutes, and who else gets a copy', mailReady(S) ? `Ready${nShare ? `, and ${nShare} ${nShare === 1 ? 'person gets' : 'people get'} a copy` : ''}.` : 'Not set up.', mailReady(S)],
-        ['share', 'Calendar', S.calendarLookup ? 'Shows who was invited and who came.' : 'Show who was invited and who came.', !!S.calendarLookup],
+        // the calendar is asked through the email script, so it is not set up without one
+        ['share', 'Calendar', !mailReady(S) ? 'Needs the email script first.' : S.calendarLookup ? 'Shows who was invited and who came.' : 'Show who was invited and who came.', !!S.calendarLookup && mailReady(S)],
         ['local', 'Local models', 'Keep audio and text on your computer.', false],
         ['usage', 'Limits and usage', 'See how much of the free allowance is left.', false],
       ];
       return [
+        sttReady(S) ? null : h('div', { class: 'btnrow', style: 'justify-content: center' }, h('button', { type: 'button', class: 'btn primary', onclick: () => go(0) }, 'Add the key')),
         card('Set up more (optional)',
           p('Each one is a short step with its own test, and can be skipped. Settings has the same things. You can come back any time from the popup (Take the tour).', 'hint'),
           h('ul', { class: 'checklist', 'aria-label': 'More to set up' }, ...more.map(([id, title, sub, done]) => h('li', {},
@@ -226,7 +235,7 @@ const ALL = [
           h('div', { class: 'cols' },
             h('div', { class: 'mini' }, h('b', {}, 'Start or stop'), kbd(shortcuts['toggle-recording'] || 'Alt+Shift+M'), ' or the toolbar icon'),
             h('div', { class: 'mini' }, h('b', {}, 'My voice in or out'), kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), ' or the popup switch'),
-            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings tab'),
+            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings'),
             h('div', { class: 'mini' }, h('b', {}, 'Change anything'), 'Popup → Settings')),
           h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html', target: '_blank' }, 'Open Settings'))),
       ];
@@ -285,7 +294,7 @@ const ALL = [
           h('span', {}, 'Open the popup any time to see two level bars: ', h('b', {}, 'Meeting audio'), ' should move when others speak, and ', h('b', {}, 'Your mic'), ' when you do. If they say "silent", fix the sound before you have lost minutes.'),
           h('span', {}, 'To leave your own voice out for a while, use the switch in the popup or press ', kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), '.'),
           h('span', {}, 'When the meeting ends, Debrief stops by itself, opens the minutes in a background tab, and writes them. This takes a minute or two. You can also press ', h('b', {}, 'Stop and write minutes'), ' yourself.'),
-          h('span', {}, 'On the minutes page, check names and numbers, list the attendees if you like, then copy, download or share them. Keep the tab open until it says "Emailed ✓" if email is on.'))),
+          h('span', {}, 'On the minutes page, check names and numbers, list the attendees if you like, then copy, download or share them. You can close the tab: the minutes are still written, and emailed if email is on.'))),
       tight(
         toggle('autoStop', 'Stop when the meeting ends', 'Notices the "you left" or "meeting ended" screen, or you leaving the call page.'),
         selectRow('Also stop after silence', 'A safety net for when nobody has made a sound for that long.',
@@ -293,7 +302,7 @@ const ALL = [
         toggle('pillOnPage', 'Show a small recording pill on the call', 'A draggable capsule with the timer, a mic switch and alerts. Off by default so nothing covers your meeting.'),
         selectRow('Speaker names (Google Meet only)', "Meet's live captions say who is speaking, so the minutes can name people. Turning captions on shows subtitles on your screen.",
           sel('t-cap', [['read', "Use Meet's captions when I have them on"], ['auto', 'Turn captions on for me while recording'], ['off', "Don't read captions"]], (e) => patch({ meetCaptions: e.target.value })))),
-      p('In the popup, "Check page detection" shows what Debrief can read from your meeting page. Use it once in a call to see that the mute button, speaker names and attendance are recognised.', 'hint'),
+      p('In the popup, "Check this page" (under "Something not working?") shows what Debrief can read from your meeting page. Use it once in a call to see that the mute button, speaker names and attendance are recognised.', 'hint'),
     ],
     after: () => {
       $('t-quiet').value = String(S.autoStopQuietMin ?? 10);
@@ -309,14 +318,14 @@ const ALL = [
     nodes: () => [
       card('What to expect',
         h('ul', { class: 'bul' },
-          h('li', {}, 'Everything happens in your browser. A small speaker model that ships with the extension (WeSpeaker ResNet34, 26 MB, CC-BY-4.0) turns short stretches of speech into a list of 256 numbers. Audio is never saved or sent anywhere for this.'),
-          h('li', {}, 'You add people in ', h('b', {}, 'Settings → Voices'), ' by recording about 20 seconds of each person reading a short text, in the language they use in meetings (English, Hindi, Malayalam or free speech). Only the numbers are stored.'),
+          h('li', {}, 'Everything happens in your browser. A small speaker model that ships with the extension (WeSpeaker ResNet34, 26 MB, CC-BY-4.0) turns short stretches of speech into a list of 256 numbers. Audio is never sent anywhere for this. So you can hear who is who, one clip of about 8 seconds per voice is kept on this computer; you can switch that off in Settings → Voices.'),
+          h('li', {}, 'You add people in ', h('b', {}, 'Settings → Voices'), ' by recording about 20 seconds of each person reading a short text, in the language they use in meetings (English, Hindi, Malayalam or free speech). The numbers and that short clip are stored on this computer.'),
           h('li', {}, 'Overlapping speech, unfamiliar voices and noisy stretches show as ', h('b', {}, 'Unknown speaker'), ", and where Meet's captions name someone else, both names are shown."),
           h('li', {}, 'Accuracy depends on microphones and rooms. Check the names against what you remember before relying on them.'))),
       tight(
         toggle('voiceOn', 'Name speakers by their voice (best guess)', 'Uses the voices you add in Settings. Off by default.'),
         toggle('voiceLearn', 'Learn voices on its own from my meetings', 'Groups voices that keep coming back and lists them as "Unnamed voice" for you to rename once, in any language. Meet\'s captions help name them when available but are not needed. A learned voice is not used until it has been heard in two meetings. Tell your colleagues, and delete anyone any time.')),
-      h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html#voices', target: '_blank' }, 'Open Voices settings'), h('span', { class: 'hint' }, 'Fine to skip. Later: Settings → Voices. "Forget all voices" there deletes every fingerprint.')),
+      h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html#voices', target: '_blank' }, 'Open Voices settings'), h('span', { class: 'hint' }, 'Fine to skip. Later: Settings → Voices. "Forget all voices" on the Backup and reset page deletes every fingerprint.')),
     ],
   },
   {
@@ -438,7 +447,7 @@ const ALL = [
         p('Setup takes a few commands and one Debrief button each. Open Settings → Minutes and press "Use Ollama on this PC", then "Find my installed models".'),
         h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html#minutes', target: '_blank' }, 'Open Minutes settings'))),
       card('Other meeting apps',
-        p('Recording, transcription, minutes and email work on any web meeting tab. Speaker names, captions and who joined come from Google Meet only. For Zoom (in the browser), Teams, Webex, Whereby, Jitsi, GoTo Meeting, BlueJeans, Chime, Zoho Meeting and Skype for Web, Debrief also glows amber during a call, follows your mute button and stops when the call ends. This uses best-effort generic detection, so "Check page detection" in the popup tells you what it can read. Installed desktop apps (the Zoom or Teams program) cannot be recorded by a browser extension.')),
+        p('Recording, transcription, minutes and email work on any web meeting tab. Speaker names, captions and who joined come from Google Meet only. For Zoom (in the browser), Teams, Webex, Whereby, Jitsi, GoTo Meeting, BlueJeans, Chime, Zoho Meeting and Skype for Web, Debrief also glows amber during a call, follows your mute button and stops when the call ends. This uses best-effort generic detection, so "Check this page" (under "Something not working?") in the popup tells you what it can read. Installed desktop apps (the Zoom or Teams program) cannot be recorded by a browser extension.')),
     ],
   },
   {
@@ -461,7 +470,7 @@ const ALL = [
   {
     id: 'done',
     label: 'All set',
-    title: 'You are ready',
+    get title() { return sttReady(S) ? 'You are ready' : 'One thing left'; },
     lede: 'Here is where things stand. Anything not set can be done later in Settings.',
     nodes: () => {
       const item = (ok, optional, title, sub) => h('li', { class: ok ? 'ok' : '' },
@@ -471,7 +480,7 @@ const ALL = [
       const dictLines = S.dictionary.trim() ? S.dictionary.trim().split('\n').length : 0;
       return [
         h('div', { class: 'card checkcard' }, h('ul', { class: 'checklist', 'aria-label': 'Your setup' },
-          item(tour.keyOk || !!S.geminiKey, false, 'Gemini key', tour.keyOk ? 'Tested and working.' : S.geminiKey ? 'Saved (not tested).' : 'Not added yet: you need this to record.'),
+          item(!!S.geminiKey || sttReady(S), false, 'Gemini key', S.geminiKey ? (tour.keyOk ? 'Tested and working.' : 'Saved (not tested).') : sttReady(S) ? 'Not needed: you use another service.' : 'Not added yet: you need this to record.'),
           item(micOk, true, 'Microphone', micOk ? 'Allowed.' : 'Not allowed yet. Only the other participants are recorded.'),
           item(!!S.myName, true, 'Your name', S.myName || 'Not set.'),
           item(!!dictLines, true, 'Names and terms', dictLines ? `${dictLines} ${dictLines === 1 ? 'entry' : 'entries'}.` : "Empty. Add your team's names later."),
@@ -482,7 +491,7 @@ const ALL = [
           h('div', { class: 'cols' },
             h('div', { class: 'mini' }, h('b', {}, 'Start or stop'), kbd(shortcuts['toggle-recording'] || 'Alt+Shift+M'), ' or the toolbar icon'),
             h('div', { class: 'mini' }, h('b', {}, 'My voice in or out'), kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), ' or the popup switch'),
-            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings tab'),
+            h('div', { class: 'mini' }, h('b', {}, 'Past meetings'), 'Popup → Meetings'),
             h('div', { class: 'mini' }, h('b', {}, 'Change anything'), 'Popup → Settings')),
           h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html', target: '_blank' }, 'Open Settings'))),
         h('div', { class: 'callout' }, p('Next: join an online meeting in Chrome, click the Debrief icon, and press Start recording this tab. You can reopen this tour any time from the popup (Take the tour).')),
@@ -504,8 +513,11 @@ function renderNav() {
   $('stepsNav').replaceChildren(
     ...visibleSteps().map((st, i) => {
       const cur = i === tour.step;
-      const done = tour.visited.includes(i) && !cur && i < tour.step; // steps ahead of you are not done, whatever you visited before
-      const b = h('button', { type: 'button', class: done ? 'isdone' : '', 'aria-current': cur ? 'step' : false, onclick: () => go(i) },
+      // steps ahead of you are not done, whatever you visited before; the key step also needs a service that can record
+      const done = tour.visited.includes(i) && !cur && i < tour.step && (st.id !== 'key' || sttReady(S));
+      // the label is hidden by CSS on every step but the current one, so the button carries its own name
+      const name = `Step ${i + 1}: ${st.label}${st.optional ? ', optional' : ''}${done ? ', done' : ''}`;
+      const b = h('button', { type: 'button', class: done ? 'isdone' : '', 'aria-current': cur ? 'step' : false, 'aria-label': name, title: st.label, onclick: () => go(i) },
         h('span', { class: 'num', 'aria-hidden': 'true' }, done ? '✓' : String(i + 1)),
         h('span', { class: 'nm' }, st.label, done ? h('span', { class: 'vh' }, ' (done)') : null),
         st.optional ? h('span', { class: 'opt' }, 'optional') : null);
@@ -552,6 +564,7 @@ function render() {
   $('back').style.visibility = tour.step === 0 ? 'hidden' : 'visible';
   $('skip').style.display = tour.step < last ? '' : 'none';
   $('next').textContent = tour.step === last ? 'Finish' : 'Next';
+  $('next').classList.toggle('primary', !(st.id === 'ready' && !sttReady(S))); // "Add the key" is the one main button then
   $('skipAll').hidden = tour.step === last; // nothing left to skip on the last step
   document.title = `${st.title} · Debrief`;
 }
@@ -568,6 +581,7 @@ $('skip').onclick = () => go(tour.step + 1);
 $('back').onclick = () => go(tour.step - 1);
 $('skipAll').onclick = async (e) => {
   e.preventDefault();
+  try { await visibleSteps()[tour.step].save?.(); } catch {} // keep what was typed; leaving must still work
   tour.done = true;
   await saveTour();
   window.close();
@@ -578,7 +592,10 @@ $('skipAll').onclick = async (e) => {
   S.shareAutoFlag = S.shareMode === 'auto';
   const saved = (await chrome.storage.local.get('tour')).tour;
   const fresh = new URLSearchParams(location.search).get('restart') === '1';
-  tour = saved && !fresh && !saved.done ? { visited: [], keyOk: false, ...saved } : { step: 0, visited: [], keyOk: !!saved?.keyOk };
+  // a reload resumes, also in the optional steps (which come after "done" was reached)
+  const resume = saved && !fresh && (!saved.done || (saved.more && saved.step < ALL.length - 1));
+  tour = resume ? { visited: [], keyOk: false, ...saved } : { step: 0, visited: [], keyOk: !!saved?.keyOk };
+  if (!S.geminiKey) tour.keyOk = false; // the key was removed since it was tested
   micOk = await navigator.permissions.query({ name: 'microphone' }).then((q) => q.state === 'granted').catch(() => false);
   try {
     for (const c of await chrome.commands.getAll()) if (c.shortcut) shortcuts[c.name] = c.shortcut;
@@ -587,6 +604,10 @@ $('skipAll').onclick = async (e) => {
   if (at >= 0) {
     tour.step = at;
     if (at > 2) tour.more = true;
+  }
+  if (fresh) {
+    history.replaceState(null, '', location.pathname); // so that a later reload is not another restart
+    await saveTour();
   }
   render();
 })();

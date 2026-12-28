@@ -1,5 +1,5 @@
 // The live page: the transcript as it arrives, a summary so far, and questions, while the meeting is still going on.
-// It only looks. Pause and stop stay in the popup and the pill.
+// The bar at the bottom has the same controls as the popup: microphone, pause, stop.
 // Lines come from the background's broadcast AND from re-reading the stored meeting every few seconds, so the page is
 // right even when every broadcast is missed or the service worker restarts.
 import { getSettings, llmReady, getMeeting, getMeetingMeta, getState, fmtTime } from './store.js';
@@ -9,8 +9,9 @@ import { generateWithRetry } from './jobs.js';
 import { parseStructured, renderMinutes } from './structured.js';
 import { renderMd, decorateMinutes } from './md.js';
 import { mountAsk } from './askui.js';
-import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, atBottom, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
+import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
 import { h } from './dom.js';
+import { mountLiveBar } from './livebar.js';
 
 const $ = (id) => document.getElementById(id);
 const BATCH = 150; // rows drawn per step when a long meeting is first opened
@@ -25,6 +26,7 @@ let rec = null; // the background's own answer
 let meta = null;
 let pollTimer = null;
 let finished = false; // the meeting ended and its last read is done
+let removed = false; // the meeting was discarded or deleted: nothing on this page is current any more
 
 // ---- the transcript on screen ----
 const log = $('log');
@@ -46,10 +48,22 @@ function makeRow(row, prev) {
   return el;
 }
 
-// The page is the only scroller: following the transcript means being at the bottom of the window.
+// The page is the only scroller. Following the transcript means keeping the end of the log in view, above the control bar:
+// not the end of the document, which in a narrow window holds the summary and Ask cards under the log.
 const scroller = () => document.scrollingElement || document.documentElement;
+const gap = () => {
+  const bar = document.querySelector('.livebar');
+  const floor = bar && bar.offsetHeight ? bar.getBoundingClientRect().top - 12 : innerHeight - 16;
+  return log.getBoundingClientRect().bottom - floor;
+};
+const topEdge = () => document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+const follow = () => {
+  const g = gap();
+  if (g > 0) scroller().scrollTop += g;
+};
 const toBottom = () => {
-  scroller().scrollTop = scroller().scrollHeight;
+  // down to the newest line, or back up to it from the cards under the log
+  if (gap() > 0 || log.getBoundingClientRect().bottom < topEdge() + 24) scroller().scrollTop += gap();
   following = true;
   $('newLines').classList.add('hidden');
 };
@@ -74,7 +88,7 @@ function pump() {
     for (let i = next; i < end; i++) frag.append(makeRow(store.rows[i], store.rows[i - 1]));
     next = end;
     log.append(frag);
-    if (following) scroller().scrollTop = scroller().scrollHeight;
+    if (following) follow();
     else if (end > 0) $('newLines').classList.remove('hidden');
     if (next < store.rows.length) setTimeout(step, 0);
     else {
@@ -87,6 +101,7 @@ function pump() {
 
 // fresh: [{ index, row }] from LiveStore.add. A line that belongs before what is already drawn is put in its place.
 function show(fresh) {
+  if (removed) return;
   // the last first, so the row each one goes before is already on the page
   for (const { row } of [...fresh].sort((a, b) => store.rows.indexOf(b.row) - store.rows.indexOf(a.row))) {
     const index = store.rows.indexOf(row);
@@ -105,7 +120,7 @@ function show(fresh) {
 }
 
 window.addEventListener('scroll', () => {
-  following = atBottom(scroller());
+  following = gap() <= 48 && log.getBoundingClientRect().bottom > topEdge() + 24;
   if (following) $('newLines').classList.add('hidden');
 });
 $('newLines').onclick = () => {
@@ -122,6 +137,7 @@ function take(m) {
 
 // ---- header: title, state chip ----
 const tickChip = () => {
+  if (removed) return;
   const chip = $('chip');
   const p = state.phase;
   chip.className = `badge ${p === 'recording' ? 'rec' : p === 'paused' ? 'warn' : ''}`;
@@ -130,6 +146,7 @@ const tickChip = () => {
 };
 let shownPhase = '';
 function setState() {
+  if (removed) return;
   state = reduceState({ id, broadcast, rec, meta, prev: state });
   tickChip();
   if (state.phase !== shownPhase) {
@@ -144,6 +161,7 @@ function setState() {
 // Once the meeting is over, "Open minutes" is the next step: it is the primary button, and the summary-so-far button and the
 // note about pieces of text (which is about a running meeting) step back. A summary needs enough words to be worth asking for.
 function syncControls() {
+  if (removed) return;
   const ended = state.phase === 'ended';
   $('sumGo').classList.toggle('primary', !ended);
   for (const x of ['latency', 'latencyHint']) $(x).classList.toggle('hidden', ended || !$(x).textContent);
@@ -158,6 +176,29 @@ function setEmpty(text) {
   if (e) e.textContent = text;
 }
 
+// The meeting is gone: what it said is taken off the screen, and nothing that leads to it stays.
+function gone(text) {
+  removed = true;
+  clearInterval(pollTimer);
+  sumAbort?.abort();
+  const p = h('p', 'lv-empty', text);
+  p.id = 'empty';
+  log.replaceChildren(p);
+  els.clear();
+  next = 0;
+  store = new LiveStore({ myName: settings.myName });
+  $('sumOut').classList.add('hidden');
+  $('sumBody').replaceChildren();
+  try {
+    sessionStorage.removeItem(sumKey());
+  } catch {}
+  $('chipText').textContent = 'Deleted';
+  $('chip').className = 'badge';
+  for (const x of ['chipDot', 'minutesLink', 'newLines', 'latency', 'latencyHint']) $(x).classList.add('hidden');
+  for (const x of [$('sumGo'), ...$('askBox').querySelectorAll('input, button')]) x.disabled = true;
+  $('stateNote').textContent = text;
+}
+
 // ---- talking to the background, which may not be there ----
 const bg = (msg) =>
   Promise.race([chrome.runtime.sendMessage({ target: 'bg', ...msg }).catch(() => null), sleep(2500).then(() => null)]);
@@ -170,12 +211,15 @@ async function liveState() {
 // ---- one look at what is stored ----
 let pulling = false;
 async function pull() {
-  if (!id || pulling) return;
+  if (!id || pulling || removed) return;
   pulling = true;
   try {
-    meta = await getMeetingMeta(id, { counts: ['segments', 'screens'] }).catch(() => null);
+    const had = meta;
+    meta = await getMeetingMeta(id, { counts: ['segments', 'screens'] }).catch(() => undefined);
     if (!meta) {
-      setEmpty('This meeting is not on this computer.');
+      if (had && meta === null) gone('This meeting was deleted.'); // a read that failed (undefined) says nothing about that
+      else if (!had) setEmpty('This meeting is not on this computer.');
+      else meta = had;
       return;
     }
     store.opts.room = !!meta.room;
@@ -208,10 +252,11 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.meetingId !== id || !msg.item) return;
   if (msg.kind === 'segment') show(store.addBroadcast('segment', [msg.item]));
   else if (msg.kind === 'screen') show(store.addBroadcast('screen', [msg.item]));
+  else if (msg.kind === 'state' && msg.item.discarded) gone('This recording was discarded. Nothing was kept.');
   else if (msg.kind === 'state') {
     broadcast = msg.item;
     // the push is newer than the last poll's answer about this recording: it wins until the next poll
-    if (rec && rec.meetingId === id) rec = { ...rec, recording: msg.item.recording !== false, paused: !!msg.item.paused };
+    if (rec && rec.meetingId === id) rec = { ...rec, recording: msg.item.recording !== false, paused: !!msg.item.paused, stopping: !!msg.item.stopping };
     setState();
   }
 });
@@ -325,8 +370,8 @@ async function start() {
     $('chip').classList.add('hidden');
     const e = $('empty');
     e.textContent = 'Nothing is being recorded right now. ';
-    const a = h('a', null, 'Search your meetings');
-    a.href = 'ask.html';
+    const a = h('a', null, 'See your meetings');
+    a.href = 'meetings.html';
     e.append(a, '.');
     for (const x of ['sumGo']) $(x).disabled = true;
     mountAsk($('askBox'), { getMeetings: async () => [], getCtx: () => ({}), placeholder: 'Nothing is being recorded' });
@@ -355,6 +400,7 @@ async function start() {
     suggestions: ['What has been decided so far?', 'What action items have come up?', 'Who said what about the budget?', 'Summarise the last ten minutes'],
   });
 
+  mountLiveBar(id);
   await pull();
   firstLoaded = true;
   armLog();

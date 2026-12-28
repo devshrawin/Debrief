@@ -52,4 +52,14 @@ await test('a short address that only looks like a name is not matched to a stra
   assert.equal(rows[0].present, null);
 });
 
+await test('two invited people whose surnames differ by one letter stay two people', () => {
+  const presence = { 'Ravi Patel': [0, 1800, 9], 'Ravi Patil': [10, 1800, 5] };
+  const named = [{ email: 'ravi.patel@x.com', name: 'Ravi Patel', status: 'invited' }, { email: 'ravi.patil@x.com', name: 'Ravi Patil', status: 'invited' }];
+  for (const inv of [named, named.map(({ name, ...p }) => p)]) {
+    const { rows, uninvited } = matchPeople(inv, presence);
+    assert.deepEqual(rows.map((r) => r.present?.name), ['Ravi Patel', 'Ravi Patil']);
+    assert.equal(uninvited.length, 0);
+  }
+});
+
 console.log(`\n${passed} passed`);

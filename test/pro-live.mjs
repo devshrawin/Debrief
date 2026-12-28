@@ -198,4 +198,15 @@ await test('the poll is over once the meeting has ended; messages from a web pag
   assert.equal(L.fromContentScript(undefined, base), false);
 });
 
+await test('after Stop, while the last pieces are transcribed, the chip does not say Recording', async () => {
+  const L = await import('../src/livelogic.js');
+  const rec = { recording: true, stopping: true, meetingId: 'm1', startedAt: 1000 };
+  for (const s of [L.reduceState({ id: 'm1', rec }), L.reduceState({ id: 'm1', broadcast: { recording: true, stopping: true, startedAt: 1000 } })]) {
+    assert.equal(s.phase, 'finishing');
+    assert.equal(L.chipText(s), 'Finishing transcription…');
+    assert.equal(L.pollOver(s), false);
+  }
+  assert.equal(L.reduceState({ id: 'm1', rec, meta: { endedAt: 5000 } }).phase, 'ended');
+});
+
 console.log(`\n${passed} passed`);

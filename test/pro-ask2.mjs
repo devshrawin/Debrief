@@ -167,4 +167,33 @@ await test('injection: instructions inside a transcript stay inside <excerpts>',
   }
 });
 
+await test('same title on the same day: two sources with their own labels, in whole and ranked mode', () => {
+  const two = [mk('a', 'Standup', 12, ['the budget is five lakh']), mk('b', 'Standup', 12, ['the budget went up to nine lakh'])];
+  two[1].startedAt += 3600e3;
+  for (const fullBudget of [12000, 0]) {
+    const p = A.buildAskPrompt({ question: 'budget', meetings: two, fullBudget });
+    const byId = new Map(p.sources.map((s) => [s.meetingId, s.label]));
+    assert.equal(byId.size, 2, p.mode);
+    assert.notEqual(byId.get('a'), byId.get('b'), p.mode);
+    for (const l of byId.values()) assert.ok(p.user.includes(`[${l}`), `${p.mode}: ${l}`);
+    assert.match(byId.get('a'), /^Standup \(\d\d:\d\d\), 12 Oct 2026/);
+  }
+  const same = A.titlesFor([mk('a', 'S', 12, []), mk('b', 'S', 12, [])]);
+  assert.match(same.get('b'), /^S \(\d\d:\d\d\) #2$/);
+  assert.equal(A.buildAskPrompt({ question: 'budget', meetings: [two[0]] }).sources[0].label, 'Standup, 12 Oct 2026');
+});
+
+await test('brackets and Markdown marks in a title do not reach the labels', () => {
+  const m = mk('a', '[Urgent] *review*', 12, ['the depot link is late']);
+  const p = A.buildAskPrompt({ question: 'depot', meetings: [m] });
+  assert.equal(p.sources[0].label, '(Urgent) review, 12 Oct 2026');
+  assert.ok(p.user.includes('[(Urgent) review, 12 Oct 2026]'));
+  assert.equal(A.chunkMeeting(m)[0].title, '(Urgent) review');
+});
+
+await test('many long meetings never send more than the 24 passages the Ask page promises', () => {
+  const many = Array.from({ length: 12 }, (_, i) => big(`m${i}`, `Meeting ${i}`, i + 1, Array.from({ length: 20 }, (_, j) => `budget depot rollout line ${j}. ${filler(`${i}-${j}`, 100)}.`)));
+  for (const limit of [16, 24]) assert.ok(A.buildAskPrompt({ question: 'budget depot rollout', meetings: many, limit }).sources.length <= 24);
+});
+
 console.log(`\n${passed} passed`);
