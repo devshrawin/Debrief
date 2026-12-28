@@ -4,6 +4,7 @@ import { getSettings, getVoices, listMeetingMetas, getMeeting, getBlockedVoices,
 import { mailReady } from './mailer.js';
 import { summarize, parseLimits } from './usage.js';
 import { checkConfigured, summary as modelSummary } from './models.js';
+import { modelStatus } from './voice/modelstore.js';
 
 const backupCount = (s) => (s.geminiBackups || []).filter(Boolean).length + (s.geminiKey2 && !(s.geminiBackups || []).includes(s.geminiKey2) ? 1 : 0);
 const OK = '✓';
@@ -73,7 +74,7 @@ export async function runCheckup() {
     try {
       const res = await fetch(s.emailWebhook, { redirect: 'follow', signal: AbortSignal.timeout(15000) });
       const j = await res.json();
-      if (j?.ok) add(Number(j.version) >= 8 ? OK : WARN, 'Email relay', `reachable, script version ${j.version}${Number(j.version) >= 8 ? '' : '. Version 8 closes a first-use window: copy the script again from Settings > Email and deploy a new version'}`);
+      if (j?.ok) add(Number(j.version) >= 8 ? OK : WARN, 'Email relay', `reachable, script version ${j.version}${Number(j.version) >= 8 ? '' : '. Version 8 closes a first-use window: copy the script again from Settings > Email and sharing and deploy a new version'}`);
       else add(BAD, 'Email relay', 'answered, but not as the Debrief script (is it set to "Anyone"?)', 'email', 'Fix email');
     } catch (e) {
       add(BAD, 'Email relay', `could not be reached (${e.message}). Check the deployment is set to "Anyone"`, 'email', 'Fix email');
@@ -85,8 +86,12 @@ export async function runCheckup() {
   const blocked = await getBlockedVoices();
   add(OK, 'Voice recognition', `${s.voiceOn ? 'naming is on' : 'naming is off'}, ${s.voiceLearn ? 'learning is on' : 'learning is off'}; ${voices.filter((v) => !v.auto).length} recorded, ${voices.filter((v) => v.auto && v.ready).length} learned and in use, ${voices.filter((v) => v.auto && !v.ready).length} still learning${blocked.length ? `, ${blocked.length} blocked` : ''}`);
   try {
-    const r = await fetch(chrome.runtime.getURL('models/wespeaker_resnet34_lm.onnx'), { method: 'HEAD' });
-    add(r.ok ? OK : BAD, 'Speaker model file', r.ok ? 'present in the extension' : 'missing from the extension folder');
+    // the lite build ships without it: a downloaded copy counts, and none is needed while voices are off
+    const m = await modelStatus({ bundledUrl: chrome.runtime.getURL('models/wespeaker_resnet34_lm.onnx'), downloadUrl: s.voiceModelUrl || undefined });
+    if (m.bundled) add(OK, 'Speaker model file', 'present in the extension');
+    else if (m.cached) add(OK, 'Speaker model file', 'downloaded');
+    else if (s.voiceOn || s.voiceLearn) add(BAD, 'Speaker model file', 'not installed: voices cannot be recognised without it', 'voices', 'Open Voices');
+    else add(OK, 'Speaker model file', 'not installed (only needed for voice recognition)');
   } catch {
     add(BAD, 'Speaker model file', 'could not be read');
   }
@@ -102,7 +107,7 @@ export async function runCheckup() {
       const silent = dbg.find((x) => /^mic: the raw microphone/.test(x));
       add(OK, `Last meeting: ${m.title || m.id}`, `${(m.segments || []).length} transcript pieces, ${(m.errors || []).length} errors, ${Object.keys(m.presence || {}).length} people seen, ${(m.voiceSegs || []).length} voice pieces, ${(m.captions || []).length} caption lines`);
       add(muteLines.length ? OK : WARN, 'Last meeting: the call\'s mute button', muteLines.length ? `${muteLines.length} changes seen; last: ${muteLines.at(-1)}` : 'no mute changes were seen (either you never muted, or the mute button was not found on the page)');
-      if (silent) add(BAD, 'Last meeting: microphone', 'it delivered only silence: check the microphone chosen in Recording and your computer\'s privacy settings', 'recording', 'Open Recording');
+      if (silent) add(BAD, 'Last meeting: microphone', 'it delivered only silence: check the microphone chosen in Chrome and your computer\'s privacy settings', 'recording', 'Open Recording');
       add(m.invited?.length ? OK : WARN, 'Last meeting: calendar invite', m.invited?.length ? `${m.invited.length} invitees found${m.invitedHow ? ` (by ${m.invitedHow})` : ''}` : m.invitedError ? `lookup failed: ${String(m.invitedError).slice(0, 100)}` : m.invitedNotFound ? 'no calendar event matched the Meet link or title' : 'not looked up yet');
     }
   } catch {}

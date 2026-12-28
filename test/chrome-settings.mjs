@@ -354,12 +354,27 @@ try {
   await send('Page.reload', {}, pg.sessionId);
   await sleep(1500);
   await send('Fetch.enable', { patterns: [{ urlPattern: 'https://generativelanguage.googleapis.com/*' }] }, pg.sessionId);
+  let listAsks = 0;
+  let refuse = false;
   listeners.push((m) => {
     if (m.method !== 'Fetch.requestPaused' || m.sessionId !== pg.sessionId) return;
     const body = JSON.stringify({ models: ['gemini-3.5-transcribe', 'gemini-3.9-flash', 'gemini-3.5-flash'].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) });
-    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, pg.sessionId).catch(() => {});
+    if (m.params.request.method === 'GET') listAsks++;
+    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: refuse ? 403 : 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }, pg.sessionId).catch(() => {});
   });
   await tab('start');
+  await click('#checkModels');
+  await sleep(1500);
+  const asked = listAsks;
+  await click('#checkModels');
+  await sleep(1500);
+  check('Check model names asks the provider again each time it is pressed', asked >= 1 && listAsks === asked * 2, `${asked} then ${listAsks}`);
+  refuse = true; // the key is now one the provider refuses
+  await click('#checkModels');
+  await sleep(1500);
+  const refused = await ev(`document.getElementById('modelOut').textContent + ' / ' + document.getElementById('checkupMsg').textContent`);
+  check('a refused key is not answered from the list fetched earlier', /Could not check/.test(refused), refused);
+  refuse = false;
   await click('#checkModels');
   await sleep(1500);
   const mrows = await ev(`[...document.querySelectorAll('#modelOut li')].map((li) => ({ text: li.textContent, use: [...li.querySelectorAll('button')].map((b) => b.textContent) }))`);
@@ -702,6 +717,99 @@ try {
   check('an emptied key is "Not set" on the last step', /Gemini key/.test(last) && /Not added yet/.test(last) && /Not set/.test(last), last);
   await send('Target.closeTarget', { targetId: tp.targetId });
   await fresh({});
+
+  // ---- 8d. the second half of Settings: restore and Appearance, a change saved elsewhere, the accent, search, arrows, narrow ----
+  await fresh({});
+  await tab('minutes');
+  const accent = await ev(`({ v: document.getElementById('orgAccent').value, hex: document.getElementById('orgAccentHex').textContent, off: document.getElementById('save').disabled })`);
+  check('with no accent stored, the colour the minutes use (#334155) is shown and nothing is unsaved', accent.v === '#334155' && accent.hex === '#334155' && accent.off, JSON.stringify(accent));
+  await setVal('#myName', 'Accent Test');
+  await save();
+  check('saving another field stores no accent colour', !(await saved()).orgAccent, JSON.stringify(await saved()));
+  await sleep(3000);
+  await setVal('#orgAccent', '#000000');
+  check('black can be picked: Save is enabled', (await get('#save', 'disabled')) === false);
+  await save();
+  check('and black is stored', (await saved()).orgAccent === '#000000');
+
+  // a field written to storage from elsewhere on the page (a voice rename writes the people directory) is not "unsaved"
+  await fresh({});
+  await tab('general');
+  await setVal('#myName', 'Still Typing');
+  await setVal('#dictionary', 'Acme Metro');
+  await ev(`chrome.storage.local.set({ settings: { dictionary: 'Acme Metro' } })`);
+  await sleep(500);
+  check('a different unsaved field still counts as unsaved', (await get('#save', 'disabled')) === false && /dirty/.test(await get('#savebar', 'className')));
+  await setVal('#myName', '');
+  await sleep(300);
+  check('a field that already shows what was stored is not "unsaved changes"', (await get('#save', 'disabled')) === true && !/dirty/.test(await get('#savebar', 'className')), await get('#savebar', 'className'));
+
+  await tab('speech');
+  const search = async (q) => {
+    await setVal('#settingsSearch', q);
+    await sleep(300);
+    return ev(`[...document.querySelectorAll('.search-hit')].map((e) => ({ seen: e.checkVisibility(), field: e.querySelector('select, input, textarea')?.id }))`);
+  };
+  const g = await search('spoken language');
+  check('search: a setting hidden by the provider choice marks the Service field', g.some((x) => x.field === 'sttProvider') && g.every((x) => x.seen), JSON.stringify(g));
+  await setVal('#settingsSearch', '');
+  await setVal('#sttProvider', 'sarvam');
+  const s3 = await search('spoken language');
+  check('search: with Sarvam chosen it marks Spoken language itself', s3.length >= 1 && s3.every((x) => x.seen && x.field !== 'sttProvider'), JSON.stringify(s3));
+  await setVal('#settingsSearch', '');
+
+  // Appearance: arrows, and a restore repaints the controls
+  await fresh({});
+  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel'])`);
+  await tab('appearance');
+  const stops = () => ev(`['uiTheme', 'uiBackdrop', 'uiSize'].map((id) => [...document.querySelectorAll('#' + id + ' > button')].filter((b) => b.tabIndex === 0).length).join()`);
+  check('Appearance: one Tab stop in each group', (await stops()) === '1,1,1', await stops());
+  for (const [box, k] of [['uiTheme', 'uiTheme'], ['uiBackdrop', 'uiBackdrop'], ['uiSize', 'uiSize']]) {
+    await ev(`document.querySelector('#${box} > button[aria-checked="true"]').focus(); 0`);
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }, pg.sessionId);
+    await sleep(300);
+    const r = await ev(`chrome.storage.local.get('${k}').then((s) => { const b = [...document.querySelectorAll('#${box} > button')]; return { v: s['${k}'], want: b[1].dataset.v, checked: b[1].getAttribute('aria-checked'), focus: document.activeElement === b[1] }; })`);
+    check(`${box}: ArrowRight moves to the next option and applies it`, r.v === r.want && r.checked === 'true' && r.focus, JSON.stringify(r));
+  }
+  check('Appearance: still one Tab stop in each group', (await stops()) === '1,1,1', await stops());
+  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel'])`); // adding to what is here keeps choices already made
+  await sleep(300);
+  await tab('backup');
+  writeFileSync(file, JSON.stringify({ app: 'debrief', version: 1, schema: 3, meetings: [], voices: [], uiPrefs: { uiTheme: 'dark', uiSize: 'larger', uiBackdrop: 'still', uiPanel: false }, settings: { sttBase: 'http://10.0.0.5/v1' } }));
+  const { root: root2 } = await send('DOM.getDocument', {}, pg.sessionId);
+  const n3 = await send('DOM.querySelector', { nodeId: root2.nodeId, selector: '#backupFile' }, pg.sessionId);
+  await send('DOM.setFileInputFiles', { files: [file], nodeId: n3.nodeId }, pg.sessionId);
+  await sleep(700);
+  await ev(`document.querySelector('dialog.dbmodal button[data-value="merge"]').click()`);
+  await sleep(1200);
+  const painted = await ev(`chrome.storage.local.get(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel']).then((s) => ({ s, shown: { uiTheme: document.querySelector('#uiTheme [aria-checked=true]').dataset.v, uiSize: document.querySelector('#uiSize [aria-checked=true]').dataset.v, uiBackdrop: document.querySelector('#uiBackdrop [aria-checked=true]').dataset.v, uiPanel: document.getElementById('uiPanel').checked }, warn: { text: document.getElementById('backupWarnings').textContent, seen: document.getElementById('backupWarnings').checkVisibility() } }))`);
+  check('after a restore the Appearance controls match storage', Object.keys(painted.shown).every((k) => painted.shown[k] === painted.s[k]) && painted.s.uiTheme === 'dark', JSON.stringify(painted));
+  check('a restore says which unsafe address was left out', painted.warn.seen && /not a safe address/.test(painted.warn.text), JSON.stringify(painted.warn));
+  await ev(`chrome.storage.local.set({ uiTheme: 'auto', uiSize: 'auto', uiBackdrop: 'lively', uiPanel: true })`);
+
+  // a narrow window: the Back bar is opaque and the focus is not dropped
+  await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  await ev(`document.getElementById('settingsBack').click(); 0`);
+  await ev(`document.querySelector('#nav [data-tab="voices"]').focus(); document.querySelector('#nav [data-tab="voices"]').click(); 0`);
+  await sleep(300);
+  check('400 px: choosing a page moves the focus to its heading', await ev(`!!document.activeElement.closest('#page-voices') && /^H[12]$/.test(document.activeElement.tagName)`), await ev(`document.activeElement.tagName`));
+  for (const scheme of ['light', 'dark']) {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }, pg.sessionId);
+    await ev(`window.scrollTo(0, 300); 0`);
+    await sleep(300);
+    const bg = await ev(`getComputedStyle(document.getElementById('settingsBack')).backgroundColor`);
+    check(`400 px, ${scheme}: the Back bar is opaque`, /^rgb\(/.test(bg), bg);
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      writeFileSync(path.join(SHOTS, `back-bar-${scheme}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, pg.sessionId)).data, 'base64'));
+    }
+  }
+  await send('Emulation.setEmulatedMedia', { features: [] }, pg.sessionId);
+  await ev(`document.getElementById('settingsBack').click(); 0`);
+  check('400 px: Back returns the focus to the page just left', (await ev(`document.activeElement.dataset.tab`)) === 'voices', await ev(`document.activeElement.tagName`));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  await ev(`document.querySelector('#nav [data-tab="minutes"]').focus(); document.querySelector('#nav [data-tab="minutes"]').click(); 0`);
+  check('1280 px: the focus stays on the clicked entry', (await ev(`document.activeElement.dataset.tab`)) === 'minutes');
 
   // ---- 9. no page scrolls sideways, none logs an error ----
   for (const w of [1280, 900, 420]) {

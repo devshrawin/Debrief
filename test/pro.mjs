@@ -123,6 +123,24 @@ await test('usage: other STT providers record requests and audio minutes', async
   assert.ok(captured[0].audioSec > 1.9);
 });
 
+await test('usage: screen notes are priced like the minutes model, and a model on this computer is free', async () => {
+  const U = await import('../src/usage.js');
+  assert.deepEqual(U.paidCost({ provider: 'gemini', kind: 'vision', tin: 1e6, tout: 0 }), { usd: 0.3, assumed: true });
+  const { generate } = await import('../src/llm.js');
+  const { transcribe } = await import('../src/stt.js');
+  responder = () => new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  for (const [oaBase, want] of [['http://localhost:11434/v1', 'local'], ['https://api.openai.com/v1', 'openai']]) {
+    captured.length = 0;
+    await generate({ settings: { ...DEFAULTS, llmProvider: 'openai', oaBase, oaModel: 'm' }, system: 's', user: 'u', onText: () => {} });
+    assert.equal(captured[0].provider, want, oaBase);
+  }
+  assert.equal(U.paidCost({ provider: 'local', kind: 'llm', tin: 1e6, tout: 1e6 }).usd, 0);
+  responder = () => Response.json({ text: 'x' });
+  captured.length = 0;
+  await transcribe(wav, { ...DEFAULTS, sttProvider: 'openai', sttBase: 'http://127.0.0.1:8000/v1', sttModel: 'whisper' });
+  assert.equal(captured[0].provider, 'local');
+});
+
 await test('usage: costs are shown in rupees with Indian digit grouping, and the quota reset is shown in Indian time', async () => {
   const U = await import('../src/usage.js');
   assert.equal(U.rupees(1, 88), '\u20B988.00');

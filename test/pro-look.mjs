@@ -55,7 +55,7 @@ await test('the call glow ends when the tab leaves the call page, not on a chang
   await update({ url: other }, other);
   assert.ok(await glowing(), 'another call');
   await update({ url: 'https://news.example.com/' }, 'https://news.example.com/');
-  assert.equal(state.badge[5], '');
+  assert.ok(!state.badge[5]);
   assert.equal(await glowing(), false, 'no more icon changes');
   // a glow the page itself reported (another meeting app)
   await send({ type: 'in-call', on: true }, { id: 'testid', tab: { id: 5, url: 'https://app.zoom.us/wc/1' }, url: 'https://app.zoom.us/wc/1' });

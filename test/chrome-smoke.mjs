@@ -418,13 +418,17 @@ try {
     document.getElementById('voiceForget').click();
     await press('Forget all voices');
     const after = await chrome.storage.local.get(['voices', 'meeting:vtest']);
+    // said on the page where the button is, and the "never learn again" row is up to date
+    document.querySelector('#nav [data-tab="backup"]').click();
+    const said = document.getElementById('voiceForgetMsg');
+    out.saidThere = said.checkVisibility() && said.textContent.startsWith('All voices forgotten') && document.getElementById('voiceBlockedRow').hidden;
     out.forgot = after.voices === undefined && after['meeting:vtest'].voiceSegs === undefined;
     out.listEmpty = document.querySelectorAll('#voiceList .voice-row').length === 0;
     await chrome.storage.local.remove(['meeting:vtest']);
     await chrome.storage.local.set({ meetingIds: [] });
     return out;
   })()`);
-  check('voices page: list, enrolment prompts in both languages, privacy text, name required, forget-all wipes voices and meeting fingerprints', vui.page && vui.rows.length === 2 && /Amal Raj/.test(vui.rows[0]) && /Malayalam/.test(vui.rows[1]) && vui.toggle && vui.privacy && vui.promptEn && vui.promptMl && vui.emptyHidden && vui.needName && vui.autoRow && vui.autoDeleted && vui.playShown && vui.sampleGone && vui.imported && vui.refused && vui.forgot && vui.listEmpty, JSON.stringify(vui));
+  check('voices page: list, enrolment prompts in both languages, privacy text, name required, forget-all wipes voices and meeting fingerprints', vui.page && vui.rows.length === 2 && /Amal Raj/.test(vui.rows[0]) && /Malayalam/.test(vui.rows[1]) && vui.toggle && vui.privacy && vui.promptEn && vui.promptMl && vui.emptyHidden && vui.needName && vui.autoRow && vui.autoDeleted && vui.playShown && vui.sampleGone && vui.imported && vui.refused && vui.forgot && vui.saidThere && vui.listEmpty, JSON.stringify(vui));
 
   const popupWarn = await popup.evaluate(`(async () => { await new Promise((r) => setTimeout(r, 300)); location.reload(); })()`);
   await sleep(1500);

@@ -23,7 +23,7 @@ What it does
 Your data
 - Your own API keys stay in your browser. Debrief has no server of its own.
 - Audio is sent only to the transcription service you pick.
-- Optional voice samples are off by default and deleted when you name, delete or forget a voice.
+- Voice recognition is off by default. When you use it, one short clip per voice is kept on your computer, and deleted when you delete, merge or forget the voice, or never made if you switch samples off.
 
 The icon tells you what is going on: an amber ring around the mark when a call is on and Debrief is idle, a red REC badge while recording, and a dark "!" badge when something needs attention (a rejected key, a quota hit, a silent microphone).
 

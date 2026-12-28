@@ -12,6 +12,7 @@ import { cleanTranscript, cleanTerms, latinShare, looksTransliterated, keepsOthe
 import { isLoopNoise, cutLoops } from './noise.js';
 import { errorDetail, DEFAULTS } from './store.js';
 import { record } from './usage.js';
+import { isLocalBase } from './local.js';
 import { parseDictionary, hintTerms } from './dictionary.js';
 import { chosenLanguages, languagesOf, languageHint, geminiCodes, singleLanguage, joinNames, SARVAM_CODES } from './languages.js';
 import { bytesToBase64 } from './dom.js';
@@ -294,11 +295,13 @@ function tidyUtterances(list, text, dur, terms) {
 export async function transcribeDetailed(wav, settings, { signal } = {}) {
   const fn = PROVIDERS[settings.sttProvider];
   if (!fn) throw new Error(`Unknown STT provider ${settings.sttProvider}`);
+  // a server on this computer costs nothing, and the Usage page must know it
+  const usageName = settings.sttProvider === 'openai' && isLocalBase(settings.sttBase) ? 'local' : settings.sttProvider;
   let delay = 1500;
   for (let attempt = 0; ; attempt++) {
     try {
       const got = await fn(wav, settings.sttProvider === 'gemini' ? { ...settings, _attempts: { left: GEMINI_REQUESTS_PER_TRY } } : settings);
-      if (settings.sttProvider !== 'gemini') record({ provider: settings.sttProvider, model: sttModelName(settings), kind: 'stt', req: 1, audioSec: audioSeconds(wav) });
+      if (settings.sttProvider !== 'gemini') record({ provider: usageName, model: sttModelName(settings), kind: 'stt', req: 1, audioSec: audioSeconds(wav) });
       const raw = typeof got === 'string' ? got : got?.text;
       let text = stripTimestamps(raw).trim();
       if (isLoopNoise(text)) {
@@ -307,7 +310,7 @@ export async function transcribeDetailed(wav, settings, { signal } = {}) {
       }
       return { text, utterances: typeof got === 'string' ? null : tidyUtterances(got?.utterances, text, audioSeconds(wav), sttTerms(settings)) };
     } catch (e) {
-      if (settings.sttProvider !== 'gemini') record({ provider: settings.sttProvider, model: sttModelName(settings), kind: 'stt', req: 1, fail: true, rl: e.status === 429 });
+      if (settings.sttProvider !== 'gemini') record({ provider: usageName, model: sttModelName(settings), kind: 'stt', req: 1, fail: true, rl: e.status === 429 });
       // A cancelled request (AbortError) or a used-up request budget is final. Other errors that are not an HTTP answer (the
       // network dropped) are tried again, an HTTP answer only when it is a rate limit or a server fault.
       const retryable = !signal?.aborted && e?.name !== 'AbortError' && !e?.noRetry && (!(e instanceof SttError) || e.status === 429 || e.status >= 500);

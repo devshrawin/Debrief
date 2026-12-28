@@ -26,6 +26,7 @@ import { gapLabel, gapMinutes } from './coverage.js';
 import { wordDocHtml, parseAddresses, recipientsFor, inviteeEmails } from './mailer.js';
 import { initExtras, afterMinutes, decorateRow, transcriptRendered, paintScreenRow, paintKeepHint, paintCarried, extraWarnings, transcriptFile, exportJson } from './momextras.js';
 import { withScreenRows } from './actionslogic.js';
+import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
 // the meeting's start is the year-less due dates' reference ("5 Dec" on a meeting held in Nov 2025 is 5 Dec 2025)
@@ -372,6 +373,7 @@ async function chooseFormat(v, regenerate) {
   }
 }
 for (const b of $('fmtSwitch').querySelectorAll('button')) b.onclick = () => chooseFormat(b.dataset.v, true);
+radioKeys($('fmtSwitch'));
 $('typeSel').onchange = async (e) => {
   const v = e.target.value;
   const rewrite = willRewrite();
@@ -1110,6 +1112,7 @@ function showEditTab(tab) {
   for (const b of $('edTabs').querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.v === tab));
 }
 for (const b of $('edTabs').querySelectorAll('button')) b.onclick = () => showEditTab(b.dataset.v);
+radioKeys($('edTabs'));
 $('edUndo').onclick = () => {
   editor?.undo();
   afterEdit();

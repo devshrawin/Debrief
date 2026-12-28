@@ -5,6 +5,7 @@ import { listMeetingMetas, getState, getSettings, sttReady, llmReady, deleteMeet
 import { meetingStatus, matchesMeeting, groupMeetings, openCount } from './meetingslogic.js';
 import { make } from './dom.js';
 import { fmtClock } from './datefmt.js';
+import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { all: [], rec: {}, filter: 'all', armed: null };
@@ -128,6 +129,7 @@ $('q').oninput = () => {
 };
 $('q').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && $('q').value.trim() && !$('list').querySelector('.mt-row') && state.all.length) location.href = $('askRow').href; };
 for (const b of $('filters').querySelectorAll('button')) b.onclick = () => { state.filter = b.dataset.f; render(); };
+radioKeys($('filters'));
 
 let allTimer = null;
 $('clearAll').onclick = async () => {

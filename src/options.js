@@ -16,8 +16,10 @@ import { mountBackupKeys } from './backupkeys.js';
 import { mountMeetingTypes } from './typesui.js';
 import { normalizeTypes } from './meetingtypes.js';
 import { NUMERIC, DEPENDENTS, clampNum, backupFileName, formatMB, plural, describeBackup, webhookTestBody, originPattern, guardCannotTell, modelFieldFor, MAX_BACKUP_BYTES } from './settingslogic.js';
+import { radioKeys, arrowKeys } from './radiokeys.js';
 import { validWebhook } from './webhook.js';
-import { checkConfigured, summary as modelSummary } from './models.js';
+import { GENERIC_ACCENT } from './orgtemplate.js';
+import { checkConfigured, clearListCache, summary as modelSummary } from './models.js';
 import { exportAll, importAll, previewImport } from './backup.js';
 import { totalKept, deleteAudio, purgeOld } from './audiokeep.js';
 
@@ -158,7 +160,8 @@ for (const sel of document.querySelectorAll('select[data-models]')) {
 }
 function setValue(f, v) {
   if ((f.dataset.models || f.id === 'anthropicModel') && v) modelOption(f, String(v));
-  f.value = v;
+  // a colour input shows #000000 for '': show what the minutes really use when none is set (GENERIC_ACCENT)
+  f.value = f.type === 'color' && !v ? GENERIC_ACCENT : v;
   if (f.dataset.models) f._prev = f.value;
 }
 
@@ -246,18 +249,6 @@ const MODE_NOTE = {
   thorough: 'Finds every item first, writes the minutes, then checks that nothing was missed.',
   quick: 'One pass over the transcript. Lighter on a free quota; may miss small items in long meetings.',
 };
-function arrowKeys(buttons, pick) {
-  buttons.forEach((b, i) => {
-    b.addEventListener('keydown', (e) => {
-      const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-      if (!d) return;
-      e.preventDefault();
-      const next = buttons[(i + d + buttons.length) % buttons.length];
-      next.focus();
-      pick(next);
-    });
-  });
-}
 function initSegs() {
   document.querySelectorAll('[data-seg-for]').forEach((box) => {
     const sel = $(box.dataset.segFor);
@@ -275,7 +266,7 @@ function initSegs() {
       sel.dispatchEvent(new Event('change', { bubbles: true }));
     };
     btns.forEach((b) => (b.onclick = () => pick(b)));
-    arrowKeys(btns, pick);
+    radioKeys(box);
     sel.addEventListener('change', sync);
     box._sync = sync;
     sync();
@@ -298,7 +289,14 @@ function showTab(name) {
   });
   // a narrow window shows the list of pages first, then one page with a Back link
   const shell = document.querySelector('.settings');
+  const from = document.activeElement;
   if (shell) shell.dataset.view = 'page';
+  // the list of pages has just gone (narrow window): the focus would fall to <body>, so hand it to the page's heading
+  if (from?.closest('#nav') && !from.checkVisibility()) {
+    const h = document.querySelector(`#page-${name} h1, #page-${name} h2`);
+    h?.setAttribute('tabindex', '-1');
+    h?.focus({ preventScroll: true });
+  }
   if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   window.scrollTo(0, 0);
 }
@@ -306,6 +304,7 @@ document.querySelectorAll('#nav [data-tab], .setup-card[data-tab]').forEach((b) 
 $('settingsBack')?.addEventListener('click', (e) => {
   e.preventDefault();
   document.querySelector('.settings').dataset.view = 'home';
+  document.querySelector('#nav [data-tab][aria-current=page]')?.focus(); // back where you came from
   history.replaceState(null, '', location.pathname);
   window.scrollTo(0, 0);
 });
@@ -347,8 +346,11 @@ function runSearch(jump) {
   for (const el of page?.querySelectorAll(SEARCH_UNIT) || []) {
     if (!norm(`${el.textContent} ${el.dataset.keywords || ''}`).includes(q)) continue;
     if ([...el.querySelectorAll(SEARCH_UNIT)].some((c) => norm(`${c.textContent} ${c.dataset.keywords || ''}`).includes(q))) continue;
-    el.classList.add('search-hit');
-    marked.push(el);
+    // a setting of the provider that is not chosen is hidden: mark the choice that shows it instead
+    const target = el.closest('[data-stt].hidden') ? $('sttProvider').closest('.fld') : el.closest('[data-llm].hidden') ? $('llmProvider').closest('.fld') : el;
+    if (marked.includes(target) || !target.checkVisibility()) continue;
+    target.classList.add('search-hit');
+    marked.push(target);
   }
   marked[0]?.scrollIntoView({ block: 'center', behavior: 'auto' });
 }
@@ -368,17 +370,22 @@ $('settingsSearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter')
     paintBackdrop(b.dataset.v);
     store.set({ uiBackdrop: b.dataset.v }); // read by src/backdrop.js on every page
   }));
-  store.get(['uiTheme', 'uiPanel', 'uiSize', 'uiBackdrop']).then((r) => {
+  const paintAppearance = () => store.get(['uiTheme', 'uiPanel', 'uiSize', 'uiBackdrop']).then((r) => {
     paintBackdrop(r.uiBackdrop || 'lively');
     paintTheme(r.uiTheme || 'auto');
     paintSize(r.uiSize || 'auto');
     if ($('uiPanel')) $('uiPanel').checked = r.uiPanel !== false;
+  });
+  paintAppearance();
+  chrome.storage.onChanged.addListener((c, area) => { // a restore, or another tab
+    if (area === 'local' && (c.uiTheme || c.uiSize || c.uiBackdrop || c.uiPanel)) paintAppearance();
   });
   document.querySelectorAll('#uiTheme > button').forEach((b) => b.addEventListener('click', () => {
     paintTheme(b.dataset.v);
     store.set({ uiTheme: b.dataset.v });
   }));
   $('uiPanel')?.addEventListener('change', (e) => store.set({ uiPanel: e.target.checked }));
+  for (const id of ['uiTheme', 'uiSize', 'uiBackdrop']) radioKeys($(id));
 }
 document.querySelectorAll('[data-go]').forEach((a) => (a.onclick = () => showTab(a.dataset.go)));
 
@@ -418,7 +425,7 @@ chrome.storage.onChanged.addListener((c) => {
 // ---- usage page ----
 let usageDays = 1;
 const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
-const KIND = { stt: 'Speech to text', llm: 'Minutes' };
+const KIND = { stt: 'Speech to text', llm: 'Minutes', vision: 'Shared screen' };
 const RANGE = { 1: 'today', 7: 'in the last 7 days', 30: 'in the last 30 days' };
 
 async function renderUsage() {
@@ -1028,6 +1035,8 @@ $('checkModels').onclick = async () => {
   try {
     const s = { ...(await getSettings()), ...read() };
     await requestOrigins(s); // a custom server needs the same permission as when you save
+    clearListCache(); // pressing the button asks again: the key may have changed since the list was fetched
+    await chrome.storage.local.remove('modelLists');
     const findings = await checkConfigured(s);
     renderModelFindings(findings);
     const missing = findings.filter((f) => f.state === 'missing').length;
@@ -1203,8 +1212,9 @@ $('backupFile').onchange = async (e) => {
       if (r.routingApplied.includes('webhookUrl')) hookAskPending = true;
     }
     backupMsg('backupRestoreMsg', `Restored: ${bits.join(', ')}.${tail}`, kind);
-    $('backupWarnings').replaceChildren(...r.warnings.slice(0, 8).map((w) => el('li', { textContent: w })));
-    $('backupWarnings').hidden = !r.warnings.length;
+    const warnings = [...new Set([...preview.warnings, ...r.warnings])].slice(0, 8); // what was left out before asking, too
+    $('backupWarnings').replaceChildren(...warnings.map((w) => el('li', { textContent: w })));
+    $('backupWarnings').hidden = !warnings.length;
     const fresh = await getSettings();
     applyValues(fresh);
     loaded = read();
@@ -1301,7 +1311,12 @@ chrome.storage.onChanged.addListener(async (changes) => {
   const fresh = await getSettings();
   for (const k of FIELDS) {
     const f = $(k);
-    if (!f || !same(read()[k], loaded[k])) continue; // the user is editing this one
+    if (!f) continue;
+    if (!same(read()[k], loaded[k])) {
+      // the user is editing this one; but a field that already shows what was just stored is saved, not unsaved
+      if (!SECRETS.includes(k) && (f.type === 'checkbox' ? f.checked === !!fresh[k] : f.value === String(fresh[k] ?? ''))) loaded[k] = read()[k];
+      continue;
+    }
     if (SECRETS.includes(k)) {
       stored[k] = fresh[k] || '';
       renderSecret(k);
@@ -1313,7 +1328,7 @@ chrome.storage.onChanged.addListener(async (changes) => {
       if (f.value !== was && (k === 'peopleDirectory' || k === 'shareList')) f.dispatchEvent(new Event(k === 'shareList' ? 'rec-refresh' : 'dir-refresh'));
     }
     // what the field now reads as, not the stored value: a number field reads "10" for a stored 10, a colour field reads
-    // "#000000" for none. Comparing with the stored form would leave the page "changed" right after every save.
+    // the default accent for none. Comparing with the stored form would leave the page "changed" right after every save.
     loaded[k] = SECRETS.includes(k) ? fresh[k] : read()[k];
   }
   // the lists with no field of their own. Redrawn only when not edited here and really different (typing focus is kept);

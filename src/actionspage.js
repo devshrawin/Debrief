@@ -5,6 +5,7 @@ import { openActionsAcrossMeetings, setActionDone } from './jobs.js';
 import { listMeetingMetas, getSettings } from './store.js';
 import * as L from './actionslogic.js';
 import { fmtDay, fmtDue } from './datefmt.js';
+import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -201,6 +202,7 @@ for (const b of $('modes').querySelectorAll('button')) {
     render();
   };
 }
+radioKeys($('modes'));
 $('q').oninput = () => {
   state.q = $('q').value;
   render(undefined, { counts: false });
