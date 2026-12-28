@@ -292,7 +292,7 @@ function showTab(name) {
   const from = document.activeElement;
   if (shell) shell.dataset.view = 'page';
   // the list of pages has just gone (narrow window): the focus would fall to <body>, so hand it to the page's heading
-  if (from?.closest('#nav') && !from.checkVisibility()) {
+  if (from?.closest('.settings-rail') && !from.checkVisibility()) {
     const h = document.querySelector(`#page-${name} h1, #page-${name} h2`);
     h?.setAttribute('tabindex', '-1');
     h?.focus({ preventScroll: true });
@@ -304,9 +304,9 @@ document.querySelectorAll('#nav [data-tab], .setup-card[data-tab]').forEach((b) 
 $('settingsBack')?.addEventListener('click', (e) => {
   e.preventDefault();
   document.querySelector('.settings').dataset.view = 'home';
-  document.querySelector('#nav [data-tab][aria-current=page]')?.focus(); // back where you came from
   history.replaceState(null, '', location.pathname);
   window.scrollTo(0, 0);
+  document.querySelector('#nav [data-tab][aria-current=page]')?.focus(); // back where you came from, scrolled into view
 });
 // search: hides the pages (and groups) with no match, jumps to the first page that has one, marks the matching settings and says
 // when nothing matches. Besides the visible text it reads data-keywords (aliases such as 'consent' or 'auto-stop'), on cards and rows.
@@ -619,6 +619,11 @@ async function save() {
   // the two lists are drawn from what was saved: a new key turns into dots, and a meeting type keeps its id when renamed
   if (same(backupKeys.value(), vals.geminiBackups)) backupKeys.set(vals.geminiBackups);
   if (same(meetingTypes.value(), vals.meetingTypes)) meetingTypes.set(vals.meetingTypes);
+  // the tour calls a key "working" only once it has tested it; a different one saved here has not been
+  if (vals.geminiKey !== stored.geminiKey) {
+    const { tour } = await chrome.storage.local.get('tour');
+    if (tour?.keyOk) await chrome.storage.local.set({ tour: { ...tour, keyOk: false } });
+  }
   for (const k of SECRETS) if ($(k)) stored[k] = vals[k];
   removed.clear();
   editing.clear();

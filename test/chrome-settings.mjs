@@ -325,6 +325,17 @@ try {
       rd.boxes.some((b) => b.name === `Speech-to-text server address: https://api.groq.com/openai/v1 → ${evilBase}`) && rd.boxes.some((b) => /^Notice posted in the meeting chat: .* → Join https:\/\/evil\.example now$/.test(b.name)) && !rd.text.includes('TOKEN'),
     JSON.stringify(rd)
   );
+  // the words beside each tick box can be seen, not only read from the page: this is what the person agrees to
+  for (const w of [1280, 420]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+    await sleep(350);
+    const seen = await ev(`(() => { const d = document.querySelector('dialog.dbmodal'); const r = (e) => e.getBoundingClientRect(); const box = r(d); const t = r(d.querySelector('label span')); return { inputs: [...d.querySelectorAll('label input')].map((e) => Math.round(r(e).width)), spans: [...d.querySelectorAll('label span')].map((e) => [Math.round(r(e).width), Math.round(r(e).height)]), inside: t.left >= box.left && t.right <= box.right && t.top >= box.top && t.bottom <= box.bottom }; })()`);
+    check(`restore at ${w} px: every tick box is small and the words beside it can be read`, seen.inputs.length > 0 && seen.inputs.every((x) => x <= 24) && seen.spans.every(([sw, sh]) => sw >= 200 && sh < 100) && seen.inside, JSON.stringify(seen));
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  // the dialogs of src/modal.js keep a full-width text box
+  const field = await ev(`(() => { const d = Object.assign(document.createElement('dialog'), { className: 'dbmodal' }); const i = document.createElement('input'); d.append(i); document.body.append(d); d.showModal(); const out = { input: i.getBoundingClientRect().width, inner: d.clientWidth - 48 }; d.close(); d.remove(); return out; })()`);
+  check('a dialog text field is still full width', Math.abs(field.input - field.inner) < 2, JSON.stringify(field));
   if (SHOTS) {
     mkdirSync(SHOTS, { recursive: true });
     for (const [scheme, w] of [['light', 1280], ['dark', 1280], ['light', 420], ['dark', 420]]) {
@@ -718,6 +729,28 @@ try {
   await send('Target.closeTarget', { targetId: tp.targetId });
   await fresh({});
 
+  // a key replaced in Settings has not been tested: the tour must not keep calling it working
+  const lastRow = async () => {
+    const t = await openPage(`chrome-extension://${id}/welcome.html?restart=1#done`); // the last step
+    const row = await t.ev(`document.querySelector('.checkcard li').textContent`);
+    await send('Target.closeTarget', { targetId: t.targetId });
+    await send('Target.activateTarget', { targetId: pg.targetId });
+    return row;
+  };
+  const tourKeyOk = () => ev(`chrome.storage.local.get('tour').then((r) => r.tour?.keyOk)`);
+  await fresh({ geminiKey: 'A' }, { tour: { step: 0, visited: [], keyOk: true } });
+  await tab('general');
+  await setVal('#myName', 'Another Setting');
+  await save();
+  check('saving another setting leaves the tested key marked as working', (await tourKeyOk()) === true);
+  await tab('start');
+  await setVal('#geminiKey', 'B');
+  await save();
+  check('a key replaced in Settings is no longer marked as working', (await saved()).geminiKey === 'B' && (await tourKeyOk()) === false);
+  const stale = await lastRow();
+  check('and the tour says it was saved, not tested', /Saved \(not tested\)\./.test(stale), stale);
+  await fresh({});
+
   // ---- 8d. the second half of Settings: restore and Appearance, a change saved elsewhere, the accent, search, arrows, narrow ----
   await fresh({});
   await tab('minutes');
@@ -810,6 +843,39 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
   await ev(`document.querySelector('#nav [data-tab="minutes"]').focus(); document.querySelector('#nav [data-tab="minutes"]').click(); 0`);
   check('1280 px: the focus stays on the clicked entry', (await ev(`document.activeElement.dataset.tab`)) === 'minutes');
+
+  // a narrow window: every way of opening a page hands on the focus, and Back leaves the focused entry in sight
+  await send('Emulation.setDeviceMetricsOverride', { width: 420, height: 700, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  const focused = () => ev(`(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); return { tag: a.tagName, id: a.id, tab: a.dataset.tab, page: a.closest('.page')?.dataset.page, inside: r.top >= 0 && r.bottom <= innerHeight }; })()`);
+  const back420 = () => ev(`document.getElementById('settingsBack').click(); 0`);
+  const enter = async () => {
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }, pg.sessionId);
+    await sleep(300);
+  };
+  await back420();
+  await ev(`document.getElementById('settingsSearch').focus()`);
+  await setVal('#settingsSearch', 'webhook');
+  await enter();
+  let at = await focused();
+  check('420 px: Enter in the search moves the focus to the opened page\'s heading', at.page === 'integrations' && /^H[12]$/.test(at.tag), JSON.stringify(at));
+  await setVal('#settingsSearch', '');
+  await back420();
+  await ev(`document.querySelector('.setup-card').focus(); document.querySelector('.setup-card').click(); 0`);
+  await sleep(300);
+  at = await focused();
+  check('420 px: the Setup card moves the focus to the Get started heading', at.page === 'start' && /^H[12]$/.test(at.tag), JSON.stringify(at));
+  await back420();
+  await tab('backup');
+  await back420();
+  await sleep(300);
+  at = await focused();
+  check('420 px: Back focuses the entry just left, inside the window', at.tab === 'backup' && at.inside, JSON.stringify(at));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, pg.sessionId);
+  await ev(`document.getElementById('settingsSearch').focus()`);
+  await setVal('#settingsSearch', 'webhook');
+  await enter();
+  check('1280 px: the focus stays in the search box after Enter', (await focused()).id === 'settingsSearch');
+  await setVal('#settingsSearch', '');
 
   // ---- 9. no page scrolls sideways, none logs an error ----
   for (const w of [1280, 900, 420]) {
