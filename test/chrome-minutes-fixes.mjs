@@ -76,7 +76,7 @@ const PRELUDE = `window.__relay = []; window.__skip = [];
     if (!String(url).startsWith('https://script.google.com/')) return realFetch(url, opts);
     const body = JSON.parse(opts.body); window.__relay.push(body);
     const ok = (l) => String(l || '').split(',').filter((a) => a && !window.__skip.includes(a));
-    return new Response(JSON.stringify({ ok: true, to: ok(body.to).join(','), cc: ok(body.cc), bcc: ok(body.bcc), skipped: window.__skip }), { status: 200 });
+    return new Response(JSON.stringify({ ok: true, to: ok(body.to).join(',') || 'me@acme.com', cc: ok(body.cc), bcc: ok(body.bcc), skipped: window.__skip }), { status: 200 });
   };`;
 let current = null;
 async function openPage(url) {
@@ -192,11 +192,23 @@ try {
     await p.reload();
     const v = await p.evaluate(`document.getElementById('notes').value`);
     check('notes are saved without pressing Write, and are there after a reload', (await stored('note')).notes === 'Project Falcon' && v === 'Project Falcon', v);
+    await p.evaluate(`document.getElementById('tabSp').click(); document.getElementById('notesBox').open = true; const n2 = document.getElementById('notes'); n2.focus(); n2.select();`);
+    await p.s('Input.insertText', { text: 'LASTWORDS' });
+    await sleep(100);
+    await p.reload();
+    const last = await p.evaluate(`document.getElementById('notes').value`);
+    check('the last words survive a reload within half a second', (await stored('note')).notes === 'LASTWORDS' && last === 'LASTWORDS', last);
+    // nothing typed: neither loading nor leaving writes
+    await opts.evaluate(`window.__writes = 0; window.__count = (c) => c['meeting:note'] && window.__writes++; chrome.storage.onChanged.addListener(window.__count);`);
+    await p.reload();
+    await sleep(800);
+    const writes = await opts.evaluate(`chrome.storage.onChanged.removeListener(window.__count), window.__writes`);
+    check('loading and leaving the page without typing writes nothing', writes === 0, `writes=${writes}`);
   }
 
   // ---- while a rewrite runs; sharing ----
   {
-    const p = await page(meeting('share', { mom: '# Old minutes', decided: true }));
+    let p = await page(meeting('share', { mom: '# Old minutes', decided: true }));
     modelDelay = 4000;
     await p.evaluate(`document.getElementById('shareBox').open = true; document.getElementById('shareTo').value = 'a@example.com'; document.getElementById('gen').click()`);
     await p.waitFor(`!document.getElementById('abort').classList.contains('hidden')`);
@@ -215,9 +227,38 @@ try {
     await p.reload();
     const say = await p.evaluate(`document.getElementById('shareStatus').textContent`);
     check('a share that reached nobody still says so after a reload, and is not "Shared"', /Not allowed by your script/.test(say) && !(await stored('share')).sharedAt, say);
+    const pl = await openPage(`chrome-extension://${id}/meetings.html`);
+    await pl.waitFor(`/Meeting share/.test(document.body.innerText)`);
+    const list = await pl.evaluate(`document.body.innerText`);
+    check('and the Meetings page does not show it as "Shared"', /Meeting share/.test(list) && !/\bShared\b/.test(list), list.slice(0, 300));
+    p = await openPage(`chrome-extension://${id}/mom.html?id=share`);
+    await p.evaluate(`document.getElementById('shareBox').open = true; document.getElementById('shareTo').value = 'a@example.com, notanemail'; document.getElementById('shareSend').click()`);
     await p.evaluate(`document.getElementById('shareTo').value = 'Bob <bob@example.com>; c@example.com'; document.getElementById('shareSend').click()`);
     await p.waitFor(`__relay.length === 1`);
     check('"Name <address>" entries are sent to', (await p.evaluate('__relay[0].to')) === 'bob@example.com,c@example.com' && !!(await p.waitFor(`/Shared with bob/.test(document.getElementById('shareStatus').textContent)`)));
+    await p.evaluate(`__relay.length = 0; document.getElementById('shareTo').value = 'Doe, John <john@acme.com>; "Roe, Jane" <jane@acme.com>, Poe, Ann <ann@acme.com>; c@example.com'; document.getElementById('shareSend').click()`);
+    const sure = await p.waitFor(`document.querySelector('dialog[open] h2')?.textContent`, 3000);
+    if (sure) await p.evaluate(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Send').click()`);
+    await p.waitFor(`__relay.length === 1`, 4000);
+    const sentTo = await p.evaluate(`__relay[0]?.to || document.getElementById('shareStatus').textContent`);
+    check('"Surname, First <address>" pasted from a mail program is sent to', sentTo === 'john@acme.com,jane@acme.com,ann@acme.com,c@example.com', sentTo);
+
+    // held-back addresses that the script then refuses
+    p = await page(meeting('held', { mom: '# M', decided: true, shareHeld: ['a@example.com', 'z@example.com'] }));
+    const share = `document.getElementById('shareHeldNow').click(); document.getElementById('shareSend').click(); (async () => { for (let i = 0; i < 30; i++) { const b = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent === 'Send'); if (b) return b.click(); await new Promise((r) => setTimeout(r, 100)); } })()`;
+    const said = `document.getElementById('shareStatus').textContent`;
+    await p.evaluate(`__skip = ['z@example.com']; ${share}`);
+    await p.waitFor(`__relay.length === 1 && !document.getElementById('shareSend').hasAttribute('aria-disabled')`);
+    const now = await p.evaluate(said);
+    check('a refused held address says why right after Share', /Not allowed by your script: z@example\.com/.test(now), now);
+    await p.reload();
+    const later = await p.evaluate(said);
+    check('and after a reload, and stays held', /Not allowed by your script: z@example\.com/.test(later) && JSON.stringify((await stored('held')).shareHeld) === '["z@example.com"]', later);
+    await p.evaluate(share);
+    await p.waitFor(`/Shared with z@/.test(${said})`);
+    const done = await p.evaluate(said);
+    check('once the script allows it, nothing stays held', done === 'Shared with z@example.com ✓' && !(await stored('held')).shareHeld.length, done);
+
     const p2 = await page(meeting('nomom', { decided: true, job: { state: 'failed', error: 'x' } }));
     check('with no minutes Share is disabled', await p2.evaluate(`document.getElementById('shareSend').disabled`));
   }
@@ -333,6 +374,46 @@ try {
     const m = await ended('stop', 6000);
     check('Stop ends it in under 2 s', m.job?.state === 'failed' && m.job.aborted && Date.now() - t0 < 2000, `${m.job?.state} after ${Date.now() - t0} ms`);
     sttMode = 'ok';
+  }
+
+  // ---- the page follows a job that ends while it is open ----
+  {
+    const p = await page(meeting('open', { endedAt: null, decided: true }));
+    const meta = `document.getElementById('meta').textContent`;
+    check('an open page of a meeting being recorded says "in progress"', !!(await p.waitFor(`/in progress/.test(${meta})`)), await p.evaluate(meta));
+    await p.evaluate(`{ const t = document.getElementById('title'); t.focus(); t.value = 'Half typed ti'; }`);
+    await opts.evaluate(`(async () => { const k = 'meeting:open'; const m = (await chrome.storage.local.get(k))[k]; await chrome.storage.local.set({ [k]: { ...m, endedAt: m.startedAt + 600000 } }); await chrome.runtime.sendMessage({ target: 'bg', type: 'job-run', id: 'open' }); })()`);
+    const m = await ended('open', 25000);
+    await p.waitFor(`/^Done/.test(document.getElementById('genStatus').textContent)`);
+    const v = await p.evaluate(`({ meta: ${meta}, title: document.getElementById('title').value })`);
+    check('when the minutes are written the header shows the duration, without a reload', m.job?.state === 'done' && /10 min/.test(v.meta) && !/in progress/.test(v.meta), JSON.stringify(v));
+    check('a title being typed when the job ends is kept', v.title === 'Half typed ti', v.title);
+  }
+
+  // ---- audio still waiting when the job ends ----
+  {
+    const box = `!document.getElementById('pendingBox').classList.contains('hidden')`;
+    sttMode = '401';
+    await addPiece('wait1');
+    const p = await page(meeting('wait1', { segments: [], decided: true }));
+    const m = await ended('wait1', 25000);
+    check('a job that could not transcribe anything shows the retry box', m.job?.state === 'failed' && !!(await p.waitFor(box)), m.job?.state);
+    await p.reload();
+    check('and it is there after a reload, with the red box naming the error', !!(await p.waitFor(`${box} && /401/.test(document.getElementById('failText').textContent)`)));
+    sttMode = 'ok';
+    await p.evaluate(`document.getElementById('retry').click()`);
+    await p.waitFor(`/Press Write minutes/.test(document.getElementById('genStatus').textContent)`);
+    const v = await p.evaluate(`({ say: document.getElementById('genStatus').textContent, box: ${box}, fail: !document.getElementById('failBox').classList.contains('hidden') })`);
+    check('a retry then stores the line, clears the red box and says to press Write minutes', (await p.evaluate(`document.body.textContent.includes('Recovered words.')`)) && v.say === 'Transcript recovered. Press Write minutes.' && !v.box && !v.fail, JSON.stringify(v));
+
+    sttMode = '401';
+    await addPiece('wait2');
+    const p2 = await page(meeting('wait2', { decided: true }));
+    const m2 = await ended('wait2', 25000);
+    check('minutes written with a piece missing show the retry box without a reload', m2.job?.state === 'done' && !!(await p2.waitFor(box)), m2.job?.state);
+    sttMode = 'ok';
+    await p2.evaluate(`document.getElementById('retry').click()`);
+    check('and a successful retry hides it', !!(await p2.waitFor(`document.getElementById('pendingBox').classList.contains('hidden') && /Press Rewrite minutes/.test(document.getElementById('genStatus').textContent)`)));
   }
 
   // ---- nobody spoke ----

@@ -122,7 +122,7 @@ function renderMeta() {
   if (attendeeList().length) bits.push(attendeeList().join(', '));
   $('meta').replaceChildren(...bits.map((b, i) => Object.assign(document.createElement('span'), { textContent: b, className: i === 2 ? 'who-list' : '' })));
   renderChips();
-  $('title').value = meeting.title;
+  if (document.activeElement !== $('title')) $('title').value = meeting.title; // a title being typed stays
   fitTitle();
   document.title = `${meeting.title} · Debrief`;
   paintCarried(meeting, { detach: detachCarry, attach: attachCarry, off: settings?.actionCarry === false, busy: jobBusy });
@@ -792,7 +792,7 @@ async function finishJob() {
   clearInterval(cd.timer);
   $('attendees').value = (meeting.attendees || []).join('\n');
   renderMom();
-  renderChips();
+  renderMeta(); // the duration in the header, and the chips
   renderTranscript();
   paintHeld(true); // what the job could not share is said on a page that was open all along, too
   $('genStatus').classList.remove('busy');
@@ -809,6 +809,7 @@ async function finishJob() {
   }
   $('reread').classList.toggle('hidden', !meeting.extract);
   paintGen();
+  renderPending(await listPending(id).catch(() => [])); // audio the job could not transcribe can be retried from here
 }
 
 // Keeps an eye on a job that runs elsewhere: shows its stage, notices when it ends, and takes over here if its runner died.
@@ -967,7 +968,8 @@ async function shareMom() {
     return;
   }
   // a mistyped address is not dropped without a word ('Name <a@b.c>' is fine)
-  const bad = $('shareTo').value.replace(/"[^"]*"/g, ' ').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)
+  // ('Surname, First <a@b.c>', as a mail program copies it, is one entry, not a wrong address before the comma)
+  const bad = $('shareTo').value.replace(/"[^"]*"/g, ' ').replace(/(^|[;\n]|,)\s*[^<>@,;\n]+,\s*[^<>@,;\n]+(?=<[^<>\s]+@[^<>\s]+>)/g, '$1 ').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)
     .flatMap((x) => (!parseAddresses(x).length ? [x] : x.split(/\s+/).filter((w) => w.includes('@') && !parseAddresses(w).length)));
   if (bad.length) {
     $('shareStatus').textContent = `Check this address: ${bad.join(', ')}.`;
@@ -1057,6 +1059,7 @@ let editBase = null;
 // The editor tidies the Markdown it writes back, so only a real change by the person is saved and marked as an edit.
 let edDirty = false;
 let edSaved = false; // something was saved since the editor was opened
+let edStart = null; // the untouched text as the editor writes it
 function saveEdit(write = patchMeeting) {
   clearTimeout(editTimer);
   editTimer = null;
@@ -1066,6 +1069,11 @@ function saveEdit(write = patchMeeting) {
     return Promise.resolve();
   }
   const mom = currentMd();
+  // typed and taken back, or an empty point added: nothing to write (once something was saved, taking it back is a change)
+  if (!edSaved && (mom === edStart || mom === editBase)) {
+    edDirty = false;
+    return Promise.resolve();
+  }
   if (mom === meeting.mom) return Promise.resolve();
   meeting.mom = mom;
   meeting.editedAt = Date.now();
@@ -1142,6 +1150,7 @@ function setEditing(on) {
   edSaved = false;
   editTab = 'edit';
   editor = mountEditor($('edBlocks'), meeting.mom || '', afterEdit);
+  edStart = editor.getMd();
   showEditTab('edit');
   $('editor').classList.remove('hidden');
   $('mom').classList.add('hidden');
@@ -1279,9 +1288,13 @@ $('del').onclick = async () => {
   }
 };
 $('title').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())); // a title is one line of text, however long
+const cleanTitle = () => $('title').value.replace(/\s*[\r\n]+\s*/g, ' ').trim() || 'Meeting';
+let titleTyped = false; // typed, and 'change' has not saved it yet
+$('title').addEventListener('input', () => (titleTyped = true));
 $('title').onchange = async () => {
+  titleTyped = false;
   // just the title: this page's copy may be older than the minutes and the email the job wrote meanwhile
-  await patchMeeting({ title: $('title').value.replace(/\s*[\r\n]+\s*/g, ' ').trim() || 'Meeting' });
+  await patchMeeting({ title: cleanTitle() });
   renderMeta();
 };
 
@@ -1348,24 +1361,41 @@ async function fixName(wrong, right, remember) {
 $('fixApply').onclick = () => fixName($('fixWrong').value, $('fixRight').value, $('fixRemember').checked);
 // the notes box is saved as it is typed, so the job that writes by itself reads it too
 let notesTimer = null;
-function saveNotes() {
+function saveNotes(write = patchMeeting) {
   clearTimeout(notesTimer);
+  notesTimer = null;
   if (!meeting || $('notes').value === (meeting.notes || '')) return Promise.resolve();
-  return patchMeeting({ notes: $('notes').value });
+  return write({ notes: $('notes').value });
 }
 $('notes').addEventListener('input', () => {
   clearTimeout(notesTimer);
-  notesTimer = setTimeout(saveNotes, 500);
+  notesTimer = setTimeout(() => saveNotes(), 500);
 });
-$('notes').addEventListener('change', saveNotes);
+$('notes').addEventListener('change', () => saveNotes());
 
+let attendeesTyped = false;
+$('attendees').addEventListener('input', () => (attendeesTyped = true));
 $('attendees').onchange = async () => {
+  attendeesTyped = false;
   await patchMeeting({ attendees: parseAttendees($('attendees').value) });
   renderMeta();
   renderTranscript();
   renderSuggestions();
   learn().catch(() => {});
 };
+
+// What was typed in these boxes and not saved yet is written when the page is hidden or left.
+function flushBoxes() {
+  if (!meeting) return;
+  if (notesTimer) saveNotes(patchViaWorker).catch(() => {});
+  const fields = {};
+  if (titleTyped && cleanTitle() !== meeting.title) fields.title = cleanTitle();
+  const names = parseAttendees($('attendees').value);
+  if (attendeesTyped && JSON.stringify(names) !== JSON.stringify(meeting.attendees || [])) fields.attendees = names;
+  if (Object.keys(fields).length) patchViaWorker(fields).catch(() => {});
+}
+addEventListener('pagehide', flushBoxes);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushBoxes());
 
 $('genEmpty').onclick = () => runGenerate();
 $('failRetry').onclick = () => runGenerate();
@@ -1496,7 +1526,14 @@ function openAt() {
   openAt();
   $('retry').onclick = async () => {
     const recovered = await retryAndCount();
-    if (recovered > 0 && meeting.segments.length) $('genStatus').textContent = 'Transcript recovered. Press Rewrite minutes to update the minutes.';
+    if (!(recovered > 0 && meeting.segments.length)) return;
+    if (meeting.mom) $('genStatus').textContent = 'Transcript recovered. Press Rewrite minutes to update the minutes.';
+    else {
+      genFail = '';
+      syncState();
+      $('genStatus').classList.remove('bad');
+      $('genStatus').textContent = 'Transcript recovered. Press Write minutes.';
+    }
   };
   const hadPending = (await listPending(id)).length > 0;
   const live = isActive(meeting) && Date.now() - (meeting.job.beat || 0) <= STALE_MS; // a runner is on it right now
@@ -1524,6 +1561,7 @@ function openAt() {
     else if (meeting.job?.state === 'failed' && !meeting.job.aborted) {
       genFail = meeting.job.error || '';
       syncState();
+      renderPending(await listPending(id).catch(() => []));
     } else {
       // no job yet (an older meeting, or the service worker did not get to start one): ask for it, once. Asking while one runs changes nothing.
       showStartCard(null);

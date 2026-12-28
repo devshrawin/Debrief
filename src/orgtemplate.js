@@ -745,7 +745,7 @@ export const printCss = (confidential = 'Confidential') => `/* Debrief: official
   .no-print, .amx-review { display: none !important; }
   body:has(.amx) { background: #fff !important; }
   body:has(.amx) main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
-  body:has(.amx) main > header { display: none !important; }
+  .mom-col:has(#momTab:not(.hidden) #mom > .amx) > .page-head { display: none !important; }
   .amx { max-width: none !important; padding: 0 !important; margin: 0 !important; }
 }
 `;

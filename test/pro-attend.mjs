@@ -62,4 +62,11 @@ await test('two invited people whose surnames differ by one letter stay two peop
   }
 });
 
+await test('one invitee whose address spells the surname one letter differently is one person', () => {
+  const { rows, uninvited } = matchPeople([{ name: 'Nolan Gorden', email: 'nolan.goden@x.com', status: 'invited' }], { 'Nolan Gorden': [113, 1597, 20], 'Nolan Goden': [0, 1615, 3] });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].present?.name, 'Nolan Gorden');
+  assert.deepEqual(uninvited, []);
+});
+
 console.log(`\n${passed} passed`);

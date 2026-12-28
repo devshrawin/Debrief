@@ -81,6 +81,7 @@ dialog.dbmodal { width: min(460px, calc(100% - 32px)); max-width: none; padding:
 dialog.dbmodal::backdrop { background: var(--scrim); }
 dialog.dbmodal > h2 { font-size: 17px; line-height: 24px; margin: 0 0 8px; }
 dialog.dbmodal input, dialog.dbmodal select { width: 100%; height: var(--control-h); padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); }
+dialog.dbmodal input:is([type=checkbox], [type=radio]) { width: auto; height: auto; padding: 0; border: revert; background: revert; }
 dialog.dbmodal { overflow-wrap: anywhere; }
 dialog.dbmodal .btn { max-width: 100%; white-space: normal; height: auto; min-height: var(--control-h); }
 dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }

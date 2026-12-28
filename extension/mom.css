@@ -241,7 +241,8 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
   body { background: #fff; color: #000; }
   main { max-width: none; padding: 0; display: block; }
   #title { border: 0; font-size: 22px; }
-  #mom { border: 0; box-shadow: none; padding: 0; background: #fff; }
+  #mom { border: 0; box-shadow: none; padding: 0; background: #fff; border-radius: 0; overflow: visible; }
+  #mom:has(> .amx) { overflow: visible; } /* as strong as the screen rule that lets a wide document scroll */
   #mom .added { background: none; border-color: #999; }
 }
 

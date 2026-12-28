@@ -477,7 +477,7 @@ await test('a share that reached nobody is not "shared"; a partly refused one ke
       return shareMinutes({ meeting, settings: SETTINGS, list, how: 'to', patch: (f) => patchMeeting('m1', f), ctxFor: () => ({}) });
     };
     seed({ mom: 'x', shareHeld: ['z@other.com', 'y@other.com'] });
-    answer = { ok: true, to: '', skipped: ['Z@other.com'] };
+    answer = { ok: true, to: 'me@acme.com', cc: [], bcc: [], skipped: ['Z@other.com'] }; // what Code.gs says when it refuses everyone
     await share(['z@other.com']);
     let m = await getMeeting('m1');
     assert.deepEqual([m.sharedAt, m.sharedTo, m.shareHeld], [undefined, undefined, ['z@other.com', 'y@other.com']]);
@@ -491,9 +491,23 @@ await test('a share that reached nobody is not "shared"; a partly refused one ke
     m = await getMeeting('m1');
     assert.ok(m.sharedAt);
     assert.deepEqual([m.sharedTo, m.shareHeld], [['y@other.com'], ['z@other.com']]);
-    answer = { ok: true, to: '', skipped: ['z@other.com'] };
+    assert.match(m.shareStatus, /Sent to y@other\.com\. Not allowed by your script: z@other\.com/, 'the reason is kept, not only "held back"');
+    answer = { ok: true, to: 'me@acme.com', cc: [], bcc: [], skipped: ['z@other.com'] };
     await share(['z@other.com']);
-    assert.equal((await getMeeting('m1')).sharedAt, m.sharedAt, 'an earlier share stays recorded');
+    m = await getMeeting('m1');
+    assert.equal(m.sharedTo[0], 'y@other.com');
+    assert.match(m.shareStatus, /Sent to nobody\. Not allowed by your script/);
+    // the owner's own address counts when it was typed as a recipient
+    seed({ mom: 'x' });
+    answer = { ok: true, to: ' Me@acme.com', skipped: ['z@other.com'] };
+    await share(['me@acme.com', 'z@other.com']);
+    assert.deepEqual((await getMeeting('m1')).sharedTo, ['Me@acme.com']);
+    // once the script allows the held one, nothing stays held or said
+    seed({ mom: 'x', shareHeld: ['z@other.com'], shareStatus: 'Not allowed by your script: z@other.com' });
+    answer = { ok: true, to: 'z@other.com', cc: [], bcc: [], skipped: [] };
+    await share(['z@other.com']);
+    m = await getMeeting('m1');
+    assert.deepEqual([m.shareHeld, m.shareStatus, m.sharedTo], [[], '', ['z@other.com']]);
   } finally {
     globalThis.fetch = real;
   }
