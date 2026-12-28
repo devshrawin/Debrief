@@ -9,7 +9,7 @@ import { cleanTitle } from './adapters/pillrules.js';
 import { stuckJobs } from './jobstate.js';
 import { postIfPermitted } from './webhook.js';
 import { purgeOld } from './audiokeep.js';
-import { purgePendingOld } from './audiostore.js';
+import { listPending, purgePendingOld } from './audiostore.js';
 import { keepStatuses, tickItems, reviewItems } from './actions.js';
 import { SCHEMA, getSettings, setSetting, sttReady, getMeeting, getMeetingMeta, listMeetingMetas, saveMeeting, patchMeeting, updateMeetingMeta, appendMeeting, editMeetingTail, CAPS, deleteMeeting, addMeetingId, getState, setState, saveVoices, plain, findTyped, getBlockedVoices, getEmailNames, mergeEmailNames } from './store.js';
 
@@ -418,7 +418,11 @@ async function endInterrupted() {
     if (!row || row.endedAt || !Number.isFinite(row.startedAt) || (st.recording && st.meetingId === row.id)) continue;
     const m = await getMeeting(row.id);
     if (!m) continue;
+    // audio still waiting to be transcribed was heard too; a failed read never stops the repair
+    const waiting = await listPending(row.id).catch(() => []);
     const seen = [
+      ...waiting.map((p) => p.t + (p.wav.size - 44) / 32000), // 16 kHz, 16-bit, 44-byte header
+      ...[...(m.silences || []), ...(m.gaps || [])].map((s) => s.t + (s.dur || 0)),
       ...(m.segments || []).map((s) => (s.c ?? s.t) + (s.dur || 0)),
       ...Object.values(m.presence || {}).map((v) => v?.[1]),
       ...(m.pauses || []).map((p) => p.to ?? p.from),

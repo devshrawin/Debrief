@@ -122,7 +122,7 @@ function renderMeta() {
   if (attendeeList().length) bits.push(attendeeList().join(', '));
   $('meta').replaceChildren(...bits.map((b, i) => Object.assign(document.createElement('span'), { textContent: b, className: i === 2 ? 'who-list' : '' })));
   renderChips();
-  $('title').value = meeting.title;
+  if (document.activeElement !== $('title')) $('title').value = meeting.title; // a title being typed stays
   fitTitle();
   document.title = `${meeting.title} · Debrief`;
   paintCarried(meeting, { detach: detachCarry, attach: attachCarry, off: settings?.actionCarry === false, busy: jobBusy });
@@ -792,7 +792,7 @@ async function finishJob() {
   clearInterval(cd.timer);
   $('attendees').value = (meeting.attendees || []).join('\n');
   renderMom();
-  renderChips();
+  renderMeta(); // the duration in the header, and the chips
   renderTranscript();
   paintHeld(true); // what the job could not share is said on a page that was open all along, too
   $('genStatus').classList.remove('busy');
@@ -809,6 +809,7 @@ async function finishJob() {
   }
   $('reread').classList.toggle('hidden', !meeting.extract);
   paintGen();
+  renderPending(await listPending(id).catch(() => [])); // audio the job could not transcribe can be retried from here
 }
 
 // Keeps an eye on a job that runs elsewhere: shows its stage, notices when it ends, and takes over here if its runner died.
@@ -1496,7 +1497,14 @@ function openAt() {
   openAt();
   $('retry').onclick = async () => {
     const recovered = await retryAndCount();
-    if (recovered > 0 && meeting.segments.length) $('genStatus').textContent = 'Transcript recovered. Press Rewrite minutes to update the minutes.';
+    if (!(recovered > 0 && meeting.segments.length)) return;
+    if (meeting.mom) $('genStatus').textContent = 'Transcript recovered. Press Rewrite minutes to update the minutes.';
+    else {
+      genFail = '';
+      syncState();
+      $('genStatus').classList.remove('bad');
+      $('genStatus').textContent = 'Transcript recovered. Press Write minutes.';
+    }
   };
   const hadPending = (await listPending(id)).length > 0;
   const live = isActive(meeting) && Date.now() - (meeting.job.beat || 0) <= STALE_MS; // a runner is on it right now
@@ -1524,6 +1532,7 @@ function openAt() {
     else if (meeting.job?.state === 'failed' && !meeting.job.aborted) {
       genFail = meeting.job.error || '';
       syncState();
+      renderPending(await listPending(id).catch(() => []));
     } else {
       // no job yet (an older meeting, or the service worker did not get to start one): ask for it, once. Asking while one runs changes nothing.
       showStartCard(null);

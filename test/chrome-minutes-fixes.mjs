@@ -335,6 +335,46 @@ try {
     sttMode = 'ok';
   }
 
+  // ---- the page follows a job that ends while it is open ----
+  {
+    const p = await page(meeting('open', { endedAt: null, decided: true }));
+    const meta = `document.getElementById('meta').textContent`;
+    check('an open page of a meeting being recorded says "in progress"', !!(await p.waitFor(`/in progress/.test(${meta})`)), await p.evaluate(meta));
+    await p.evaluate(`{ const t = document.getElementById('title'); t.focus(); t.value = 'Half typed ti'; }`);
+    await opts.evaluate(`(async () => { const k = 'meeting:open'; const m = (await chrome.storage.local.get(k))[k]; await chrome.storage.local.set({ [k]: { ...m, endedAt: m.startedAt + 600000 } }); await chrome.runtime.sendMessage({ target: 'bg', type: 'job-run', id: 'open' }); })()`);
+    const m = await ended('open', 25000);
+    await p.waitFor(`/^Done/.test(document.getElementById('genStatus').textContent)`);
+    const v = await p.evaluate(`({ meta: ${meta}, title: document.getElementById('title').value })`);
+    check('when the minutes are written the header shows the duration, without a reload', m.job?.state === 'done' && /10 min/.test(v.meta) && !/in progress/.test(v.meta), JSON.stringify(v));
+    check('a title being typed when the job ends is kept', v.title === 'Half typed ti', v.title);
+  }
+
+  // ---- audio still waiting when the job ends ----
+  {
+    const box = `!document.getElementById('pendingBox').classList.contains('hidden')`;
+    sttMode = '401';
+    await addPiece('wait1');
+    const p = await page(meeting('wait1', { segments: [], decided: true }));
+    const m = await ended('wait1', 25000);
+    check('a job that could not transcribe anything shows the retry box', m.job?.state === 'failed' && !!(await p.waitFor(box)), m.job?.state);
+    await p.reload();
+    check('and it is there after a reload, with the red box naming the error', !!(await p.waitFor(`${box} && /401/.test(document.getElementById('failText').textContent)`)));
+    sttMode = 'ok';
+    await p.evaluate(`document.getElementById('retry').click()`);
+    await p.waitFor(`/Press Write minutes/.test(document.getElementById('genStatus').textContent)`);
+    const v = await p.evaluate(`({ say: document.getElementById('genStatus').textContent, box: ${box}, fail: !document.getElementById('failBox').classList.contains('hidden') })`);
+    check('a retry then stores the line, clears the red box and says to press Write minutes', (await p.evaluate(`document.body.textContent.includes('Recovered words.')`)) && v.say === 'Transcript recovered. Press Write minutes.' && !v.box && !v.fail, JSON.stringify(v));
+
+    sttMode = '401';
+    await addPiece('wait2');
+    const p2 = await page(meeting('wait2', { decided: true }));
+    const m2 = await ended('wait2', 25000);
+    check('minutes written with a piece missing show the retry box without a reload', m2.job?.state === 'done' && !!(await p2.waitFor(box)), m2.job?.state);
+    sttMode = 'ok';
+    await p2.evaluate(`document.getElementById('retry').click()`);
+    check('and a successful retry hides it', !!(await p2.waitFor(`document.getElementById('pendingBox').classList.contains('hidden') && /Press Rewrite minutes/.test(document.getElementById('genStatus').textContent)`)));
+  }
+
   // ---- nobody spoke ----
   {
     await opts.evaluate(`(async () => { const all = await chrome.storage.local.get(null); await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('meeting'))); })()`);
