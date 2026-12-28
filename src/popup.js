@@ -55,7 +55,6 @@ async function refresh() {
   show('fullscreen', !!recording);
   show('liveLink', !!(recording && st.meetingId));
   $('pause').textContent = st.paused ? 'Resume recording' : 'Pause recording';
-  $('pause').setAttribute('aria-pressed', String(!!st.paused));
   $('timer').textContent = st.recording ? fmtTime((Date.now() - st.startedAt) / 1000) : '';
   show('start', !st.recording);
   show('modeBox', !st.recording && !blockedTab);
@@ -78,6 +77,8 @@ async function refresh() {
     $('alertTitle').textContent = a.title;
     $('alertText').textContent = a.detail;
     show('alertActionRow', a.kind === 'key' || a.kind === 'quota');
+    alertGemini = (a.provider || 'gemini') === 'gemini';
+    $('alertAction').textContent = alertGemini ? 'Add a backup key' : 'Check the key in Settings';
   }
 
   const { levels } = await chrome.storage.session.get('levels');
@@ -245,9 +246,11 @@ async function paintActionCount() {
 }
 
 $('alertX').onclick = () => send({ type: 'dismiss-alert' }).then(refresh);
+// backup keys (Gemini only) are on Get started; the other services' keys are on Speech to text
+let alertGemini = true;
 $('alertAction').onclick = (e) => {
   e.preventDefault();
-  chrome.runtime.openOptionsPage();
+  chrome.tabs.create({ url: chrome.runtime.getURL(`options.html#${alertGemini ? 'start' : 'speech'}`) });
 };
 
 // Online meeting or a room: decided by the tab's link, and the user can flip it before pressing Start.
@@ -282,6 +285,7 @@ $('start').onclick = async () => {
       return;
     }
     noticeAck = true;
+    delete $('start').dataset.notice; // confirmed: the button and the hint go back to their usual words
     setSetting({ noticeAck: true }).catch(() => {});
   }
   $('start').disabled = true;
@@ -296,9 +300,23 @@ $('start').onclick = async () => {
     show('error', true);
   } finally {
     $('start').disabled = false;
+    paintMode();
+    paintShortcutHint().catch(() => {});
     refresh();
   }
 };
+
+// The line under Start names the shortcuts as they are set in Chrome now (they can be changed or removed there).
+async function paintShortcutHint() {
+  const all = await chrome.commands.getAll();
+  const keys = (name) => all.find((c) => c.name === name)?.shortcut;
+  const kbd = (s) => `<kbd>${s.split('+').join('</kbd>+<kbd>')}</kbd>`;
+  const rec = keys('toggle-recording');
+  const mic = keys('toggle-mic');
+  $('shortcutHint').innerHTML = rec
+    ? `Tell people you are recording. ${kbd(rec)} also starts and stops${mic ? `, ${kbd(mic)} mutes your mic` : ''}.`
+    : 'Tell people you are recording. Set a start/stop shortcut at chrome://extensions/shortcuts.';
+}
 
 $('liveLink').onclick = async () => {
   const st = await getState();
@@ -397,16 +415,7 @@ for (const id of ['openSettings', 'openSettings1']) {
   syncOnline();
   addEventListener('online', syncOnline);
   addEventListener('offline', syncOnline);
-  const cmds = await chrome.commands.getAll(); // the keys as this computer and this person have them
-  const keys = (name) => {
-    const k = cmds.find((c) => c.name === name)?.shortcut;
-    return k ? `<kbd>${k.split('+').join('</kbd>+<kbd>')}</kbd>` : '';
-  };
-  const startKeys = keys('toggle-recording');
-  const micKeys = keys('toggle-mic');
-  $('shortcutHint').innerHTML = startKeys
-    ? `Tell people you are recording. ${startKeys} also starts and stops${micKeys ? `, ${micKeys} mutes your mic` : ''}.`
-    : 'Tell people you are recording. Set a start/stop shortcut at chrome://extensions/shortcuts.';
+  await paintShortcutHint();
   await refresh();
   usageWarning();
   await renderRecent();

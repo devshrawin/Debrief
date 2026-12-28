@@ -4,9 +4,9 @@ Live page: https://chromewebstore.google.com/detail/debrief-%E2%80%93-meeting-mi
 
 Source: the brand sheet (no longer kept in the repo).
 
-## Short description (115 of 132 characters)
+## Short description (117 of 132 characters)
 
-Records your Meet, Zoom or Teams tab and writes the minutes, in English, Hindi and Malayalam. Speaker names and who joined come from Google Meet only; on other apps it records the audio. Keys stay in your browser.
+Records a meeting tab (Meet, Zoom, Teams and more), transcribes Hindi, English and Malayalam, and writes the minutes.
 
 ## Long description
 

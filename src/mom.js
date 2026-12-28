@@ -827,7 +827,7 @@ function watchJob() {
 
 async function runGenerate({ reread = false, confirmed = false } = {}) {
   if (!llmReady(settings)) {
-    $('genStatus').textContent = 'Set up an LLM in Settings first.';
+    $('genStatus').textContent = 'Choose the service that writes the minutes in Settings → Minutes first.';
     return;
   }
   // audio that failed to transcribe is retried by the job, so a meeting with only that still has something to do

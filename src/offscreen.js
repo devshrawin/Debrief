@@ -341,7 +341,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch (e) {
-      micError = e.name === 'NotAllowedError' ? 'Microphone permission not granted (open Settings → Grant microphone).' : e.message;
+      micError = e.name === 'NotAllowedError' ? 'Microphone permission not granted. Press Allow microphone in Settings → Recording.' : e.message;
     }
     r.micStream = micStream;
     r.micOn = !!micStream;

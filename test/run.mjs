@@ -427,7 +427,7 @@ await test('alerts name the provider that refused the key, and the minutes page 
   assert.match(d('Gemini HTTP 401: x'), /^Google says/);
   assert.match(d('Gemini HTTP 400: API key not valid.'), /^Google says/);
   assert.match(d('Transcription HTTP 401: x'), /^Your speech service says/);
-  assert.match(d('Sarvam HTTP 429: x'), /free-tier limit used up\. Chunks .* minutes page/);
+  assert.match(d('Sarvam HTTP 429: x'), /^Sarvam says the limit is used up\. Pieces .* minutes page/);
   assert.match(d('Gemini HTTP 429: x'), /tries other models first/);
   assert.equal(classifyError('ROOM_NO_MIC').kind, 'mic');
   for (const x of ['Sarvam HTTP 403', 'Gemini HTTP 429', 'MIC_SILENT', 'ROOM_NO_MIC']) assert.doesNotMatch(d(x), /MOM page|Other people|Windows/);

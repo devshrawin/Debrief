@@ -291,7 +291,7 @@ const ALL = [
           h('span', {}, 'Open the popup any time to see two level bars: ', h('b', {}, 'Meeting audio'), ' should move when others speak, and ', h('b', {}, 'Your mic'), ' when you do. If they say "silent", fix the sound before you have lost minutes.'),
           h('span', {}, 'To leave your own voice out for a while, use the switch in the popup or press ', kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), '.'),
           h('span', {}, 'When the meeting ends, Debrief stops by itself, opens the minutes in a background tab, and writes them. This takes a minute or two. You can also press ', h('b', {}, 'Stop and write minutes'), ' yourself.'),
-          h('span', {}, 'On the minutes page, check names and numbers, list the attendees if you like, then copy, download or share them. Keep the tab open until it says "Emailed ✓" if email is on.'))),
+          h('span', {}, 'On the minutes page, check names and numbers, list the attendees if you like, then copy, download or share them. You can close the tab: the minutes are still written, and emailed if email is on.'))),
       tight(
         toggle('autoStop', 'Stop when the meeting ends', 'Notices the "you left" or "meeting ended" screen, or you leaving the call page.'),
         selectRow('Also stop after silence', 'A safety net for when nobody has made a sound for that long.',
@@ -299,7 +299,7 @@ const ALL = [
         toggle('pillOnPage', 'Show a small recording pill on the call', 'A draggable capsule with the timer, a mic switch and alerts. Off by default so nothing covers your meeting.'),
         selectRow('Speaker names (Google Meet only)', "Meet's live captions say who is speaking, so the minutes can name people. Turning captions on shows subtitles on your screen.",
           sel('t-cap', [['read', "Use Meet's captions when I have them on"], ['auto', 'Turn captions on for me while recording'], ['off', "Don't read captions"]], (e) => patch({ meetCaptions: e.target.value })))),
-      p('In the popup, "Check page detection" shows what Debrief can read from your meeting page. Use it once in a call to see that the mute button, speaker names and attendance are recognised.', 'hint'),
+      p('In the popup, "Check this page" (under "Something not working?") shows what Debrief can read from your meeting page. Use it once in a call to see that the mute button, speaker names and attendance are recognised.', 'hint'),
     ],
     after: () => {
       $('t-quiet').value = String(S.autoStopQuietMin ?? 10);
@@ -444,7 +444,7 @@ const ALL = [
         p('Setup takes a few commands and one Debrief button each. Open Settings → Minutes and press "Use Ollama on this PC", then "Find my installed models".'),
         h('div', { class: 'btnrow' }, h('a', { class: 'btn', href: 'options.html#minutes', target: '_blank' }, 'Open Minutes settings'))),
       card('Other meeting apps',
-        p('Recording, transcription, minutes and email work on any web meeting tab. Speaker names, captions and who joined come from Google Meet only. For Zoom (in the browser), Teams, Webex, Whereby, Jitsi, GoTo Meeting, BlueJeans, Chime, Zoho Meeting and Skype for Web, Debrief also glows amber during a call, follows your mute button and stops when the call ends. This uses best-effort generic detection, so "Check page detection" in the popup tells you what it can read. Installed desktop apps (the Zoom or Teams program) cannot be recorded by a browser extension.')),
+        p('Recording, transcription, minutes and email work on any web meeting tab. Speaker names, captions and who joined come from Google Meet only. For Zoom (in the browser), Teams, Webex, Whereby, Jitsi, GoTo Meeting, BlueJeans, Chime, Zoho Meeting and Skype for Web, Debrief also glows amber during a call, follows your mute button and stops when the call ends. This uses best-effort generic detection, so "Check this page" (under "Something not working?") in the popup tells you what it can read. Installed desktop apps (the Zoom or Teams program) cannot be recorded by a browser extension.')),
     ],
   },
   {

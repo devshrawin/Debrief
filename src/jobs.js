@@ -528,7 +528,7 @@ export function createJobRunner(deps = {}) {
     try {
       const cutShort = meeting.job?.state === 'emailing'; // the last runner stopped somewhere in the sending
       await setJob({ state: 'queued', error: null, held: false, countdownEnd: null, aborted: false, empty: false });
-      if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Set up an LLM in Settings first.' });
+      if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Choose the service that writes the minutes in Settings → Minutes first.' });
       // `empty`: nothing was said and no audio waits, so there is nothing for the person to do (see meetingStatus)
       const nothingSaid = async () => setJob({ state: 'failed', error: 'Nothing to summarise: the transcript is empty.', empty: !(await listPending(id)).length });
       if (!meeting.segments.length && !(await listPending(id)).length) return await nothingSaid();

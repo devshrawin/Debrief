@@ -355,6 +355,20 @@ details.card[open] > summary .chev { transform: rotate(90deg); }
 .recchip.hidden { display: none; }
 @media (max-width: 599px) { .topbar-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; } .topbar .brand { font-size: 0; gap: 0; } .topbar .brand span { display: none; } .mainnav { justify-self: center; } .mainnav a { padding: 0 11px; } .mainnav .i { display: none; } }
 .topbar-actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
+/* The recording chip needs room: while it shows, narrow windows take the compact bar early, and the narrowest give the chip its own row. */
+@media (max-width: 799px) {
+  .topbar:has(.recchip:not(.hidden)) .topbar-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  .topbar:has(.recchip:not(.hidden)) .brand { font-size: 0; gap: 0; }
+  .topbar:has(.recchip:not(.hidden)) .brand span { display: none; }
+  .topbar:has(.recchip:not(.hidden)) .mainnav { justify-self: center; }
+  .topbar:has(.recchip:not(.hidden)) .mainnav a { padding: 0 11px; }
+  .topbar:has(.recchip:not(.hidden)) .mainnav .i { display: none; }
+}
+@media (max-width: 479px) {
+  .topbar:has(.recchip:not(.hidden)) .topbar-actions { display: contents; }
+  .topbar:has(.recchip:not(.hidden)) .recchip { grid-row: 2; grid-column: 1 / -1; justify-self: center; pointer-events: auto; }
+  .topbar:has(.recchip:not(.hidden)) .topbar-actions .btn.icon { grid-row: 1; grid-column: 3; justify-self: end; }
+}
 .tabs { display: flex; gap: 2px; width: fit-content; padding: 4px; border-radius: 24px; background: var(--surface-2); }
 .tabs [role="tab"] { height: 38px; padding: 0 16px; border: 0; border-radius: 20px; background: none; box-shadow: none; color: var(--text-2); font: 600 14px/1 var(--font-sans); display: inline-flex; gap: 8px; align-items: center; cursor: pointer; white-space: nowrap; }
 /* the count sits on the track already: no second tint */
@@ -451,17 +465,28 @@ body.welcome { min-height: 100vh; display: flex; flex-direction: column; }
 /* ---------- 15. Accessibility ---------- */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (prefers-contrast: more) {
-  :root { --border: var(--border-strong); --text-2: var(--text); }
+  :root, :root[data-theme], :root:not([data-theme="light"]) { --border: var(--border-strong); --text-2: var(--text); }
   .btn.plain, .seg, .badge { border-color: var(--border-strong); }
 }
 /* Plain, solid panes: when the computer asks for less transparency or more contrast, and when it is too slow for the blur. */
 :root.glass-lite .topbar::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root.glass-lite { --glass: none; --pane: color-mix(in srgb, var(--solid) 80%, transparent) !important; --read: color-mix(in srgb, var(--solid) 90%, transparent) !important; }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root { --glass: none; --pane: var(--solid) !important; --read: var(--solid) !important; } html { background-image: none; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root { --glass: none; --pane: var(--solid) !important; --read: var(--solid) !important; } html { background-image: none; } .topbar::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media print {
   :root { color-scheme: light; }
   .backdrop { display: none; }
   html { background: #fff; }
   .card, .doc, .rows { background: #fff; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-@media (forced-colors: active) { html { background-image: none; } .card, .doc, .rows, .dock, .side-list { border: 1px solid CanvasText; } .switch[aria-checked="true"]::after { background: CanvasText; } .btn { border: 1px solid ButtonText; } }
+@media (forced-colors: active) {
+  html { background-image: none; } .card, .doc, .rows, .dock, .side-list { border: 1px solid CanvasText; } .btn { border: 1px solid ButtonText; }
+  /* backgrounds are dropped in this mode: switches, meters and the current page or tab are drawn with system colours */
+  :is(input[role=switch], .toggle input[type=checkbox], .sw, .switch) { forced-color-adjust: none; border: 1px solid ButtonText !important; background: Canvas !important; }
+  :is(input[role=switch], .toggle input[type=checkbox], .sw, .switch)::after { background: ButtonText !important; box-shadow: none; }
+  :is(input[role=switch], .toggle input[type=checkbox], .sw, .switch):is(:checked, [aria-checked="true"]) { background: Highlight !important; }
+  :is(input[role=switch], .toggle input[type=checkbox], .sw, .switch):is(:checked, [aria-checked="true"])::after { background: HighlightText !important; }
+  .mainnav a[aria-current], .nav a[aria-current], [role=tab][aria-selected="true"], [role=radio][aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .meter, .progress, .bar { border: 1px solid CanvasText; }
+  .meter > i, .progress > i, .bar > div, .wave i { forced-color-adjust: none; background: Highlight !important; }
+  :focus-visible { outline: 3px solid Highlight !important; }
+}

@@ -15,7 +15,7 @@ Records your Google Meet tab, transcribes it as people actually talk (Hindi, Eng
 [![Languages](https://img.shields.io/badge/20%20languages-Hinglish%20ready-C4271B)](#languages)
 [![No backend](https://img.shields.io/badge/backend-none-10B981)](#privacy)
 [![Voices](https://img.shields.io/badge/voice%20recognition-on--device-1F5FBF)](#who-said-what)
-[![Tests](https://img.shields.io/badge/tests-51%20suites%20%2B%20real%20Chrome-10B981)](#develop)
+[![Tests](https://img.shields.io/badge/tests-unit%20%2B%20real%20Chrome-10B981)](#develop)
 
 <br>
 
@@ -70,11 +70,11 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 <td width="50%" valign="top"><img src="docs/img/usage.png" alt="Usage page"><br><sub><b>Usage.</b> Requests, tokens and audio per model, and an honest estimate of the free quota left.</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/img/appearance.png" alt="Settings, Appearance: theme, transparency, moving background and effects"><br><sub><b>Appearance.</b> Light, dark or follow the computer; reduce transparency; moving background Off / Calm / Lively; switch the animated effects off.</sub></td>
+<td width="50%" valign="top"><img src="docs/img/appearance.png" alt="Settings, Appearance: theme, transparency, moving background and effects"><br><sub><b>Appearance.</b> Light, dark or follow the computer; moving background Lively / Calm / Still; page size; the floating panel and the in-call pill.</sub></td>
  <td width="50%" valign="top"><img src="docs/img/minutes-dark.png" alt="The minutes page in the dark theme"><br><sub><b>Dark.</b> The same pages in the dark theme, which follows your computer or can be set in Settings.</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/img/tour-key.png" alt="First-run tour"><br><sub><b>Two-step first run.</b> Paste a free Gemini key (tested live), allow the microphone, record.</sub></td>
+<td width="50%" valign="top"><img src="docs/img/tour-key.png" alt="First-run tour"><br><sub><b>Three-step first run.</b> Paste a free Gemini key (tested live), allow the microphone, record.</sub></td>
 <td width="50%" valign="top"><img src="docs/img/organisation-template.png" alt="Organisation template settings"><br><sub><b>Organisation template.</b> Your name, footer line and colour on the formal minutes.</sub></td>
 </tr>
 </table>
@@ -273,12 +273,12 @@ Model IDs follow each provider's naming; `gemini-3.5-transcribe` and `nova-3` ar
 
 | Symptom | What it means |
 |---|---|
-| Amber bars, "no audio data" | The recorder is not running. Stop and start again. |
+| Amber bars, "No sound data: stop and restart" | The recorder is not running. Stop and start again. |
 | Meeting audio meter says *silent* | The Meet tab is muted or nobody is talking. Capture works per tab. |
 | Mic meter says *silent* | Wrong input device, or Meet is muted and follow-mute is on. |
 | Red "API limit reached" | A model's free quota is spent. The audio is kept. Wait, add another project's key, or enable billing. |
 | Red "API key rejected" | The key is invalid or lacks access. Re-paste it in Settings. |
-| Malayalam comes out as English letters | Set **Meeting language** to *Malayalam + English*. |
+| Malayalam comes out as English letters | Under **Settings → Names and terms → Languages spoken in your meetings**, tick Malayalam and English. |
 | Minutes never appeared | Open the meeting from the Meetings page: the job state and any error are shown there. A held countdown waits for **Write minutes**. |
 | Test email says "set up for a different Debrief install" | Copy the script again from Settings → Email, paste it over the old one, deploy a new version. |
 
@@ -291,7 +291,7 @@ Model IDs follow each provider's naming; `gemini-3.5-transcribe` and `nova-3` ar
 ```bash
 npm run build        # bundle src/ into extension/dist/
 npm run watch        # rebuild on change
-npm test             # 51 suites: chunker, mixer, providers on a mocked fetch,
+npm test             # unit suites: chunker, mixer, providers on a mocked fetch,
                      # minutes pipeline, jobs, relay script, voices, org template, migration
 npm run test:chrome          # builds, then every real-Chrome suite in turn (non-zero exit on any failure)
 node test/chrome-smoke.mjs   # real headless Chrome drives every page

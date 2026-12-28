@@ -107,3 +107,5 @@ h2.lbl { margin-bottom: 4px; }
 .popnav a:hover { background: var(--surface-2); }
 .popnav .badge { height: 18px; padding: 0 6px; font-size: 11px; vertical-align: 1px; }
 .popnav .badge.hidden { display: none; }
+/* two buttons in one banner wrap without overlapping */
+.banner:has(.btn + .btn) .btn { margin-block: 0; }

@@ -9,7 +9,7 @@ import { generateWithRetry } from './jobs.js';
 import { parseStructured, renderMinutes } from './structured.js';
 import { renderMd, decorateMinutes } from './md.js';
 import { mountAsk } from './askui.js';
-import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, atBottom, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
+import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
 import { h } from './dom.js';
 import { mountLiveBar } from './livebar.js';
 
@@ -48,10 +48,22 @@ function makeRow(row, prev) {
   return el;
 }
 
-// The page is the only scroller: following the transcript means being at the bottom of the window.
+// The page is the only scroller. Following the transcript means keeping the end of the log in view, above the control bar:
+// not the end of the document, which in a narrow window holds the summary and Ask cards under the log.
 const scroller = () => document.scrollingElement || document.documentElement;
+const gap = () => {
+  const bar = document.querySelector('.livebar');
+  const floor = bar && bar.offsetHeight ? bar.getBoundingClientRect().top - 12 : innerHeight - 16;
+  return log.getBoundingClientRect().bottom - floor;
+};
+const topEdge = () => document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+const follow = () => {
+  const g = gap();
+  if (g > 0) scroller().scrollTop += g;
+};
 const toBottom = () => {
-  scroller().scrollTop = scroller().scrollHeight;
+  // down to the newest line, or back up to it from the cards under the log
+  if (gap() > 0 || log.getBoundingClientRect().bottom < topEdge() + 24) scroller().scrollTop += gap();
   following = true;
   $('newLines').classList.add('hidden');
 };
@@ -76,7 +88,7 @@ function pump() {
     for (let i = next; i < end; i++) frag.append(makeRow(store.rows[i], store.rows[i - 1]));
     next = end;
     log.append(frag);
-    if (following) scroller().scrollTop = scroller().scrollHeight;
+    if (following) follow();
     else if (end > 0) $('newLines').classList.remove('hidden');
     if (next < store.rows.length) setTimeout(step, 0);
     else {
@@ -108,7 +120,7 @@ function show(fresh) {
 }
 
 window.addEventListener('scroll', () => {
-  following = atBottom(scroller());
+  following = gap() <= 48 && log.getBoundingClientRect().bottom > topEdge() + 24;
   if (following) $('newLines').classList.add('hidden');
 });
 $('newLines').onclick = () => {
