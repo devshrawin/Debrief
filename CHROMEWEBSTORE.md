@@ -24,6 +24,13 @@ Please tell people before you record them.
 
 Debrief is an independent project. It is not affiliated with or endorsed by Google, Zoom or Microsoft; Google Meet, Zoom and Microsoft Teams are trademarks of their owners.
 
+## What's new (1.5.0)
+- A new look, Glass, on every page and in the popup, light and dark, and a new logo.
+- A Meetings page, and one menu for Meetings, Actions and Ask.
+- Download a meeting's recording as an MP3 (switch on Keep the recording).
+- The live page shows time, sound, mic, Pause and Stop in one bar.
+- Cut-off recordings are recovered; many fixes to minutes, actions and settings.
+
 ## Single purpose
 Debrief records the audio of a meeting tab the user chooses and turns it into a transcript and minutes of meeting.
 
@@ -60,13 +67,13 @@ No. All code is in the package. There is no `eval`, and no scripts, fonts or sty
 > Debrief runs entirely in your browser. Audio and text go directly from your browser to the speech and AI services you select, under your own account and key. We operate no server and receive none of your data. Voice fingerprints and any optional voice clips stay on your device. You can delete any meeting, or all voice data, at any time in the extension.
 
 ## Privacy policy URL
-`PRIVACY.md` in this repository, as a public page: `https://github.com/devshrawin/Debrief/blob/main/PRIVACY.md` (it exists on `main` once the `redesign` branch is merged; until then use the `redesign` branch link).
+`PRIVACY.md` in this repository, as a public page: `https://github.com/devshrawin/Debrief/blob/main/PRIVACY.md`.
 
 ## Pre-flight checklist (do in this order)
 1. Developer Dashboard: one-time fee paid, trader declaration = **non-trader** (free personal project; no contact details are shown on the listing), contact email verified. If Debrief ever becomes a paid or company product, change this to trader first.
-2. `npm test` and the three Chrome tests pass; bump the version (docs/VERSIONING.md) and add a CHANGELOG line.
+2. `npm test` and `npm run test:chrome` pass; bump the version (docs/VERSIONING.md) and add a CHANGELOG line.
 3. `npm run pack` -> `release/<date>/Debrief-store-v<version>.zip` (no dev `key`). Upload it in the dashboard (Package tab).
-4. Store listing tab: name, short and detailed description above, category *Productivity*, language English, icon 128, screenshots `docs/img/store-1..4` (1280x800), optional small promo tile 440x280.
+4. Store listing tab: name, short and detailed description above, category *Productivity*, language English, icon 128, screenshots `docs/img/store-1..5` (1280x800, replace the old ones), small promo tile 440x280 and marquee 1400x560 from `docs/brand/03-chrome-extension/store/`.
 5. Privacy tab: single purpose, each permission justification above, remote code = No, data-use answers above, privacy policy URL.
 6. Distribution tab: visibility **Unlisted** first (share the link), regions all or chosen, pricing free.
 7. Submit for review. Sensitive permissions (tab capture, access to all sites) mean a longer first review; do not change the package while it is pending.

@@ -88,7 +88,7 @@ const add = async (m) => {
 
 // ---- 1. audio still waiting at Stop ----
 await test('1 pieces not transcribed when Stop stops waiting are kept for the retry, once, and never sent twice', async () => {
-  const shortWait = { name: 'short', setup: (b) => b.onLoad({ filter: /src\/offscreen\.js$/ }, () => {
+  const shortWait = { name: 'short', setup: (b) => b.onLoad({ filter: /src[\\/]offscreen\.js$/ }, () => {
     const src = readFileSync(at('src/offscreen.js'), 'utf8');
     const contents = src.replace('POOL_DRAIN_MS = 120000', 'POOL_DRAIN_MS = 300');
     assert.notEqual(contents, src);

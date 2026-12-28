@@ -40,17 +40,14 @@ You bring the transcription and writing keys (a free Gemini key is enough to sta
 
 ## Store assets (ready to upload)
 
-All in `release/2026-11-21/store-assets/`, made from the real pages with fictional demo data and the new brand pack (`docs/brand/`).
-
 | File | Size | Use |
 | --- | --- | --- |
-| `screenshot-1-minutes.png` to `screenshot-5-settings.png` | 1280 x 800 | Store screenshots: minutes, Ask, live transcript, tour, settings |
-| `promo-small-440x280.png` | 440 x 280 | Small promo tile |
-| `promo-marquee-1400x560.png` | 1400 x 560 | Marquee promo tile |
-| `store-icon-128.png` | 128 x 128 | Store icon (96 px artwork, 16 px padding) |
-| `debrief-brag-1.4.mp4` | 1920 x 1080, 23 s | Launch film for the listing's video field and social posts; `share-copy.txt` is its caption |
+| `docs/img/store-1-minutes.png` to `store-5-ask.png` | 1280 x 800 | Screenshots, in order: minutes, live, meetings, actions, ask |
+| `docs/brand/03-chrome-extension/store/promo-small-440x280.png` | 440 x 280 | Small promo tile |
+| `docs/brand/03-chrome-extension/store/promo-marquee-1400x560.png` | 1400 x 560 | Marquee promo tile |
+| `docs/brand/03-chrome-extension/store/store-icon-128.png` | 128 x 128 | Store icon (96 px artwork, 16 px padding) |
 
-Regenerate the screenshots with `node scripts/screenshots.mjs`. The film's source is `brag-output/composition/`.
+Listing text: `docs/store-description.txt`; privacy tab: `docs/store-privacy-answers.txt`. Regenerate the screenshots with `npm run build && node scripts/screenshots.mjs`.
 
 ## Store package and the extension ID
 

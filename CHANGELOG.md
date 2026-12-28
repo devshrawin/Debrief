@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.5.0 — 2026-12-28
+- New logo: a white D with three voice bars, on every icon, page header and the brand pack.
 - New look: Glass on every page and in the popup, in light and dark. See-through panes over a coloured current that moves by itself, follows the pointer and gets livelier with the sound while a meeting is recorded. Settings, Appearance, Background: Lively, Calm or Still. It stands still when your computer asks for less motion, and pauses when the tab is hidden.
 - New: on a wide window your meetings are listed beside the minutes, with a search box.
 - New: the live page has the time, the sound, and the microphone, Pause and Stop buttons in a bar at the bottom. Its transcript is larger.

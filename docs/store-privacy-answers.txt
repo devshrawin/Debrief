@@ -32,7 +32,7 @@ CERTIFY (tick all three)
 [x] I do not use or transfer user data to determine creditworthiness or for lending purposes
 
 PRIVACY POLICY URL
-https://github.com/devshrawin/Debrief/blob/main/PRIVACY.md  (works once redesign is merged into main)
+https://github.com/devshrawin/Debrief/blob/main/PRIVACY.md
 
 SETTINGS PAGE (account level)
 Enter a contact email and press Verify; open the mail Google sends and click the link.
