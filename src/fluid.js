@@ -238,6 +238,10 @@ const VORTICITY_FRAG = `
   uniform sampler2D uCurl;
   uniform float curl;
   uniform float dt;
+  uniform vec2 uEye;      // calm: the centre of the cursor's whirlpool
+  uniform float uAspect;
+  uniform float uSpin;    // its top speed, in grid cells a second
+  uniform float uGrip;    // 0 = no whirlpool
 
   void main () {
     float L = texture2D(uCurl, vL).x;
@@ -252,7 +256,14 @@ const VORTICITY_FRAG = `
     force.y *= -1.0;
 
     vec2 vel = texture2D(uVelocity, vUv).xy;
-    gl_FragColor = vec4(vel + force * dt, 0.0, 1.0);
+    vel += force * dt;
+
+    // turn round the cursor and draw slightly inwards; speed differs with the distance, which winds the colours into a spiral
+    vec2 p = (vUv - uEye) * vec2(uAspect, 1.0);
+    float d = dot(p, p) / 0.04; // radius 0.2 of the height
+    vec2 whirl = (vec2(-p.y, p.x) - 0.35 * p) / 0.2 * exp(0.5 - 0.5 * d) * uSpin;
+    vel = mix(vel, whirl, uGrip * exp(-0.25 * d));
+    gl_FragColor = vec4(vel, 0.0, 1.0);
   }
 `;
 
@@ -404,7 +415,7 @@ export function mountFluid(opts = {}) {
   }
 
   function setupContext() {
-    const params = { alpha: false, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true } // no graphics chip: no moving background;
+    const params = { alpha: false, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true } // no graphics chip: no moving background;
     gl = canvas.getContext('webgl2', params);
     const isWebGL2 = !!gl;
     if (!isWebGL2) gl = canvas.getContext('webgl', params) || canvas.getContext('experimental-webgl', params);
@@ -578,7 +589,7 @@ export function mountFluid(opts = {}) {
   }
 
   // ---- simulation ----
-  function step(dt) {
+  function step(dt, ease = 1) {
     gl.disable(gl.BLEND);
     gl.viewport(0, 0, simW, simH);
     const tx = 1.0 / simW, ty = 1.0 / simH;
@@ -594,6 +605,10 @@ export function mountFluid(opts = {}) {
     gl.uniform1i(program.vorticity.uniforms.uCurl, curl.attach(1));
     gl.uniform1f(program.vorticity.uniforms.curl, CFG.CURL);
     gl.uniform1f(program.vorticity.uniforms.dt, dt);
+    gl.uniform2f(program.vorticity.uniforms.uEye, eye.x, 1.0 - eye.y);
+    gl.uniform1f(program.vorticity.uniforms.uAspect, W / H);
+    gl.uniform1f(program.vorticity.uniforms.uSpin, simH * 0.45);
+    gl.uniform1f(program.vorticity.uniforms.uGrip, Math.min(1, dt * 8) * stir);
     blit(velocity.write.fbo);
     velocity.swap();
 
@@ -632,7 +647,7 @@ export function mountFluid(opts = {}) {
     gl.uniform1i(adv.uniforms.uVelocity, velocityId);
     gl.uniform1i(adv.uniforms.uSource, velocityId);
     gl.uniform1f(adv.uniforms.dt, dt);
-    gl.uniform1f(adv.uniforms.dissipation, CFG.VELOCITY_DISSIPATION);
+    gl.uniform1f(adv.uniforms.dissipation, CFG.VELOCITY_DISSIPATION ** ease);
     blit(velocity.write.fbo);
     velocity.swap();
 
@@ -640,7 +655,7 @@ export function mountFluid(opts = {}) {
     if (!ext.supportLinearFiltering) gl.uniform2f(adv.uniforms.dyeTexelSize, 1.0 / dyeW, 1.0 / dyeH);
     gl.uniform1i(adv.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(adv.uniforms.uSource, density.read.attach(1));
-    gl.uniform1f(adv.uniforms.dissipation, CFG.DENSITY_DISSIPATION);
+    gl.uniform1f(adv.uniforms.dissipation, CFG.DENSITY_DISSIPATION ** ease);
     blit(density.write.fbo);
     density.swap();
   }
@@ -729,15 +744,41 @@ export function mountFluid(opts = {}) {
     p.x = x; p.y = y;
     p.moved = true;
   };
+  // for `cursorOnly`: when and how far the pointer last moved, the smoothed centre of the whirlpool and its strength (0..1)
+  let movedAt = 0, travel = 0, stir = 0;
+  const eye = { x: 0.5, y: 0.5 }, aim = { x: 0.5, y: 0.5 };
+  const track = (p, x, y) => {
+    movedAt = performance.now();
+    if (p.down) travel += Math.hypot(x - p.x, y - p.y);
+    aim.x = x / Math.max(1, win.innerWidth); aim.y = y / Math.max(1, win.innerHeight);
+  };
+  // returns how much of normal time passes: 1 while the pointer moves, easing to 0 by 1.5 s after it stops
+  const swirl = (now, dt) => {
+    if (!level.cursorOnly) { stir = 0; travel = 0; return 1; }
+    const idle = now - movedAt;
+    const drive = idle < 150 ? clamp(travel / (dt * 500), 0.45, 1) : 0;
+    travel = 0;
+    if (stir < 0.02) { eye.x = aim.x; eye.y = aim.y; } // starting from rest: begin under the pointer
+    else {
+      const k = 1 - Math.exp(-dt / 0.12);
+      eye.x += (aim.x - eye.x) * k; eye.y += (aim.y - eye.y) * k;
+    }
+    stir += (drive - stir) * (1 - Math.exp(-dt / (drive > stir ? 0.2 : 0.5)));
+    return clamp((1500 - idle) / 1000, 0, 1);
+  };
   const onMouseMove = (e) => {
     if (still() || doc.hidden || lost || destroyed) return;
+    track(pointers[0], e.clientX, e.clientY);
     moveTo(pointers[0], e.clientX, e.clientY, 5.0);
   };
   const onMouseLeave = () => { pointers[0].down = false; };
   const onTouch = (e) => {
     if (still() || doc.hidden || lost || destroyed) return;
     const t = e.touches;
-    for (let i = 0; i < t.length && i < pointers.length - 1; i++) moveTo(pointers[i + 1], t[i].clientX, t[i].clientY, 8.0);
+    for (let i = 0; i < t.length && i < pointers.length - 1; i++) {
+      track(pointers[i + 1], t[i].clientX, t[i].clientY);
+      moveTo(pointers[i + 1], t[i].clientX, t[i].clientY, 8.0);
+    }
   };
   const onTouchEnd = (e) => {
     const t = e.touches;
@@ -790,14 +831,16 @@ export function mountFluid(opts = {}) {
     if (destroyed || lost) return;
     if (lastRaf && gov.raf(now - lastRaf, now)) resize(); // quality steps back up (with a cooldown, see makeGovernor)
     lastRaf = now;
-    if (now - last >= frameMs()) {
+    if (level.cursorOnly && now - movedAt > 1500) { last = 0; stir = 0; } // resting: the picture stays as it is
+    else if (now - last >= frameMs()) {
       const gap = last ? now - last : frameMs();
       last = now;
       try {
         const dt = Math.min(gap / 1000, DT_MAX);
         applyInput(now);
-        streams(dt);
-        step(dt);
+        const ease = swirl(now, dt);
+        streams(dt * ease);
+        step(dt * ease, ease);
         render();
         if (frameMs() <= FRAME_MS && gov.drawn(gap, now)) resize();
         if (gov.stuck && !told) { told = true; opts.onSlow?.(); }
@@ -832,6 +875,7 @@ export function mountFluid(opts = {}) {
     if (still()) {
       stop();
       for (const p of pointers) { p.down = false; p.moved = false; }
+      stir = 0; travel = 0;
       settled = false;
       if (!doc.hidden) settle();
     } else start();
@@ -884,7 +928,7 @@ export function mountFluid(opts = {}) {
   reduceMq.addEventListener('change', onMotion);
   canvas.addEventListener('webglcontextlost', onLost);
 
-  root.appendChild(canvas);
+  doc.body.appendChild(canvas); // inside the page, so the glass can see it and bend it
   try {
     resize();
     if (still()) { if (!doc.hidden) settle(); }

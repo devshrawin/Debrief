@@ -130,9 +130,9 @@ try {
   const get = (sel, prop = 'value') => ev(`document.querySelector(${JSON.stringify(sel)})[${JSON.stringify(prop)}]`);
 
   // ---- 1. every new control: exists, has an accessible name and a hint, loads its default ----
-  const SWITCHES = { recordNudge: true, nudgeSkipOneOnOne: true, consentNotice: false, keepAudio: false, screenNotes: false, actionCarry: true, askExpand: true, shareExternalGuard: true };
+  const SWITCHES = { recordNudge: true, nudgeSkipOneOnOne: true, consentNotice: false, keepAudio: false, screenNotes: false, screenKeep: false, askBeforeWrite: true, carryAuto: false, askExpand: true, shareExternalGuard: true };
   const FIELDS = { keepAudioDays: '14', screenNotesEverySec: '30', consentText: 'This meeting is being transcribed by Debrief to write the minutes.', webhookUrl: '', voiceModelUrl: '' };
-  const pages = { recordNudge: 'general', nudgeSkipOneOnOne: 'general', consentNotice: 'general', keepAudio: 'general', screenNotes: 'general', actionCarry: 'minutes', askExpand: 'minutes', shareExternalGuard: 'email', keepAudioDays: 'general', screenNotesEverySec: 'general', consentText: 'general', webhookUrl: 'minutes', voiceModelUrl: 'voices' };
+  const pages = { recordNudge: 'general', nudgeSkipOneOnOne: 'general', consentNotice: 'general', keepAudio: 'general', screenNotes: 'general', carryAuto: 'minutes', askBeforeWrite: 'minutes', screenKeep: 'general', askExpand: 'minutes', shareExternalGuard: 'email', keepAudioDays: 'general', screenNotesEverySec: 'general', consentText: 'general', webhookUrl: 'minutes', voiceModelUrl: 'voices' };
   for (const [k, def] of Object.entries(SWITCHES)) {
     await tab(pages[k]);
     const r = await ev(`(() => { const f = document.getElementById('${k}'); const l = document.querySelector('label[for="${k}"]'); const d = (f.getAttribute('aria-describedby') || '').split(' ').map((i) => document.getElementById(i)?.textContent.trim()).filter(Boolean); return { exists: !!f, role: f.getAttribute('role'), name: l?.textContent.trim(), hint: d.length > 0, checked: f.checked }; })()`);
@@ -184,14 +184,14 @@ try {
   await tick('#recordNudge', false);
   await tab('minutes');
   await click('[data-seg-for="minutesEngine"] button[data-v="classic"]');
-  await tick('#actionCarry', false);
+  await tick('#carryAuto', true);
   await tick('#askExpand', false);
   await tab('email');
   await tick('#shareExternalGuard', false);
   await save();
   const s1 = await saved();
   check('saved: numbers are numbers under the right keys', s1.keepAudioDays === 30 && s1.screenNotesEverySec === 45, JSON.stringify([s1.keepAudioDays, s1.screenNotesEverySec]));
-  check('saved: switches are booleans under the right keys', s1.keepAudio === true && s1.screenNotes === true && s1.consentNotice === true && s1.recordNudge === false && s1.actionCarry === false && s1.askExpand === false && s1.shareExternalGuard === false && s1.nudgeSkipOneOnOne === true, JSON.stringify([s1.keepAudio, s1.screenNotes, s1.consentNotice, s1.recordNudge, s1.actionCarry, s1.askExpand, s1.shareExternalGuard, s1.nudgeSkipOneOnOne]));
+  check('saved: switches are booleans under the right keys', s1.keepAudio === true && s1.screenNotes === true && s1.consentNotice === true && s1.recordNudge === false && s1.carryAuto === true && s1.askExpand === false && s1.shareExternalGuard === false && s1.nudgeSkipOneOnOne === true, JSON.stringify([s1.keepAudio, s1.screenNotes, s1.consentNotice, s1.recordNudge, s1.carryAuto, s1.askExpand, s1.shareExternalGuard, s1.nudgeSkipOneOnOne]));
   check('saved: text, chunk and engine', s1.consentText === 'We are recording this call for the minutes.' && s1.sttGeminiChunk === 'short' && s1.minutesEngine === 'classic', JSON.stringify([s1.consentText, s1.sttGeminiChunk, s1.minutesEngine]));
   await send('Page.reload', {}, pg.sessionId);
   await sleep(1500);

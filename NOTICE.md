@@ -1,6 +1,6 @@
 # Third-party notices
 
-Debrief Pro bundles these third-party components. The first two are for local voice recognition, the third for MP3 downloads, the fourth draws the background.
+Debrief Pro bundles these third-party components. The first two are for local voice recognition, the third for MP3 downloads, the fourth draws the background, the last two draw the interface.
 
 ## WeSpeaker speaker model (`extension/models/wespeaker_resnet34_lm.onnx`)
 - ResNet34 speaker embedding model (VoxCeleb, large-margin fine-tuned) from the WeSpeaker project: <https://github.com/wenet-e2e/wespeaker>.
@@ -17,3 +17,10 @@ Debrief Pro bundles these third-party components. The first two are for local vo
 
 ## Moving background (`src/fluid.js`)
 - A trimmed port of WebGL Fluid Simulation, copyright 2017 Pavel Dobryakov, MIT licence: <https://github.com/PavelDoGreat/WebGL-Fluid-Simulation>. The full licence text is at the top of the file.
+
+## Liquid glass (`src/glass/vendor/`)
+- bilalgursen/liquid-glass, MIT licence: <https://github.com/bilalgursen/liquid-glass>.
+- Copyright (c) 2026 Bilal Abdullah Gürşen. The full licence text is in `src/glass/vendor/LICENSE`.
+
+## React and React DOM
+- Copyright (c) Meta Platforms, Inc. and affiliates, MIT licence: <https://github.com/facebook/react>.

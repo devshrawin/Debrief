@@ -226,7 +226,7 @@ for (const [mic, expect] of [['Ctrl+Shift+U', true], ['', false]]) {
   const first = await p.ev(`document.getElementById('startLabel').textContent`);
   await p.ev(`document.getElementById('start').click()`);
   await sleep(600);
-  const r = await p.ev(`({ label: document.getElementById('startLabel').textContent, hint: document.getElementById('shortcutHint').textContent, error: document.getElementById('error').textContent })`);
+  const r = await p.ev(`({ label: document.getElementById('startLabel').textContent, hint: document.getElementById('start').title, error: document.getElementById('error').textContent })`);
   check(`after a failed start the button and the hint are the usual ones (${expect ? 'mic shortcut set' : 'no mic shortcut'})`, /^I will tell/.test(first) && r.label === 'Start recording this tab' && /Requested device/.test(r.error) && r.hint.includes('Ctrl+Shift+Y') && r.hint.includes('Ctrl+Shift+U') === expect && /mutes your mic/.test(r.hint) === expect, { first, ...r });
   await p.close();
 }

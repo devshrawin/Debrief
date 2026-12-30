@@ -1,10 +1,11 @@
 import { chunkSecs } from './chunker.js';
 import { nearLimit, parseLimits, quotaCheck, nextQuotaReset, istClock } from './usage.js';
-import { isMeetingSite, platformHint } from './adapters/index.js';
-import { roomFor, modeHint, isMeetingUrl } from './room.js';
+import { platformHint } from './adapters/index.js';
+import { roomFor } from './room.js';
 import { allOpenActions } from './actions.js';
 import { meetingStatus } from './meetingslogic.js';
 import { getSettings, setSetting, sttReady, llmReady, getState, getMeetingMeta, listMeetingMetas, fmtTime } from './store.js';
+import { setText, setClass, setAttr } from './dom.js';
 import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,8 +29,8 @@ const levelWord = (v) => (v == null ? 'Off' : v < 0.003 ? 'Silent' : v < 0.012 ?
 function setMeter(barId, textId, v) {
   const bar = $(barId);
   bar.style.width = v == null ? '0%' : `${Math.min(100, Math.round(Math.sqrt(v) * 160))}%`;
-  bar.className = v != null && v < 0.003 ? 's' : v != null && v < 0.012 ? 'q' : '';
-  $(textId).textContent = levelWord(v);
+  setClass(bar, v != null && v < 0.003 ? 's' : v != null && v < 0.012 ? 'q' : '');
+  setText($(textId), levelWord(v));
 }
 
 const pieces = (n) => `${n} transcript piece${n === 1 ? '' : 's'}`;
@@ -51,35 +52,35 @@ async function refresh() {
   show('idleView', !st.recording);
   show('recView', !!recording);
   show('finView', !!st.stopping);
-  $('statusText').textContent = st.stopping ? 'Finishing transcription…' : st.recording ? (st.paused ? 'Paused' : st.room ? 'Recording the room' : 'Recording') : 'Idle';
+  setText($('statusText'), st.stopping ? 'Finishing transcription…' : st.recording ? (st.paused ? 'Paused' : st.room ? 'Recording the room' : 'Recording') : 'Idle');
   show('pause', !!recording);
   show('fullscreen', !!recording);
   show('liveLink', !!(recording && st.meetingId));
-  $('pause').textContent = st.paused ? 'Resume recording' : 'Pause recording';
-  $('timer').textContent = st.recording ? fmtTime((Date.now() - st.startedAt) / 1000) : '';
+  setText($('pauseLabel'), st.paused ? 'Resume recording' : 'Pause recording');
+  setText($('timer'), st.recording ? fmtTime((Date.now() - st.startedAt) / 1000) : '');
   show('start', !st.recording);
   show('modeBox', !st.recording && !blockedTab);
   show('keepRow', !st.recording && !blockedTab);
-  show('shortcutHint', !st.recording && !blockedTab);
+  if (st.recording || blockedTab) show('shortcutHint', false);
   show('stop', !!recording);
   show('live', !!recording);
   show('micRow', !!(recording && st.mic));
   const wanted = !!(st.micWanted ?? st.micOn);
-  $('micToggle').setAttribute('aria-checked', String(wanted));
+  setAttr($('micToggle'), 'aria-checked', String(wanted));
   // Following the call's own mute button: say what Debrief sees, so a button it cannot find is not a mystery.
-  $('micStateT').textContent = wanted && !st.micOn ? 'Paused: you are muted in the call' : wanted ? (st.meetMuted === false ? 'Your voice goes into the transcript (unmuted in the call)' : st.meetMuted == null ? 'Your voice goes into the transcript (the mute button in the call was not found, so your mic is always on)' : 'Your voice goes into the transcript') : 'Your voice is ignored';
-  $('micState').className = `hint ${!wanted ? 'off' : !st.micOn ? 'paused' : st.meetMuted == null ? 'unknown' : ''}`;
+  setText($('micStateT'), wanted && !st.micOn ? 'Paused: you are muted in the call' : wanted ? (st.meetMuted === false ? 'Your voice goes into the transcript (unmuted in the call)' : st.meetMuted == null ? 'Your voice goes into the transcript (the mute button in the call was not found, so your mic is always on)' : 'Your voice goes into the transcript') : 'Your voice is ignored');
+  setClass($('micState'), `hint ${!wanted ? 'off' : !st.micOn ? 'paused' : st.meetMuted == null ? 'unknown' : ''}`);
   show('micWarn', !!(recording && st.micError));
-  $('micWarn').textContent = st.micError ? `${st.room ? 'Nothing is being recorded: a room is heard only through your microphone.' : 'Only other participants are being recorded.'} ${st.micError}` : '';
+  setText($('micWarn'), st.micError ? `${st.room ? 'Nothing is being recorded: a room is heard only through your microphone.' : 'Only other participants are being recorded.'} ${st.micError}` : '');
 
   const a = recording ? st.alert : null;
   show('alert', !!a);
   if (a) {
-    $('alertTitle').textContent = a.title;
-    $('alertText').textContent = a.detail;
+    setText($('alertTitle'), a.title);
+    setText($('alertText'), a.detail);
     show('alertActionRow', a.kind === 'key' || a.kind === 'quota');
     alertGemini = (a.provider || 'gemini') === 'gemini';
-    $('alertAction').textContent = alertGemini ? 'Add a backup key' : 'Check the key in Settings';
+    setText($('alertAction'), alertGemini ? 'Add a backup key' : 'Check the key in Settings');
   }
 
   const { levels } = await chrome.storage.session.get('levels');
@@ -91,7 +92,7 @@ async function refresh() {
     } else {
       setMeter('lvTab', 'lvTabT', null);
       setMeter('lvMic', 'lvMicT', null);
-      $('lvTabT').textContent = 'No sound data: stop and restart';
+      setText($('lvTabT'), 'No sound data: stop and restart');
     }
     const m = await getMeetingMeta(st.meetingId, { counts: ['segments', 'errors'] }); // counts only, not the transcript
     const n = m?.counts.segments || 0;
@@ -102,9 +103,9 @@ async function refresh() {
       const { maxSec } = chunkSecs(loaded); // pieces differ by speech service and by the "fewer requests" choice
       spans.push(`First one lands after about ${maxSec < 90 ? `${maxSec} seconds` : `${Math.ceil(maxSec / 60)} minutes`}.`);
     }
-    info.replaceChildren(...spans.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+    if (info.textContent !== spans.join('')) info.replaceChildren(...spans.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
     info.title = errs ? 'Failed chunks are kept and can be retried from the minutes page.' : '';
-    if (st.stopping) $('finInfo').textContent = `${pieces(n)} so far. Then the minutes are written, about 30 s. You can close this popup.`;
+    if (st.stopping) setText($('finInfo'), `${pieces(n)} so far. ${loaded.askBeforeWrite ? 'Then the transcript is ready: press Write minutes.' : 'Then the minutes are written, about 30 s.'} You can close this popup.`);
     $('finOpen').onclick = (e) => {
       e.preventDefault();
       openMinutes(st.meetingId);
@@ -143,16 +144,10 @@ $('quotaWarnX').onclick = async () => {
 };
 
 
-function emptyState(title, hint) {
+function emptyState(title) {
   const d = document.createElement('div');
   d.className = 'empty';
-  const t = document.createElement('strong');
-  t.textContent = title;
-  const h = document.createElement('p');
-  h.className = 'hint';
-  h.style.margin = '0';
-  h.textContent = hint;
-  d.append(t, h);
+  d.append(Object.assign(document.createElement('strong'), { textContent: title }));
   return d;
 }
 
@@ -160,7 +155,7 @@ function emptyState(title, hint) {
 async function renderRecent() {
   const all = await listMeetingMetas({ counts: [] }); // titles, times and people only
   $('meetCount').textContent = all.length;
-  if (!all.length) return $('recent').replaceChildren(emptyState('No meetings yet', 'Recorded meetings and their minutes appear here.'));
+  if (!all.length) return $('recent').replaceChildren(emptyState('No meetings yet'));
   const st = await getState();
   $('recent').replaceChildren(
     ...all.slice(0, 3).map((m) => {
@@ -223,13 +218,6 @@ $('diagnose').onclick = async (e) => {
   renderDiag(await readPage());
 };
 
-async function detectCall() {
-  const r = await readPage();
-  const inCall = /^yes/i.test(String(r?.diag?.inCall || ''));
-  show('callBanner', inCall);
-  if (inCall) $('callSite').textContent = `${r.site || 'Meeting'} · this tab`;
-}
-
 for (const [link, page] of [['openMeetings', 'meetings.html'], ['openActions', 'actions.html'], ['askAll', 'ask.html']]) {
   $(link).onclick = (e) => {
     e.preventDefault();
@@ -263,7 +251,6 @@ function paintMode() {
   const room = currentRoom();
   $('modeOnline').setAttribute('aria-checked', String(!room));
   $('modeRoom').setAttribute('aria-checked', String(room));
-  $('modeHint').textContent = modeHint(tabUrl, room, chosenRoom !== null && chosenRoom !== !isMeetingUrl(tabUrl));
   if ($('start').dataset.notice !== '1') $('startLabel').textContent = blockedTab ? 'Recording not available here' : room ? 'Start recording the room' : 'Start recording this tab';
 }
 for (const [id, value] of [['modeOnline', false], ['modeRoom', true]]) {
@@ -283,6 +270,7 @@ $('start').onclick = async () => {
     if ($('start').dataset.notice !== '1') {
       $('start').dataset.notice = '1';
       label.textContent = 'I will tell everyone I am recording. Start';
+      show('shortcutHint', true); // the one line that must be read before the first recording
       $('shortcutHint').textContent = 'Recording people without telling them can be illegal where you work or live. Debrief records only the tab you pick, and keeps it on your computer and with the services you chose.';
       return;
     }
@@ -303,21 +291,19 @@ $('start').onclick = async () => {
   } finally {
     $('start').disabled = false;
     paintMode();
+    show('shortcutHint', false);
     paintShortcutHint().catch(() => {});
     refresh();
   }
 };
 
-// The line under Start names the shortcuts as they are set in Chrome now (they can be changed or removed there).
+// The Start button's tooltip names the shortcuts as they are set in Chrome now (they can be changed or removed there).
 async function paintShortcutHint() {
   const all = await chrome.commands.getAll();
   const keys = (name) => all.find((c) => c.name === name)?.shortcut;
-  const kbd = (s) => `<kbd>${s.split('+').join('</kbd>+<kbd>')}</kbd>`;
   const rec = keys('toggle-recording');
   const mic = keys('toggle-mic');
-  $('shortcutHint').innerHTML = rec
-    ? `Tell people you are recording. ${kbd(rec)} also starts and stops${mic ? `, ${kbd(mic)} mutes your mic` : ''}.`
-    : 'Tell people you are recording. Set a start/stop shortcut at chrome://extensions/shortcuts.';
+  $('start').title = rec ? `${rec} also starts and stops${mic ? `, ${mic} mutes your mic` : ''}` : '';
 }
 
 $('liveLink').onclick = async () => {
@@ -347,11 +333,11 @@ $('discard').onclick = async () => {
   const b = $('discard');
   if (b.dataset.sure !== '1') {
     b.dataset.sure = '1';
-    b.textContent = 'Tap again to delete it. No transcript, no minutes.';
+    b.querySelector('span').textContent = 'Tap again to delete it. No transcript, no minutes.';
     clearTimeout(discardTimer);
     discardTimer = setTimeout(() => {
       b.dataset.sure = '';
-      b.textContent = 'Started by mistake? Discard this recording';
+      b.querySelector('span').textContent = 'Started by mistake? Discard this recording';
     }, 5000);
     return;
   }
@@ -396,6 +382,7 @@ for (const id of ['openSettings', 'openSettings1']) {
     await setSetting({ keepAudio: on });
   };
   loaded = s;
+  $('finInfo').textContent = `${s.askBeforeWrite ? 'Then the transcript is ready: press Write minutes.' : 'Then the minutes are written, about 30 s.'} You can close this popup.`;
   const ready = sttReady(s) && llmReady(s);
   show('setup', !ready);
   const needGemini = (s.sttProvider === 'gemini' || s.llmProvider === 'gemini') && !s.geminiKey;
@@ -421,7 +408,6 @@ for (const id of ['openSettings', 'openSettings1']) {
   await refresh();
   usageWarning();
   await renderRecent();
-  if (isMeetingSite(host)) detectCall();
   setInterval(refresh, 1000);
   setTimeout(paintActionCount, 0);
 })();

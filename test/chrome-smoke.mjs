@@ -323,6 +323,7 @@ try {
   check('minutes page: unnamed voices of this meeting can be named at once, a pause shows in the transcript', named && nb.shown && nb.rows === 1 && nb.playHidden === true && nb.pauseRow && nb.saved && nb.hidden, JSON.stringify(nb));
   await opts.evaluate(`chrome.storage.local.remove(['meeting:nm1', 'voices']).then(async () => { const ids = (await chrome.storage.local.get('meetingIds')).meetingIds || []; await chrome.storage.local.set({ meetingIds: ids.filter((x) => x !== 'nm1') }); })`);
 
+  await opts.evaluate(`chrome.storage.local.get('settings').then((r) => chrome.storage.local.set({ settings: { ...r.settings, askBeforeWrite: false } }))`); // the countdown below
   // ---- Pro: the choices offered when a recording stops ----
   await opts.evaluate(`(async () => {
     const meeting = { id: 'sc1', title: 'Start card test', startedAt: Date.now() - 900000, endedAt: Date.now() - 1000, segments: [{ t: 0, dur: 30, src: 'others', text: 'We agreed to ship on Friday.' }], errors: [], mom: '' };

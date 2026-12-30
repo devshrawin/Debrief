@@ -1,9 +1,9 @@
+import { setText } from './dom.js';
 import './topnav.js';
 import { renderMd, decorateMinutes as decorateMd } from './md.js';
 import { cleanTranscript, makeDeduper, isLegacyCapture } from './sttclean.js';
 import { renderMinutesHtml, isTemplateMd, setOrg, parseDirectory } from './orgtemplate.js';
 import { mountAsk } from './askui.js';
-import { mountSideList } from './sidelist.js';
 import { fmtDay, fmtClock } from './datefmt.js';
 import { mountEditor } from './mdedit.js';
 import { modal } from './modal.js';
@@ -125,7 +125,7 @@ function renderMeta() {
   if (document.activeElement !== $('title')) $('title').value = meeting.title; // a title being typed stays
   fitTitle();
   document.title = `${meeting.title} · Debrief`;
-  paintCarried(meeting, { detach: detachCarry, attach: attachCarry, off: settings?.actionCarry === false, busy: jobBusy });
+  paintCarried(meeting, { detach: detachCarry, attach: attachCarry, off: settings?.carryAuto === false && !meeting.carryOn, busy: jobBusy });
 }
 
 // The earlier meeting's actions were pulled into these minutes by mistake (wrong series, or just noise): take the section
@@ -149,7 +149,7 @@ async function detachCarry() {
   paintMailButton();
 }
 async function attachCarry() {
-  await patchMeeting({ carryOff: false });
+  await patchMeeting({ carryOff: false, carryOn: true });
   renderMeta();
   $('mailStatus').textContent = 'Open actions from the earlier meeting will be reviewed the next time the minutes are written.';
 }
@@ -388,6 +388,7 @@ $('typeSel').onchange = async (e) => {
 // the start card shows the chosen format as text; "change" goes to the one switch
 $('fmtChange').onclick = (e) => {
   e.preventDefault();
+  showTab($('tabMom'));
   ($('fmtSwitch').querySelector('[aria-checked="true"]') || $('fmtSwitch').querySelector('button')).focus();
 };
 $('mailTranscript').onchange = async (e) => {
@@ -405,16 +406,28 @@ const cd = { timer: null };
 function showStartCard(job) {
   paintFormat();
   $('startCard').classList.remove('hidden');
+  paintAsk();
   syncState();
   clearInterval(cd.timer);
   if (job?.held || !job?.countdownEnd) {
     $('startCount').textContent = job?.held ? 'Press the button when you are ready.' : 'Getting ready…';
     return;
   }
-  const tick = () => ($('startCount').textContent = `Writing automatically in ${Math.max(0, Math.ceil((job.countdownEnd - Date.now()) / 1000))} s`);
+  const tick = () => setText($('startCount'), `Writing automatically in ${Math.max(0, Math.ceil((job.countdownEnd - Date.now()) / 1000))} s`);
   tick();
   cd.timer = setInterval(tick, 500);
 }
+// What the card says before anything is sent: previous actions are left out unless ticked, and where the text goes.
+function paintAsk() {
+  $('carryOn').checked = !meeting.carryOff && !!(meeting.carryOn || settings.carryAuto);
+  const to = settings.emailAuto && settings.emailWebhook && settings.emailTo ? ` They are then emailed to ${settings.emailTo}.` : '';
+  $('sendHint').textContent = `Writing the minutes sends the transcript to ${modelLabel(settings)}.${to}`;
+}
+$('carryOn').onchange = async (e) => {
+  await patchMeeting({ carryOn: e.target.checked, carryOff: false });
+  // unticked while Settings says always: say so for this meeting
+  if (!e.target.checked && settings.carryAuto) await patchMeeting({ carryOff: true });
+};
 function hideStartCard() {
   $('startCard').classList.add('hidden');
   syncState();
@@ -429,6 +442,7 @@ $('startCard').addEventListener('pointerdown', holdJob, { once: true });
 $('startCard').addEventListener('keydown', holdJob, { once: true });
 async function startWriting() {
   clearInterval(cd.timer);
+  showTab($('tabMom'));
   hideStartCard();
   await saveNotes();
   await runGenerate();
@@ -494,7 +508,7 @@ function renderTranscript() {
       row.children[1].textContent = r.who;
       row.children[1].className = `who ${r.src}${r.flag ? ` ${r.flag}` : shown || r.own ? ' named' : ''}${r.own ? ' own' : ''}`;
       if (r.src === 'screen') {
-        paintScreenRow(row, r);
+        paintScreenRow(row, r, meeting.id);
         return row;
       }
       // a line of the other people (or of the room) can be named by hand: click the label
@@ -871,38 +885,32 @@ async function emailMom() {
 }
 
 // ---- ask about this meeting ----
+// The panel drops from the Ask button of the top menu (and the one by the title); closed until asked for.
 function initAskRail() {
-  const K = 'db.mom.askRail';
   const wrap = document.querySelector('.with-rail');
-  const link = $('askLink');
-  if (!wrap) return;
-  const get = () => {
-    try {
-      return localStorage.getItem(K);
-    } catch {
-      return null;
-    }
-  };
-  const set = (v) => {
-    try {
-      localStorage.setItem(K, v);
-    } catch {}
-  };
-  function setRail(open, { save = true, focus = false } = {}) {
+  const panel = $('askRail');
+  if (!wrap || !panel) return;
+  const openers = [document.querySelector('.mainnav a[href="ask.html"]'), $('askLink')].filter(Boolean);
+  let opener = openers[0];
+  const isOpen = () => !wrap.classList.contains('rail-closed');
+  function setRail(open, { focus = false } = {}) {
     wrap.classList.toggle('rail-closed', !open);
-    link?.setAttribute('aria-expanded', String(open));
-    if (save) set(open ? 'open' : 'closed');
-    if (focus) (open ? $('askBox').querySelector('input,textarea') : link)?.focus();
+    for (const o of openers) o.setAttribute('aria-expanded', String(open));
+    if (focus) (open ? $('askBox').querySelector('input,textarea') : opener)?.focus();
   }
-  setRail(get() ? get() === 'open' : matchMedia('(min-width:1040px)').matches, { save: false });
+  setRail(false);
   $('askRailClose').onclick = () => setRail(false, { focus: true });
-  link?.addEventListener('click', (e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
-    const open = wrap.classList.contains('rail-closed');
-    setRail(open, { focus: open });
-    if (open) $('askRail').scrollIntoView({ block: 'nearest' });
-  });
+  for (const o of openers) {
+    o.setAttribute('aria-controls', 'askRail');
+    o.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return; // the whole Ask page in a new tab still works
+      e.preventDefault();
+      opener = o;
+      setRail(!isOpen(), { focus: !isOpen() });
+    });
+  }
+  addEventListener('keydown', (e) => e.key === 'Escape' && isOpen() && setRail(false, { focus: true }));
+  addEventListener('pointerdown', (e) => isOpen() && !panel.contains(e.target) && !openers.some((o) => o.contains(e.target)) && setRail(false));
 }
 
 function mountAskBox() {
@@ -1510,7 +1518,6 @@ function openAt() {
   initShare();
   mountAskBox();
   initAskRail();
-  mountSideList(id).catch(() => {}); // only a way to other meetings: this page works without it
   renderMeta();
   renderErrors();
   renderTranscript();
@@ -1523,6 +1530,8 @@ function openAt() {
     await retryPending();
     return before - (await listPending(id)).length;
   };
+  // the transcript first: the minutes are written when asked for
+  if (settings.askBeforeWrite && !meeting.mom && meeting.endedAt && meeting.segments.length) showTab($('tabTr'));
   openAt();
   $('retry').onclick = async () => {
     const recovered = await retryAndCount();

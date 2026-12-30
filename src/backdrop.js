@@ -1,5 +1,6 @@
 // The background of every Debrief page: a slow coloured fluid behind the glass (fluid.js). It only decorates. Without a graphics
 // chip, with the setting off, or when the person asked their computer for less, the still colours in style.css stay instead.
+import './glass/glass.tsx';
 import { mountFluid } from './fluid.js';
 import { PALETTES, backdropLevel, soundEnergy } from './backdroppalette.js';
 

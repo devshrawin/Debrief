@@ -133,6 +133,22 @@ main { display: block; }
   .foot .btn { padding: 0 12px; white-space: nowrap; }
   #next { min-width: 0; }
 }
+/* a wide window: the step list on the left, the page's cards side by side in the rest of it */
+@media (min-width: 900px) {
+  body.welcome .shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; max-width: none; margin: 0; padding: 0 32px; }
+  .shell > .rail { position: sticky; top: 0; align-self: start; height: calc(100vh / var(--ui-zoom, 1)); padding: 28px 0; }
+  .rail .brand { justify-content: flex-start; }
+  .shell .steps-nav { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; min-height: 0; overflow-y: auto; }
+  .shell .steps-nav button { width: 100%; }
+  .shell .steps-nav li .nm { display: inline; }
+  .shell #skipAll { margin-top: auto; align-self: flex-start; }
+  .shell > main { display: flex; flex-direction: column; min-width: 0; }
+  .shell #stage { flex: 1; padding-top: 28px; }
+  .shell .wrap { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: stretch; }
+  .shell .wrap > * { flex: 1 1 440px; min-width: 0; }
+  .shell .wrap > :first-child, .shell .wrap > .status { flex-basis: 100%; }
+}
+
 /* the status line under a field (the shared .status is a round marker; here it is a line of text) */
 .wrap .status { width: auto; height: auto; border: 0; border-radius: 0; background: none; display: flex; place-items: normal; font: 400 13.5px/1.45 var(--font-sans); color: var(--text-2); }
 .wrap .status.ok { color: var(--ok-text); font-weight: 600; }

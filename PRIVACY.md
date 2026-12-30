@@ -1,6 +1,6 @@
 # Debrief privacy policy
 
-_Last updated 2026-12-28 (version 1.5.0)._
+_Last updated 2026-12-30 (version 1.6.0)._
 
 Debrief is a Chrome extension that records the audio of a meeting tab you choose and turns it into a transcript and minutes of meeting.
 
@@ -12,7 +12,7 @@ Debrief is a Chrome extension that records the audio of a meeting tab you choose
 - **Your settings** and **your own API keys** for the services you choose.
 - **The recording itself**, only if you switch on *Keep the recording*: compressed audio kept on your computer for the number of days you choose, so you can play a line back or download the recording as an MP3 file. The MP3 is made on your computer; where you keep it is up to you. The recording stays on your computer unless you use *Read this part again*, which sends that stretch to your speech-to-text service. Recordings already kept stay until they expire or you delete them, even after you switch the setting off.
 - **Audio that could not be transcribed.** If a piece of audio fails to transcribe (no connection, a service error), it stays in your browser's storage on this computer so it can be tried again. It stays until it is retried successfully, until you delete the meeting, or for 30 days at most, after which Debrief deletes it.
-- **Pictures of the meeting tab**, only if you switch on *Describe what is shown on the shared screen*: one still picture of the whole meeting tab as you see it (the shared screen, and anything else visible in the tab, such as participant tiles or the chat panel), sent to the service that writes your minutes, which returns a short description. On Google Meet Debrief only looks while someone is presenting; on other meeting apps it cannot tell, so it looks whenever the picture changes. The picture is not kept; the description is.
+- **Pictures of the meeting tab**, only if you switch on *Describe what is shown on the shared screen*: one still picture of the whole meeting tab as you see it (the shared screen, and anything else visible in the tab, such as participant tiles or the chat panel), sent to the service that writes your minutes, which returns a short description. On Google Meet Debrief only looks while someone is presenting; on other meeting apps it cannot tell, so it looks whenever the picture changes. The picture is not kept (the description is), unless you also switch on *Keep screen pictures*: then it is saved on your computer until you delete the meeting. Saved pictures are never emailed, shared, backed up or uploaded again.
 - **Voice fingerprints** (numbers describing a voice, used to put names on speakers) and, when you add a voice or switch on learning, one short clip of about 8 seconds per voice so you can hear who it is. The clips stay on your computer; switch them off with Keep short samples of voices.
 
 ## Where it goes

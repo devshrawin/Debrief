@@ -120,7 +120,7 @@ const check = (name, cond, detail = '') => {
   if (!cond) failed = true;
 };
 
-const settings = { llmProvider: 'openai', oaBase: `http://127.0.0.1:${PORT}/v1`, oaModel: 'fake', sttProvider: 'openai', sttBase: `http://127.0.0.1:${PORT}/v1`, sttModel: 'fake', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'classic', calendarLookup: false, emailAuto: false, voiceOn: false, voiceLearn: false, emailTo: 'me@acme.com', myOrgDomains: 'example.com', emailWebhook: 'https://script.google.com/macros/s/TEST/exec', emailSecret: 'test' };
+const settings = { llmProvider: 'openai', askBeforeWrite: false, oaBase: `http://127.0.0.1:${PORT}/v1`, oaModel: 'fake', sttProvider: 'openai', sttBase: `http://127.0.0.1:${PORT}/v1`, sttModel: 'fake', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'classic', calendarLookup: false, emailAuto: false, voiceOn: false, voiceLearn: false, emailTo: 'me@acme.com', myOrgDomains: 'example.com', emailWebhook: 'https://script.google.com/macros/s/TEST/exec', emailSecret: 'test' };
 const meeting = (id, extra = {}) => ({ id, title: `Meeting ${id}`, startedAt: Date.now() - 600000, endedAt: Date.now() - 1000, segments: [{ t: 3, src: 'me', text: 'Take the depots live.' }, { t: 65, src: 'others', text: 'Prya agreed to ship on Friday.' }], errors: [], mom: '', ...extra });
 
 try {

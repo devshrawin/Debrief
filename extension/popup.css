@@ -1,16 +1,15 @@
 /* Toolbar popup. Tokens and shared controls come from style.css and compat.css. */
 body.popup { width: 380px; min-width: 360px; max-width: 400px; margin: 0; min-height: 0; max-height: 600px; overflow-x: hidden; overflow-y: auto; display: block; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.stack { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.stack { padding: 8px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
 .stack > * { margin: 0; }
 .stack .hint { line-height: 1.55; }
 
-header.top { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 52px 6px; }
-header.top h1 { margin: 0; flex: 0 1 auto; flex-direction: column; text-align: center; font-size: 15px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+header.top { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 52px 2px; }
+header.top h1 { margin: 0; flex: 0 1 auto; text-align: center; font-size: 15px; display: flex; align-items: center; gap: 8px; min-width: 0; }
 header.top h1 img { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 header.top h1 > span { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; line-height: 1.2; }
 header.top .icon-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
-header.top h1 .tag { font-size: 12px; color: var(--text-2); font-weight: 400; }
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--pane); box-shadow: var(--shadow-1); color: var(--text); }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 
@@ -24,7 +23,7 @@ header.top h1 .tag { font-size: 12px; color: var(--text-2); font-weight: 400; }
 .banner .pip, .pip { width: 10px; height: 10px; border-radius: 50%; background: var(--warn-text); flex: none; }
 .banner small { font-size: 12.5px; }
 .banner strong.blk { display: block; }
-#quotaWarn, #usageWarn, #callBanner { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn-text); }
+#quotaWarn, #usageWarn { background: var(--callout-bg); border-color: transparent; box-shadow: inset 3px 0 0 var(--warn-text), var(--rim); color: var(--text); }
 
 .mode { display: flex; flex-direction: column; }
 #modeSeg > button { height: 30px; font-size: 12.5px; }
@@ -55,7 +54,7 @@ header.recbar strong { color: var(--rec-text); flex: 1; }
 #timer { grid-column: 1 / -1; justify-self: center; font-size: 64px; font-weight: 250; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 header.recbar .recdot { width: 10px; height: 10px; }
 
-.alertbar { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--warn-soft); border: 1px solid var(--warn-border); color: var(--warn-text); }
+.alertbar { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--callout-bg); box-shadow: inset 3px 0 0 var(--warn-text), var(--rim); color: var(--text); }
 #alert .body { flex: 1; font-size: 13px; line-height: 1.55; min-width: 0; overflow-wrap: anywhere; }
 #alert strong { display: block; }
 #alert a { font-weight: 700; color: inherit; }
@@ -94,15 +93,18 @@ header.recbar .recdot { width: 10px; height: 10px; }
 .item.open { text-decoration: none; color: var(--text); }
 .item .t { font-weight: 600; }
 .item .m { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; }
-.empty { padding: 24px 16px; gap: 6px; }
-.item .t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; }
+.empty { padding: 20px 16px; gap: 6px; }
+.item > div { min-width: 0; }
+.item .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a warning or error takes the room of the third meeting, so the popup still needs no scrolling */
+body.popup:has(#idleView .banner:not(.hidden)) #recent .item:nth-child(n+3) { display: none; }
 
 #recent + *, h2.lbl { margin: 0; }
 h2.lbl { margin-bottom: 4px; }
 #helpBox > summary { cursor: pointer; font-size: 13px; color: var(--text-2); text-align: center; }
 #helpBox .linkrow { padding-top: 6px; }
 /* always in view: the way from the popup to the full pages */
-.popnav { position: sticky; bottom: 10px; z-index: 5; margin: 0 12px 12px; padding: 5px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--read); border-radius: 30px; }
+.popnav { position: sticky; bottom: 8px; z-index: 5; margin: 0 12px 8px; padding: 5px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--read); border-radius: 30px; }
 .popnav a { border-radius: 25px; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 52px; padding: 4px; color: var(--text); font: 550 13px/20px var(--font-sans); text-decoration: none; }
 .popnav a:hover { background: var(--surface-2); }
 .popnav .badge { height: 18px; padding: 0 6px; font-size: 11px; vertical-align: 1px; }

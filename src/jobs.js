@@ -299,7 +299,7 @@ const dateOf = (ms) => (Number.isFinite(ms) ? new Date(ms).toLocaleDateString('e
 // Best effort: anything missing or failing here means "no carry", never a failed job.
 // A rewrite of the same minutes still lists the actions this meeting closed earlier (doneBy), so its table does not shrink.
 async function prepareCarry(meeting, settings, io) {
-  if (settings.actionCarry === false || meeting.carryOff || typeof io.listMeetingMetas !== 'function') return null; // carryOff: the person stopped this meeting reviewing an earlier one's actions
+  if ((!meeting.carryOn && settings.carryAuto === false) || meeting.carryOff || typeof io.listMeetingMetas !== 'function') return null; // carryOff: the person stopped this meeting reviewing an earlier one's actions
   const typeOf = (m) => pickType(settings.meetingTypes, m);
   const metas = await io.listMeetingMetas({ counts: [] });
   const prev = previousInSeries(meeting, metas, typeOf);
@@ -529,6 +529,9 @@ export function createJobRunner(deps = {}) {
       },
     };
     try {
+      // the person's Write minutes is saved at once, so a runner that dies before the writing does not lose it (never from a resume)
+      job.decide = () => patch({ decided: true });
+      if ((force && !resume) || job.forced) await job.decide();
       const cutShort = meeting.job?.state === 'emailing'; // the last runner stopped somewhere in the sending
       await setJob({ state: 'queued', error: null, held: false, countdownEnd: null, aborted: false, empty: false });
       if (!llmReady(settings)) return await setJob({ state: 'failed', error: 'Choose the service that writes the minutes in Settings → Minutes first.' });
@@ -558,8 +561,10 @@ export function createJobRunner(deps = {}) {
       // the 10 s "before the minutes are written" countdown; touching the minutes page holds it
       // `parked`: the job is ending because it is held, so a "Write minutes" that arrives now must start a new one (see run)
       const park = () => ((job.parked = true), setJob({ state: 'queued', held: true, countdownEnd: null }));
-      if (!force && !job.forced && !meeting.decided && !meeting.mom) {
-        if (job.held) return await park();
+      // a resume skips the countdown, but never the wait for Write minutes when that was asked for
+      const resumed = resume && settings.askBeforeWrite !== true;
+      if (!force && !resumed && !job.forced && !meeting.decided && !meeting.mom) {
+        if (job.held || settings.askBeforeWrite === true) return await park(); // asked for: wait for Write minutes
         await setJob({ state: 'queued', countdownEnd: d.now() + d.countdownMs });
         await new Promise((resolve) => {
           const t = setTimeout(resolve, d.countdownMs);
@@ -584,6 +589,8 @@ export function createJobRunner(deps = {}) {
         } catch (e) {
           if (gone) return;
           const stopped = job.ctl.signal.aborted;
+          // Stop undoes "Write minutes": reopening the page must not send the transcript again on its own
+          if (stopped) await patch({ decided: false });
           return await setJob({ state: 'failed', error: stopped ? 'Stopped.' : e.message, aborted: stopped });
         }
         if (result.deleted) lost();
@@ -634,6 +641,7 @@ export function createJobRunner(deps = {}) {
       }
     } catch (e) {
       const stopped = job.ctl.signal.aborted;
+      if (stopped && !gone) await patch({ decided: false }).catch(() => {});
       if (!gone) await setJob({ state: 'failed', error: stopped ? 'Stopped.' : e.message, ...(stopped ? { aborted: true } : {}) }).catch(() => {});
     } finally {
       clearInterval(beat);
@@ -644,7 +652,7 @@ export function createJobRunner(deps = {}) {
   }
 
   // Starts a job for a meeting, unless one is already running for it (opening the page twice is one job).
-  // force: skip the countdown (the person pressed Write minutes, or a job is being resumed).
+  // force: skip the countdown (the person pressed Write minutes). resume: a job whose runner died is being picked up.
   function run(id, { force = false, reread = false, resume = false } = {}) {
     const cur = running.get(id);
     if (cur) {
@@ -657,13 +665,14 @@ export function createJobRunner(deps = {}) {
         // a countdown (held or not) is cut short; a job that is already writing is left alone
         cur.forced = true;
         cur.held = false;
+        if (!resume) cur.decide?.().catch(() => {});
         cur.release?.();
       }
       return { ok: true, running: true };
     }
     const job = { ctl: new AbortController(), held: false, release: null };
     running.set(id, job);
-    job.done = pipeline(id, job, { force: force || resume, reread, resume }).finally(() => {
+    job.done = pipeline(id, job, { force, reread, resume }).finally(() => {
       running.delete(id);
       if (!job.again) return d.onIdle(running.size); // (else no "idle": the offscreen document would be closed under the new job)
       run(id, job.again);

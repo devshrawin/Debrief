@@ -84,7 +84,7 @@ try {
   const base = `http://127.0.0.1:${PORT}/v1`;
   await opts.evaluate(`(async () => {
     await chrome.storage.local.set({
-      settings: { sttProvider: 'openai', sttBase: '${base}', sttModel: 'w', llmProvider: 'openai', oaBase: '${base}', oaModel: 'fake', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'classic', calendarLookup: false, emailAuto: false },
+      settings: { sttProvider: 'openai', sttBase: '${base}', sttModel: 'w', llmProvider: 'openai', askBeforeWrite: false, oaBase: '${base}', oaModel: 'fake', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'classic', calendarLookup: false, emailAuto: false },
       'meeting:off1': { id: 'off1', title: 'Offline', startedAt: Date.now() - 600000, endedAt: Date.now() - 500000, segments: [], errors: [], mom: '', job: { state: 'failed', error: 'The audio could not be transcribed yet (Failed to fetch).', beat: 1 } },
       meetingIds: ['off1'],
     });
@@ -131,8 +131,8 @@ try {
   for (const [name, mic] of [['a set mic shortcut', '⌥⇧K'], ['no mic shortcut', '']]) {
     const stub = `chrome.commands.getAll = async () => [{ name: 'toggle-recording', shortcut: '⌥⇧M' }, { name: 'toggle-mic', shortcut: '${mic}' }];`;
     const p = await openPage(`chrome-extension://${id}/popup.html`, 2000, stub);
-    const hint = await p.evaluate(`document.getElementById('shortcutHint').innerHTML`);
-    check(`the shortcut hint shows ${name}`, hint.includes('<kbd>⌥⇧M</kbd>') && !hint.includes('<kbd>Alt</kbd>') && (mic ? hint.includes('<kbd>⌥⇧K</kbd> mutes your mic') : !/mic/.test(hint)), hint);
+    const hint = await p.evaluate(`document.getElementById('start').title`);
+    check(`the shortcut hint shows ${name}`, hint.includes('⌥⇧M') && (mic ? hint.includes('⌥⇧K mutes your mic') : !/mic/.test(hint)), hint);
   }
 
   // both allowance warnings and their close buttons

@@ -87,7 +87,7 @@ try {
   const base = (extra) => `startedAt: Date.now() - 3600000, endedAt: Date.now() - 1000, errors: [], mom: '', ${extra}`;
   await opts.evaluate(`(async () => {
     await chrome.storage.local.set({
-      settings: { llmProvider: 'openai', oaBase: 'http://127.0.0.1:${PORT}/v1', oaModel: 'fake', minutesFormat: 'standard', minutesMode: 'quick', calendarLookup: false, emailAuto: false, voiceOn: false },
+      settings: { llmProvider: 'openai', askBeforeWrite: false, oaBase: 'http://127.0.0.1:${PORT}/v1', oaModel: 'fake', minutesFormat: 'standard', minutesMode: 'quick', calendarLookup: false, emailAuto: false, voiceOn: false },
       'meeting:gp1': { id: 'gp1', title: 'With a gap', ${base(`segments: ${JSON.stringify(segs)}, pauses: [{ from: 600, to: 700 }]`)} },
       'meeting:gp2': { id: 'gp2', title: 'Whole', ${base(`segments: ${JSON.stringify([{ t: 3, c: 0, dur: 150, src: 'others', text: 'All of it was said.' }, { t: 160, c: 150, dur: 150, src: 'others', text: 'And continued here.' }])}`)} },
       'meeting:gp3': { id: 'gp3', title: 'Found while recording', ${base(`segments: ${JSON.stringify([{ t: 3, c: 0, dur: 150, src: 'others', text: 'Start.' }, { t: 160, c: 150, dur: 150, src: 'others', text: 'More.' }])}, gaps: [{ t: 150, dur: 150, voicedSec: 120, chars: 20 }], silences: [{ t: 400, dur: 100 }]`)} },

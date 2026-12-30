@@ -23,10 +23,6 @@
 <a class="btn icon sm plain" href="options.html" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></a>
 </div></div></header>
 <main class="page"><div class="with-list">
-<nav class="side-list no-print hidden" id="sideList" aria-label="Your meetings">
-  <div class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="sideQ" type="search" placeholder="Find a meeting" aria-label="Find a meeting" autocomplete="off"></div>
-  <ul id="sideItems"></ul>
-</nav>
 <div class="with-rail"><div class="mom-col">
   <header class="page-head">
     <div class="titles">
@@ -63,6 +59,15 @@
   <div id="pendingBox" class="state warnc hidden no-print" role="status"><div><strong>Recovering missing audio</strong><p id="pendingText"></p></div><button id="retry">Retry transcription</button></div>
 
 
+  <section class="startcard no-print hidden" id="startCard" aria-labelledby="hStart">
+    <h2 id="hStart">Before the minutes are written</h2>
+    <label class="startrow"><input type="checkbox" id="carryOn"> Include open actions from the previous meeting in this series</label>
+    <p class="hint" id="sendHint"></p>
+    <p class="startrow"><span class="lab">Format:</span> <strong id="fmtText"></strong> · <a href="#" id="fmtChange">change</a></p>
+    <p class="hint">The format switch is on the Minutes tab. Whether the transcript is attached is set under Send; the defaults are in Settings → Email → Attachments.</p>
+    <div class="row-x"><button id="startNow" class="btn primary">Write minutes</button><span id="startCount" class="hint" role="status"></span></div>
+  </section>
+
   <div class="tabs no-print" role="tablist" aria-label="View">
     <button role="tab" id="tabMom" data-tab="momTab" aria-selected="true" aria-controls="momTab" class="active">Minutes</button>
     <button role="tab" id="tabTr" data-tab="trTab" aria-selected="false" aria-controls="trTab" tabindex="-1">Transcript <span class="count" id="trCount"></span></button>
@@ -71,12 +76,6 @@
 
   <div id="momTab" class="panel" role="tabpanel" aria-labelledby="tabMom">
     <div id="nameBanner" class="banner info no-print hidden" role="status"><div class="banner-b" id="nameBannerText"></div><button type="button" class="btn sm" id="nameGo">Name voices</button></div>
-    <section class="startcard no-print hidden" id="startCard" aria-labelledby="hStart">
-      <h2 id="hStart">Before the minutes are written</h2>
-      <p class="startrow"><span class="lab">Format:</span> <strong id="fmtText"></strong> · <a href="#" id="fmtChange">change</a></p>
-      <p class="hint">The format switch is just below this card. Whether the transcript is attached is set under Send; the defaults are in Settings → Email → Attachments.</p>
-      <div class="row-x"><button id="startNow" class="btn primary">Write minutes</button><span id="startCount" class="hint" role="status"></span></div>
-    </section>
 
     <div class="actbar no-print">
       <button id="gen" class="btn primary">Write minutes</button>
@@ -176,7 +175,9 @@
   </div>
 </div>
 <aside class="rail-stack no-print" id="askRail" aria-label="Meeting tools">
-  <section class="card"><div class="card-head"><h2>Ask about this meeting</h2><button type="button" class="rail-close" id="askRailClose" aria-label="Close the Ask panel" aria-controls="askRail"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="card-body"><div id="askBox" aria-label="Ask about this meeting"></div></div></section>
+  <div class="rail-scroll">
+  <section class="card"><div class="card-head"><h2>Ask about this meeting</h2><button type="button" class="rail-close" id="askRailClose" aria-label="Close the Ask panel" aria-controls="askRail"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="card-body"><div id="askBox" aria-label="Ask about this meeting"></div><a class="ask-all" href="ask.html">Ask all meetings</a></div></section>
+  </div>
 </aside></div></div></main>
 <script src="dist/mom.js"></script>
 </body>

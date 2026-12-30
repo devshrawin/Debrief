@@ -148,7 +148,7 @@ html { -webkit-text-size-adjust: 100%; }
 ::-webkit-scrollbar { width: 0; height: 0; display: none; }
 /* ...except the inner scroll areas (settings rail, the popup, pick lists, long text boxes): a thin, quiet bar so a cut-off list shows that it scrolls.
    A standard scrollbar-width beats the ::-webkit-scrollbar rule above in current Chrome. */
-.settings-rail, .pick-list, textarea, .code pre, pre#script, .lv-log, html:has(> body.popup):not(.in-panel) {
+.rail-scroll, .pick-list, textarea, .code pre, pre#script, .lv-log, html:has(> body.popup):not(.in-panel) {
   scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-2) 45%, transparent) transparent;
 }
 /* The still background. The moving one (src/backdrop.js) is a canvas drawn over it, behind the page. */
@@ -173,6 +173,8 @@ a:hover { text-decoration-thickness: 2px; }
 .i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .i.lg { width: 20px; height: 20px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 
 /* ---------- 2. Type ---------- */
 .t-display { font: 700 32px/40px var(--font-sans); letter-spacing: -0.022em; }
@@ -277,7 +279,7 @@ textarea.input { height: auto; min-height: 84px; padding: 10px 12px; line-height
 
 /* ---------- 6. Containers ---------- */
 /* Glass panes. Every pane on every page is in this one list; a pane inside a pane stays flat. */
-.card, .rows, .doc, .mt-list, .ac-group, .startcard, .side-list, .settings-rail, .savebar, .foot, .playbar, .popnav, .livebar, .dock {
+.card, .rows, .doc, .mt-list, .ac-group, .startcard, .navmenu, .settings-rail, .savebar, .foot, .playbar, .popnav, .livebar, .dock {
   background: var(--pane); border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-2);
   -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
 }
@@ -426,10 +428,10 @@ body.popup { width: 380px; min-width: 360px; max-width: 400px; min-height: 520px
 /* ---------- 13. Settings ---------- */
 .settings { display: grid; grid-template-columns: 308px minmax(0, 1fr); min-height: 100vh; }
 .settings-rail {
-  position: sticky; top: 14px; height: calc(100vh - 28px); margin: 14px 0 14px 14px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 16px;
-  padding: 18px 14px 16px;
+  position: sticky; top: 14px; height: calc(100vh - 28px); margin: 14px 0 14px 14px;
+  display: flex; flex-direction: column;
 }
+.settings-rail > .rail-scroll { flex: 1; min-height: 0; overflow-y: auto; border-radius: inherit; display: flex; flex-direction: column; gap: 16px; padding: 18px 14px 16px; }
 .settings-rail .rail-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; color: var(--text); text-decoration: none; }
 .settings-rail .rail-brand small { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; font-weight: 400; }
 /* The nav keeps its natural height (groups were spread with space-between, which cut the foot off at 800 px and gaped at 3200 px);
@@ -449,7 +451,8 @@ body.popup { width: 380px; min-width: 360px; max-width: 400px; min-height: 520px
 .danger-zone { border-color: color-mix(in srgb, var(--rec-text) 35%, var(--border)); }
 @media (max-width: 759px) {
   .settings { grid-template-columns: minmax(0, 1fr); }
-  .settings-rail { position: static; height: auto; margin: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 16px; }
+  .settings-rail { position: static; height: auto; margin: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .settings-rail > .rail-scroll { padding: 16px; }
   .settings-rail .nav { justify-content: flex-start; gap: 18px; }
   .settings-rail .nav-group { background: var(--pane); box-shadow: var(--shadow-1); border-radius: var(--radius-lg); padding: 6px; }
   .settings-rail .nav-head { padding: 8px 10px 4px; }
@@ -481,7 +484,7 @@ body.welcome { min-height: 100vh; display: flex; flex-direction: column; }
   .card, .doc, .rows { background: #fff; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (forced-colors: active) {
-  html { background-image: none; } .card, .doc, .rows, .dock, .side-list { border: 1px solid CanvasText; } .btn { border: 1px solid ButtonText; }
+  html { background-image: none; } .card, .doc, .rows, .dock, .navmenu { border: 1px solid CanvasText; } .btn { border: 1px solid ButtonText; }
   /* backgrounds are dropped in this mode: switches, meters and the current page or tab are drawn with system colours */
   :is(input[role=switch], .toggle input[type=checkbox], .sw, .switch) { forced-color-adjust: none; border: 1px solid ButtonText !important; background: Canvas !important; }
   :is(input[role=switch], .toggle input[type=checkbox], .sw, .switch)::after { background: ButtonText !important; box-shadow: none; }

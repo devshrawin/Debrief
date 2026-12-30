@@ -60,7 +60,7 @@ textarea.mono { font: 13px/1.6 ui-monospace, Consolas, monospace; min-height: 76
 
 /* callouts: icon drawn from the text colour */
 .callout::before, .callout.warnc::before { content: ""; flex: none; width: 18px; height: 18px; margin-top: 2px; background: var(--brand); -webkit-mask: var(--ico-info) center / contain no-repeat; mask: var(--ico-info) center / contain no-repeat; }
-.callout.warnc::before { background: currentColor; -webkit-mask-image: var(--ico-warn); mask-image: var(--ico-warn); }
+.callout.warnc::before { background: var(--warn-text); -webkit-mask-image: var(--ico-warn); mask-image: var(--ico-warn); }
 :root {
   --ico-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.5v.5'/%3E%3C/svg%3E");
   --ico-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 3l9.5 17h-19z'/%3E%3Cpath d='M12 10v4M12 17v.5'/%3E%3C/svg%3E");

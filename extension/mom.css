@@ -11,7 +11,9 @@
 .menu[open] > summary { background: var(--surface-2); }
 .panel { display: flex; flex-direction: column; gap: 16px; }
 .panel.hidden { display: none; }
-.mom-col > .tabs { overflow-x: auto; max-width: 100%; }
+.mom-col > .tabs { max-width: 100%; }
+/* scroll only on narrow screens: a scrolling row is skipped by the glass code and the tabs go flat */
+@media (max-width: 599px) { .mom-col > .tabs { overflow-x: auto; } }
 .people-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .people-grid .wide { grid-column: 1 / -1; }
 details.card > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; font-weight: 600; list-style: none; }
@@ -73,8 +75,8 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .actbar .stat.busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--brand); border-right-color: transparent; animation: sp 0.8s linear infinite; flex: none; }
 /* One primary and one status at a time. While the "Before the minutes are written" card shows, it owns both (its own Write
    minutes button and its countdown), so the toolbar's are hidden; while the skeleton shows, the document card owns the status. */
-#momTab:has(#startCard:not(.hidden)) .actbar > #gen,
-#momTab:has(#startCard:not(.hidden)) .actbar > #genStatus { display: none; }
+.mom-col:has(#startCard:not(.hidden)) .actbar > #gen,
+.mom-col:has(#startCard:not(.hidden)) .actbar > #genStatus { display: none; }
 #momTab:has(#emptyBox:not(.hidden)) .actbar > #gen { display: none; } /* the "No minutes yet" card has the one Write minutes button */
 #momTab:has(#mom .skel) .actbar > #genStatus { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* still announced, not drawn twice */
 .actbar .stat.bad { padding: 6px 12px; border-radius: var(--r-sm); background: var(--tier-red); box-shadow: inset 0 0 0 1px var(--rec-line); color: var(--label); font: var(--t-subheadline); }
@@ -97,7 +99,7 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 .state p { margin: 2px 0 0; }
 .state p, .state strong, #failText, #pendingText, #errors { overflow-wrap: anywhere; }
 .state.fail { background: var(--tier-red); border: 1px solid var(--rec-line); color: var(--rec-ink); }
-.state.warnc { background: var(--tier-orange); border: 1px solid var(--amber-line); color: var(--amber-ink); }
+.state.warnc { background: var(--callout-bg); box-shadow: inset 3px 0 0 var(--warn-text), var(--rim); color: var(--text); }
 .state.none { flex-direction: column; align-items: center; text-align: center; padding: 48px 24px; gap: 8px; }
 .state.none > div { flex: none; }
 .state.none strong { font-size: 16px; }
@@ -110,7 +112,8 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 :is(#mom, #mdPreview) h1 { font-size: 22px; margin: 24px 0 6px; }
 :is(#mom, #mdPreview) h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tint); margin: 28px 0 10px; }
 :is(#mom, #mdPreview) h3 { font-size: 15px; margin: 18px 0 6px; }
-:is(#mom, #mdPreview) p, :is(#mom, #mdPreview) li { font-size: 15px; line-height: 1.75; text-wrap: pretty; max-width: none; }
+:is(#mom, #mdPreview) p, :is(#mom, #mdPreview) li { font-size: 15px; line-height: 1.75; text-wrap: pretty; max-width: 85ch; }
+:is(#mom, #mdPreview) :is(td, th) :is(p, li) { max-width: none; }
 :is(#mom, #mdPreview) p { margin: 0 0 10px; }
 :is(#mom, #mdPreview) ul, :is(#mom, #mdPreview) ol { margin: 0 0 10px; padding-left: 22px; }
 :is(#mom, #mdPreview) ul { display: flex; flex-direction: column; gap: 4px; }
@@ -264,6 +267,13 @@ label.check { display: flex; gap: 8px; align-items: center; min-height: 32px; ma
 #transcript .tline[aria-current="true"] { background: var(--tint-soft); box-shadow: inset 3px 0 0 var(--tint); }
 .tline.screen { padding-block: 8px; }
 .tline.screen .t { color: var(--label-2); }
+#carryOn { margin-right: 6px; }
+.tline .shot { display: block; margin-top: 8px; padding: 0; border: 1px solid var(--separator); border-radius: 10px; overflow: hidden; background: none; cursor: zoom-in; width: 220px; max-width: 100%; }
+.tline .shot img { display: block; width: 100%; }
+.shot-view { border: 0; border-radius: 16px; padding: 12px; max-width: min(1100px, 94vw); background: var(--surface); color: var(--text); }
+.shot-view::backdrop { background: rgb(0 0 0 / .6); }
+.shot-view img { display: block; max-width: 100%; max-height: 76vh; border-radius: 8px; }
+.shot-bar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; flex-wrap: wrap; }
 .tline .who.screen { background: var(--fill-3); color: var(--label-2); border: 1px solid var(--separator); font-weight: 600; }
 .tline.screen .text { font: var(--t-subheadline); font-style: italic; color: var(--label-2); }
 .tline.screen .text .by { display: block; font-style: normal; font: var(--t-footnote); color: var(--label-2); }
@@ -313,8 +323,13 @@ body.has-playbar { scroll-padding-bottom: 112px; } /* paging and scrollIntoView 
 .rr-text:focus-visible { border-radius: var(--r-sm); }
 .rr-err { margin: var(--s3) 0 0; padding: 10px 14px; border-radius: var(--r-sm); background: var(--red-soft); box-shadow: inset 0 0 0 1px var(--rec-line); font: var(--t-subheadline); color: var(--label); }
 .rr-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s2); margin-top: var(--s4); }
-.with-rail.rail-closed { grid-template-columns: minmax(0, 1fr); }
-.with-rail.rail-closed > .rail-stack { display: none; }
+.with-rail:has(> #askRail) { grid-template-columns: minmax(0, 1fr); }
+#askRail { position: fixed; z-index: 60; top: 72px; left: 50%; transform: translateX(-50%); width: 420px; max-width: calc(100vw - 16px); max-height: calc(100vh / var(--ui-zoom, 1) - 96px); display: flex; flex-direction: column; border-radius: 24px; box-shadow: 0 16px 40px rgb(0 0 0 / .22); }
+#askRail > .rail-scroll { min-height: 0; overflow-y: auto; border-radius: inherit; }
+#askRail .card { background: var(--surface); box-shadow: none; border-radius: inherit; }
+@media (max-width: 599px) { #askRail { top: auto; bottom: 84px; } }
+.ask-all { color: var(--text); display: block; text-align: center; font-weight: 600; padding: 6px 12px 12px; }
+.with-rail.rail-closed > #askRail { display: none; }
 .rail-close { margin-inline-start: auto; flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--label-2); cursor: pointer; }
 .rail-close:hover { background: var(--fill); color: var(--label); }
 .rail-close svg { width: 16px; height: 16px; }

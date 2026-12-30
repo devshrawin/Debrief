@@ -24,6 +24,13 @@ Please tell people before you record them.
 
 Debrief is an independent project. It is not affiliated with or endorsed by Google, Zoom or Microsoft; Google Meet, Zoom and Microsoft Teams are trademarks of their owners.
 
+## What's new (1.6.0)
+- Asks before writing the minutes: the transcript opens first, then press Write minutes.
+- New option to keep screen pictures on your computer.
+- Previous action items are left out unless you tick them.
+- Liquid glass buttons, tabs and switches; a calmer background.
+- The meetings list is now under the Meetings button.
+
 ## What's new (1.5.0)
 - A new look, Glass, on every page and in the popup, light and dark, and a new logo.
 - A Meetings page, and one menu for Meetings, Actions and Ask.

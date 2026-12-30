@@ -48,7 +48,7 @@ globalThis.fetch = async (url, init) => {
 };
 
 const SETTINGS = {
-  llmProvider: 'gemini', geminiKey: 'k', geminiModel: 'm', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'classic', calendarLookup: false,
+  askBeforeWrite: false, carryAuto: true, llmProvider: 'gemini', geminiKey: 'k', geminiModel: 'm', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'classic', calendarLookup: false,
   emailAuto: true, emailWebhook: 'https://script.google.com/macros/s/abc/exec', emailSecret: 'x'.repeat(30),
 };
 const seed = (extra = {}) => {
@@ -164,6 +164,58 @@ await test('touching the page during the countdown holds the job until Write min
   await r.whenIdle();
   const done = await getMeeting('m1');
   assert.deepEqual([done.job.state, calls, sent.length], ['done', 1, 1]);
+});
+
+await test('ask before writing: nothing is sent until Write minutes is pressed', async () => {
+  seed();
+  calls = 0;
+  const r = runner({ getSettings: async () => ({ ...(await getSettings()), askBeforeWrite: true }) });
+  r.run('m1');
+  await r.whenIdle();
+  const waiting = await getMeeting('m1');
+  assert.deepEqual([waiting.job.state, waiting.job.held, calls, sent.length], ['queued', true, 0, 0]);
+  r.run('m1', { force: true });
+  await r.whenIdle();
+  assert.deepEqual([(await getMeeting('m1')).job.state, calls], ['done', 1]);
+});
+
+await test('ask before writing: a job resumed before it was held still waits for Write minutes', async () => {
+  for (const state of ['queued', 'transcribing-retry']) {
+    seed({ job: { state, beat: 1 } });
+    calls = 0;
+    sent.length = 0;
+    const r = runner({ getSettings: async () => ({ ...(await getSettings()), askBeforeWrite: true }) });
+    r.run('m1', { resume: true });
+    await r.whenIdle();
+    const m = await getMeeting('m1');
+    assert.deepEqual([m.job.state, m.job.held, calls, sent.length], ['queued', true, 0, 0], state);
+  }
+});
+
+await test('Write minutes is saved before the missing-audio retry (pressed at the start or mid-job); a resume does not save it', async () => {
+  const { savePending, deleteAllPending } = await import('../src/audiostore.js');
+  await deleteAllPending('m1');
+  for (const [id, opts, press, want] of [['a', { force: true }, false, true], ['b', {}, true, true], ['c', { resume: true }, false, undefined]]) {
+    seed();
+    mem['meeting:m1'].segments = [];
+    await savePending({ meetingId: 'm1', t: 1, src: 'others', wav: new Blob([new Uint8Array(32044)]), error: 'x' });
+    let atRetry, entered, go;
+    const inRetry = new Promise((res) => (entered = res));
+    const gate = new Promise((res) => (go = res));
+    const r = runner({
+      getSettings: async () => ({ ...(await getSettings()), askBeforeWrite: true }),
+      transcribeFn: async () => { entered(); await gate; throw new Error('offline'); },
+    });
+    r.run('m1', opts);
+    await inRetry;
+    if (press) r.run('m1', { force: true });
+    await new Promise((res) => setTimeout(res, 20));
+    atRetry = (await getMeeting('m1')).decided;
+    go();
+    await r.whenIdle();
+    await deleteAllPending('m1');
+    assert.equal(atRetry, want, id);
+  }
 });
 
 await test('a regenerate never emails again, and a failure is recorded on the meeting', async () => {
@@ -447,6 +499,26 @@ await test('Stop while failed audio is transcribed again ends at once, and the p
   const left = await listPending('m1');
   assert.equal(left.length, 1);
   for (const p of left) await deletePending(p.id);
+});
+
+await test('Stop takes back "Write minutes": with ask-before-write on, the next run waits and calls no model', async () => {
+  seed();
+  mem.settings = { ...SETTINGS, askBeforeWrite: true };
+  let n = 0, entered;
+  const writing = new Promise((res) => (entered = res));
+  const r = runner({
+    generate: ({ signal }) => new Promise((_res, rej) => { n++; entered(); signal.addEventListener('abort', () => rej(new DOMException('Stopped', 'AbortError'))); }),
+  });
+  r.run('m1', { force: true });
+  await writing;
+  r.abort('m1');
+  await r.whenIdle();
+  let m = await getMeeting('m1');
+  assert.deepEqual([m.job.state, m.job.aborted, m.decided], ['failed', true, false]);
+  r.run('m1');
+  await r.whenIdle();
+  m = await getMeeting('m1');
+  assert.deepEqual([m.job.state, m.job.held, n], ['queued', true, 1]);
 });
 
 await test('nobody spoke: marked empty (not a failure to act on), and a later run clears the mark', async () => {

@@ -2,6 +2,7 @@
 // again, tick off actions, notes about the shared screen, the share confirmation, the .json download.
 // Everything built from meeting, settings or model text uses textContent or DOM methods, never an HTML string.
 // The pure parts (matching, ranges, file names) are in actionslogic.js.
+import { getShot } from './shotstore.js';
 import { fmtDay } from './datefmt.js';
 import { listSegs, segAt, segRange, pcm16kRange } from './audiokeep.js';
 import { transcribeDetailed } from './stt.js';
@@ -630,7 +631,50 @@ export function paintCarried(meeting, on = {}) {
 }
 
 // A transcript row for a note about the shared screen: quieter than speech, and not nameable.
-export function paintScreenRow(row, r) {
+// The kept picture of a screen note: a small one in the row, opened large with Copy and Download.
+function openShot(blob, url, t) {
+  const dlg = el('dialog', { className: 'shot-view' });
+  const say = el('span', { className: 'hint' });
+  say.setAttribute('role', 'status');
+  const btn = (label, onclick, primary) => el('button', { type: 'button', className: `btn${primary ? ' primary' : ''}`, textContent: label, onclick });
+  const copy = async () => {
+    try {
+      // the clipboard takes PNG only
+      const bmp = await createImageBitmap(blob);
+      const c = Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      const png = await new Promise((res) => c.toBlob(res, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      say.textContent = 'Copied';
+    } catch {
+      say.textContent = 'Could not copy. Use Download.';
+    }
+  };
+  const save = () => el('a', { href: url, download: `Screen ${fmtTime(t).replace(/:/g, '-')}.jpg` }).click();
+  const bar = el('div', { className: 'shot-bar' });
+  bar.append(say, btn('Copy', copy), btn('Download', save), btn('Close', () => dlg.close(), true));
+  dlg.append(el('img', { src: url, alt: `Shared screen at ${fmtTime(t)}` }), bar);
+  dlg.setAttribute('aria-label', 'Shared screen');
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+const shotUrls = new Map(); // one object URL per picture, however often the transcript is drawn
+async function addShot(box, meetingId, t) {
+  const blob = await getShot(meetingId, t);
+  if (!blob) return;
+  const key = `${meetingId}:${t}`;
+  if (!shotUrls.has(key)) shotUrls.set(key, URL.createObjectURL(blob));
+  const url = shotUrls.get(key);
+  const b = el('button', { type: 'button', className: 'shot', onclick: () => openShot(blob, url, t) });
+  b.setAttribute('aria-label', `Open the picture of the screen at ${fmtTime(t)}`);
+  b.append(el('img', { src: url, alt: '' }));
+  box.append(b);
+}
+
+export function paintScreenRow(row, r, meetingId) {
+  if (meetingId) addShot(row.children[2], meetingId, r.t).catch(() => {}); // the note stands without its picture
   row.classList.add('screen');
   row.children[1].className = 'who screen';
   row.children[1].textContent = 'On screen';

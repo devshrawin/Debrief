@@ -43,6 +43,8 @@
   --r-pill: 999px;
 }
 .hidden { display: none !important; }
+.with-rail.lv-alone { grid-template-columns: minmax(0, 1fr); }
+.lv-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
 .hint { margin: 0; }
 .hint:empty { display: none; }
 @keyframes sp { to { transform: rotate(360deg); } }
@@ -54,8 +56,10 @@
 .mini { padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); }
 .mini b { display: block; margin-bottom: 4px; }
 .lbl { font-size: 11px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--text-2); margin: 0; }
-.callout { padding: 12px 14px; border-radius: var(--radius-md); background: var(--accent-soft); border: 1px solid var(--border); }
-.callout.warnc { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn-text); }
+/* callouts and notices are neutral glass; a warning is told apart by its amber edge and icon, not by a coloured fill */
+:root { --callout-bg: color-mix(in srgb, var(--solid) 55%, transparent); }
+.callout, .banner.info, .banner.warn { padding: 12px 14px; border-radius: var(--radius-md); background: var(--callout-bg); border: 0; box-shadow: var(--rim); color: var(--text); }
+.callout.warnc, .banner.warn { box-shadow: inset 3px 0 0 var(--warn-text), var(--rim); }
 
 /* chips the scripts make: a status chip (.chip.ok / .chip.warn) or a suggestion button (.chipbtn) */
 .chip:not(.pill-chip), .chipbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 550; }
@@ -75,6 +79,7 @@ button.chipbtn:hover { background: var(--surface-2); }
 .ask-a { border-left-color: var(--primary); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .ask.large .ask-row { border-radius: var(--radius-lg); box-shadow: var(--shadow-1); border-color: var(--border-strong); }
 .ask.large .ask-row:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--focus); }
+.liquid .ask.large .ask-row[data-glass-ready]:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* in-page dialogs from src/modal.js */
 dialog.dbmodal { width: min(460px, calc(100% - 32px)); max-width: none; padding: 24px; border: 0; border-radius: var(--radius-lg); background: var(--solid); color: var(--text); box-shadow: var(--shadow-3); }
@@ -211,25 +216,19 @@ body.has-livebar .page { padding-bottom: 130px; }
 body.has-livebar .lv-new { bottom: 96px; }
 @media (max-width: 639px) { .livebar { padding-left: 16px; gap: 6px; } .livebar .wave { display: none; } .livebar .btn { padding: 0 12px; } }
 /* the meetings beside the minutes, on a wide window */
-.with-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-.side-list { display: none; }
-@media screen and (min-width: 1240px) {
-  .with-list:has(.side-list:not(.hidden)) { grid-template-columns: 272px minmax(0, 1fr); }
-  .side-list { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 80px; max-height: calc(100vh - 96px); padding: 12px; }
-}
-.side-list .input { height: 44px; border-color: transparent; border-radius: 22px; }
-.side-list .search > .i { left: 14px; }
-.side-list .search > .input { padding-left: 38px; }
-.side-list ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 2px; }
-.side-list li a { display: grid; gap: 1px; padding: 10px 14px; border-radius: 18px; color: var(--text); text-decoration: none; }
-.side-list li a:hover { background: var(--surface-2); }
-.side-list li a[aria-current] { background: var(--surface); box-shadow: var(--shadow-1); }
-.side-list .t { font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
-.side-list .m { font-size: 12.5px; line-height: 18px; color: var(--text-2); }
-.side-list .s { font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--text-2); }
-.side-list .s.warn { color: var(--warn-text); }
-.side-list .s.rec { color: var(--rec-text); }
-.side-list .s.accent { color: var(--accent-text); }
+.navmenu { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 16px); max-height: min(calc(70vh / var(--ui-zoom, 1)), 520px); display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 16px 40px rgb(0 0 0 / .22); }
+.navmenu.hidden { display: none; }
+.navmenu .input { flex: none; height: 44px; border-radius: 22px; }
+.navmenu ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 2px; }
+.navmenu li a { display: grid; gap: 1px; padding: 10px 14px; border-radius: 16px; color: var(--text); text-decoration: none; }
+.navmenu li a:hover, .navmenu li a[aria-current] { background: var(--surface-2); }
+.navmenu .t { font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.navmenu .m { font-size: 12.5px; line-height: 18px; color: var(--text-2); }
+.navmenu .s { font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+.navmenu .s.warn { color: var(--warn-text); }
+.navmenu .s.rec { color: var(--rec-text); }
+.navmenu .s.accent { color: var(--accent-text); }
+.navmenu .all { flex: none; text-align: center; font-weight: 600; padding: 6px; }
 .lv-side { align-self: start; }
 @media (min-width: 1040px) { .lv-side { position: sticky; top: 80px; } }
 @media (min-width: 1040px) { .lv-side.flow { position: static; } }
@@ -256,12 +255,12 @@ html.in-panel body { max-height: none; overflow-y: auto; }
 
 /* Bare form controls and buttons, at zero specificity: pages and scripts that did not use shared classes still get the shared look,
    and any shared class (.input, .btn, ...) wins over these. */
-:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([role=switch]), select, textarea) {
+:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([role=switch]), select, textarea:not(.t-display)) {
   font: 400 14px/20px var(--font-sans); width: 100%; min-height: var(--control-h); padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text);
 }
-:where(input, select, textarea)::placeholder { color: var(--text-3); }
-:where(input:not([type=checkbox]):not([type=radio]), select, textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-:where(input:not([type=checkbox]):not([type=radio]), select, textarea):disabled { background: var(--surface-2); color: var(--text-3); cursor: not-allowed; }
+:where(input, select, textarea:not(.t-display))::placeholder { color: var(--text-3); }
+:where(input:not([type=checkbox]):not([type=radio]), select, textarea:not(.t-display)):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+:where(input:not([type=checkbox]):not([type=radio]), select, textarea:not(.t-display)):disabled { background: var(--surface-2); color: var(--text-3); cursor: not-allowed; }
 :where(textarea) { resize: vertical; line-height: 1.5; }
 :where(select) { appearance: none; -webkit-appearance: none; padding-inline-end: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%), linear-gradient(135deg, var(--text-2) 50%, transparent 50%); background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%; background-size: 5px 5px; background-repeat: no-repeat; text-overflow: ellipsis; }
 :where(input[type=checkbox], input[type=radio]) { width: auto; min-height: 0; accent-color: var(--accent); }
@@ -352,3 +351,70 @@ body.ui-scale .shell { min-height: calc(100vh / var(--ui-zoom)); }
 
 /* mom.html#actions: the floating top bar must not cover what the link leads to */
 #actions, #mom h1, #mom h2, #mom h3 { scroll-margin-top: 96px; }
+
+/* ---- liquid glass (src/glass) ---- */
+[data-glass-highlight] { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--surface); box-shadow: var(--shadow-1); }
+[data-glass-option] { position: relative; isolation: isolate; }
+.liquid [data-glass-moving] [data-glass-highlight] { opacity: 0; }
+.liquid :is(.dock a[aria-current], .tabs [role=tab][aria-selected=true], .seg button, .seg-ctl button)[data-glass-option] { background: transparent; box-shadow: none; }
+.lg-switch { display: inline-flex; position: relative; flex: none; }
+.lg-switch.drawn input { opacity: 0; position: relative; z-index: 1; }
+/* the input is invisible above the drawn switch: the wrapper shows focus and disabled */
+.lg-switch:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 999px; }
+.lg-switch:has(input:disabled) { opacity: .45; }
+[data-glass-host] > canvas:first-child + :not(input, textarea, select) { border-top-color: transparent; }
+html.liquid, html.liquid body { overflow-x: clip; }
+@media print { [data-glass-host] > canvas { display: none !important; } }
+.liquid :is(.card, .setup-card, .rows, .mt-list, .ac-group, .startcard, .navmenu, .settings-rail, .savebar, .playbar, .popnav, .livebar, .menu-list, dialog):where(:not([data-glass-ready])) {
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .75), inset 0 -1px 1px rgb(255 255 255 / .45), inset 0 0 14px rgb(255 255 255 / .28), 0 10px 30px rgb(10 30 60 / .10);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
+:root[data-theme=dark].liquid :is(.card, .setup-card, .rows, .mt-list, .ac-group, .startcard, .navmenu, .settings-rail, .savebar, .playbar, .popnav, .livebar, .menu-list, dialog):where(:not([data-glass-ready])) {
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .22), inset 0 0 14px rgb(255 255 255 / .07), 0 10px 30px rgb(0 0 0 / .35); }
+
+/* glass fields and checkboxes; native / solid when the user asks for contrast, less transparency or forced colours */
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  .liquid :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=button]):not([type=submit]):not([type=reset]):not([role=switch]), select, textarea:not(.t-display)) { background-color: var(--surface); box-shadow: var(--rim); }
+  .liquid :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=button]):not([type=submit]):not([type=reset]):not([role=switch]), select, textarea:not(.t-display)):disabled { background-color: var(--surface-2); }
+  html.liquid input[type=checkbox]:where(:not([role=switch]):not(.sw):not(.switch):not(.toggle input):not(.lg-switch input):not(label.chip input):not(.pick input)) { appearance: none; -webkit-appearance: none; position: relative; flex: none; box-sizing: border-box; width: 17px; height: 17px; min-height: 0; padding: 0; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); box-shadow: var(--rim); cursor: pointer; }
+  html.liquid input[type=checkbox]:where(:not([role=switch]):not(.sw):not(.switch):not(.toggle input):not(.lg-switch input):not(label.chip input):not(.pick input)):is(:checked, :indeterminate) { background: var(--accent); border-color: var(--accent); }
+  html.liquid input[type=checkbox]:where(:not([role=switch]):not(.sw):not(.switch):not(.toggle input):not(.lg-switch input):not(label.chip input):not(.pick input)):checked::after { content: ""; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  html.liquid input[type=checkbox]:where(:not([role=switch]):not(.sw):not(.switch):not(.toggle input):not(.lg-switch input):not(label.chip input):not(.pick input)):indeterminate::after { content: ""; position: absolute; left: 3px; top: 6px; width: 9px; height: 2px; border: 0; background: var(--on-accent); transform: none; }
+  html.liquid input[type=checkbox]:where(:not([role=switch]):not(.sw):not(.switch):not(.toggle input):not(.lg-switch input):not(label.chip input):not(.pick input)):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  html.liquid input[type=checkbox]:where(:not([role=switch]):not(.sw):not(.switch):not(.toggle input):not(.lg-switch input):not(label.chip input):not(.pick input)):disabled { opacity: .45; cursor: not-allowed; }
+}
+
+/* the search field is one pane of glass: the field itself adds nothing on top of it */
+.liquid .mt-search { border-radius: 26px; }
+.liquid .mt-search[data-glass-ready] .input { background: transparent; box-shadow: none; border-color: transparent; }
+.liquid .mt-search[data-glass-ready] .input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.liquid .mt-search > .i { z-index: 1; }
+
+/* use the screen: the pages were capped narrow and left wide empty bands on either side */
+.page { max-width: 1680px; }
+.page.narrow { max-width: 1280px; }
+/* the top bar shares the page cap, so the logo lines up with the content */
+.topbar-inner { max-width: 1680px; }
+body:has(.page.narrow) .topbar-inner { max-width: 1280px; }
+.seg.mt-filters { display: grid; width: max-content; max-width: 100%; }
+.ask-wrap { max-width: 1040px; }
+.settings-main > .settings-page { max-width: 1480px; }
+@media (min-width: 1360px) {
+  /* settings cards in two columns. A grid, not CSS columns: the glass canvases tear apart across columns */
+  .settings-main > .settings-page.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; align-content: start; }
+  .settings-main > .settings-page.active > :is(header, .grid2, .usage-card, :has(table, .dir-row)) { grid-column: 1 / -1; }
+  /* Get started: the tall Gemini card takes two rows, so "Check my setup" sits right under "Your setup" (the 1fr row takes the spare height) */
+  #page-start.settings-page.active { grid-template-rows: auto auto 1fr; }
+  #page-start > #geminiSection { grid-column: 2; grid-row: span 2; }
+}
+
+/* Ask page: the controls beside the glass field are translucent too (--pane turns solid for reduced transparency / more contrast) */
+.liquid .ask-wrap .select { background-color: var(--pane); border-color: var(--border); box-shadow: var(--rim); }
+.liquid .ask.large .ask-chips .chipbtn { background: var(--pane); border-color: var(--border); box-shadow: var(--shadow-1); }
+.liquid .ask.large .ask-chips .chipbtn:hover { background: var(--surface); }
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  .liquid .ask.large .ask-row button.primary:not(:disabled) { background: color-mix(in srgb, var(--primary) 88%, transparent); box-shadow: var(--rim); }
+  .liquid .ask.large .ask-row button.primary:not(:disabled):hover { background: var(--primary-hover); }
+}
+
+/* Actions page: the empty state sits on a card, not on the bare page */
+.ac-main .ac-empty { background: var(--pane); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }

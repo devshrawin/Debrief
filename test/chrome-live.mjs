@@ -123,7 +123,7 @@ try {
     { t: 140, src: 'others', text: 'Ravi will send the vendor contract on Friday, and we meet again on Monday.' },
   ];
   await opts.evaluate(`chrome.storage.local.set({
-    settings: { llmProvider: 'openai', oaBase: 'http://127.0.0.1:${PORT}/v1', oaModel: 'fake', myName: 'Amal', sttProvider: 'gemini', sttGeminiChunk: 'standard', minutesFormat: 'standard', minutesEngine: 'structured', calendarLookup: false, emailAuto: false },
+    settings: { llmProvider: 'openai', askBeforeWrite: false, oaBase: 'http://127.0.0.1:${PORT}/v1', oaModel: 'fake', myName: 'Amal', sttProvider: 'gemini', sttGeminiChunk: 'standard', minutesFormat: 'standard', minutesEngine: 'structured', calendarLookup: false, emailAuto: false },
     'meeting:lv1': { id: 'lv1', title: 'Live budget sync', startedAt: ${now - 300000}, segments: ${JSON.stringify(seg)}, screens: [{ t: 80, text: 'Slide: Q2 budget table', presenter: 'Priya' }], errors: [] },
     'meeting:lv2': { id: 'lv2', title: 'Another meeting', startedAt: ${now - 900000}, endedAt: ${now - 600000}, segments: [{ t: 3, src: 'others', text: 'OTHERMEETING secret hiring plan words words words.' }], errors: [] },
     meetingIds: ['lv1', 'lv2'],
@@ -135,6 +135,8 @@ try {
   // records, for every batch of transcript rows that is drawn, whether the log was already a live region at that moment
   const ROLE_PRELUDE = `window.__roles = []; new MutationObserver((ms) => { for (const m of ms) if ([...m.addedNodes].some((n) => n.classList?.contains('transcript-line'))) window.__roles.push(document.getElementById('log').getAttribute('role') + '/' + document.getElementById('log').getAttribute('aria-live')); }).observe(document, { childList: true, subtree: true });`;
   const p = await openPage(`chrome-extension://${id}/live.html?id=lv1`, 2500, ROLE_PRELUDE);
+  // the side panels are off by default
+  await p.evaluate(`for (const id of ['sumToggle', 'askToggle']) { const b = document.getElementById(id); if (b.getAttribute('aria-pressed') !== 'true') b.click(); }`);
   check('lines render, with the time, who and text', (await p.evaluate(`document.querySelectorAll('.transcript-line:not(.screen)').length`)) === 5 && (await p.evaluate(`document.querySelector('.transcript-line .who').textContent`)) === 'Amal');
   check('the screen note shows as "On screen (Priya): …"', await p.evaluate(`!!document.querySelector('.transcript-line.screen') && /^01:20On screen \\(Priya\\): Slide: Q2 budget table$/.test(document.querySelector('.transcript-line.screen').textContent)`));
   check('the second line of one speaker folds into the first', await p.evaluate(`document.querySelectorAll('.transcript-line')[1].classList.contains('cont')`));

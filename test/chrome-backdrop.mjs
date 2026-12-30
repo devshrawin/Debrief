@@ -28,6 +28,9 @@ async function open(page, { width = 1280, height = 800, media = [] } = {}) {
   const { sessionId: s } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, s);
   await send('Emulation.setEmulatedMedia', { features: media }, s);
+  // contrast is read from the CSS colours, which a glass pane takes over: measured here without it
+  await send('Page.enable', {}, s);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "localStorage.setItem('db.glass', 'off')" }, s);
   await send('Page.navigate', { url: `chrome-extension://${ext}/${page}` }, s);
   const ev = async (e) => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }, s); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
   await sleep(1400);
@@ -50,7 +53,7 @@ await setup.ev(`chrome.storage.local.set(${JSON.stringify({ ...data, uiTheme: 'l
 const store = (o) => setup.ev(`chrome.storage.local.set(${JSON.stringify(o)})`);
 
 // ---- the drawing
-const has = `!!document.querySelector('html > canvas.backdrop')`;
+const has = `!!document.querySelector('body > canvas.backdrop')`;
 const m = await open('meetings.html');
 const gpu = await m.ev(has);
 console.log(gpu ? 'graphics chip: yes' : 'graphics chip: no, checking the still background only');
@@ -84,16 +87,18 @@ await setup.ev(`document.querySelector('#uiBackdrop [data-v=calm]').click()`);
 await sleep(300);
 check('the setting is saved', (await setup.ev(`chrome.storage.local.get('uiBackdrop').then((r) => r.uiBackdrop)`)) === 'calm' && (await setup.ev(`document.querySelector('#uiBackdrop [aria-checked=true]').dataset.v`)) === 'calm');
 
-// ---- the list beside the minutes
+// ---- the meetings list behind the Meetings button
 const w = await open('mom.html?id=m2', { width: 1440, height: 900 });
-const list = await w.ev(`({ shown: document.getElementById('sideList').getBoundingClientRect().width, titles: [...document.querySelectorAll('#sideItems .t')].map((e) => e.textContent), on: document.querySelector('#sideItems [aria-current]')?.getAttribute('href'), states: [...document.querySelectorAll('#sideItems .s')].map((e) => e.textContent) })`);
-check('a wide window lists the meetings beside the minutes and marks this one', list.shown > 200 && list.titles.includes('Pilot <b>review</b>') && list.titles.length === 3 && list.on === 'mom.html?id=m2', list);
-await w.ev(`(() => { const q = document.getElementById('sideQ'); q.value = 'vendor'; q.oninput(); })()`);
-check('its search narrows the list', (await w.ev(`[...document.querySelectorAll('#sideItems .t')].map((e) => e.textContent).join()`)) === 'Vendor call');
+check('the list is closed until asked for', (await w.ev(`document.getElementById('navMenu').getBoundingClientRect().width`)) === 0);
+await w.ev(`document.querySelector('.mainnav a[href="meetings.html"]').click()`);
+await sleep(600);
+const list = await w.ev(`({ shown: document.getElementById('navMenu').getBoundingClientRect().width, titles: [...document.querySelectorAll('#navItems .t')].map((e) => e.textContent), on: document.querySelector('#navItems [aria-current]')?.getAttribute('href') })`);
+check('the Meetings button lists the meetings and marks this one', list.shown > 200 && list.titles.includes('Pilot <b>review</b>') && list.titles.length === 3 && list.on === 'mom.html?id=m2', list);
+await w.ev(`(() => { const q = document.getElementById('navQ'); q.value = 'vendor'; q.oninput(); })()`);
+check('its search narrows the list', (await w.ev(`[...document.querySelectorAll('#navItems .t')].map((e) => e.textContent).join()`)) === 'Vendor call');
+await w.ev(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+check('Escape closes it', (await w.ev(`document.getElementById('navMenu').getBoundingClientRect().width`)) === 0);
 await w.close();
-const nw = await open('mom.html?id=m2', { width: 1100 });
-check('a narrower window leaves the room to the minutes', (await nw.ev(`document.getElementById('sideList').getBoundingClientRect().width`)) === 0);
-await nw.close();
 
 // ---- the control bar on the live page
 await setup.ev(`chrome.storage.session.set({ rec: { recording: true, meetingId: 'm3', tabId: 1, startedAt: Date.now() - 65000, mic: true, micOn: true, micWanted: true }, levels: { tab: .1, mic: .02, at: Date.now() } })`);

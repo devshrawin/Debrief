@@ -21,7 +21,7 @@
 <a class="recchip hidden" id="recChipSelf" href="live.html"><span class="recdot" aria-hidden="true"></span><span></span></a>
 <a class="btn icon sm plain" href="options.html" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></a>
 </div></div></header>
-<main class="page"><div class="with-rail"><div>
+<main class="page"><div class="with-rail lv-alone" id="lvGrid"><div>
 <header class="page-head"><div class="titles">
   <div class="row-x"><span id="chip" class="badge"><span class="dot hidden" id="chipDot" aria-hidden="true"></span><span id="chipText">Looking for the meeting…</span></span></div>
   <h1 id="mtitle" class="t-display lv-title"></h1>
@@ -29,15 +29,15 @@
   <p id="latencyHint" class="meta hidden"></p>
   <p id="stateNote" class="sr-only" role="status"></p>
 </div>
-<div class="actions"><a id="minutesLink" class="btn primary hidden" href="mom.html">Open minutes</a></div></header>
+<div class="actions"><button type="button" class="btn lv-toggle" id="sumToggle" aria-pressed="false" aria-controls="sumCard">Summary so far</button><button type="button" class="btn lv-toggle" id="askToggle" aria-pressed="false" aria-controls="askCard">Ask about the meeting</button><a id="minutesLink" class="btn primary hidden" href="mom.html">Open minutes</a></div></header>
 <div class="stack" style="--gap:16px">
 <section aria-label="Transcript"><h2 class="sr-only">Transcript</h2>
   <div id="log" class="lv-log" aria-label="Transcript so far" tabindex="0"><p id="empty" class="lv-empty">Looking for the meeting…</p></div>
   <button id="newLines" class="btn primary lv-new hidden" type="button">New lines <span aria-hidden="true">↓</span></button>
 </section>
 </div></div>
-<aside class="rail-stack lv-side" aria-label="Summary and questions">
-  <section class="card"><div class="card-head"><h2>Summary so far</h2><span class="badge">Provisional</span></div><div class="card-body">
+<aside class="rail-stack lv-side hidden" aria-label="Summary and questions">
+  <section class="card hidden" id="sumCard"><div class="card-head"><h2>Summary so far</h2><span class="badge">Provisional</span></div><div class="card-body">
     <p class="hint">One summary of what has been said up to now. Press it again for a newer one.</p>
     <div class="btnrow">
       <button id="sumGo" class="btn primary" type="button">Summarise so far</button>
@@ -50,7 +50,7 @@
       <div id="sumBody" class="lv-md"></div>
     </div>
   </div></section>
-  <section class="card"><div class="card-head"><h2>Ask about this meeting</h2></div><div class="card-body">
+  <section class="card hidden" id="askCard"><div class="card-head"><h2>Ask about this meeting</h2></div><div class="card-body">
     <div id="askBox"></div>
     <p class="hint" id="privacy" style="margin-top:12px">Your question and the transcript so far go to the model you chose for the minutes. No audio is sent. Answers can be wrong.</p>
   </div></section>
@@ -58,8 +58,8 @@
 <div class="livebar hidden" id="liveBar" role="group" aria-label="Recording controls">
   <span class="time" id="lbTime"></span>
   <span class="wave" id="lbWave" aria-hidden="true"></span>
-  <button type="button" class="btn" id="lbMic">Mic on</button>
-  <button type="button" class="btn" id="lbPause">Pause</button>
+  <button type="button" class="btn" id="lbMic"><span>Mic on</span></button>
+  <button type="button" class="btn" id="lbPause"><span>Pause</span></button>
   <button type="button" class="btn rec" id="lbStop">Stop</button>
 </div>
 <script src="dist/live.js"></script>

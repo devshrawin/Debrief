@@ -2,6 +2,7 @@
 // The bar at the bottom has the same controls as the popup: microphone, pause, stop.
 // Lines come from the background's broadcast AND from re-reading the stored meeting every few seconds, so the page is
 // right even when every broadcast is missed or the service worker restarts.
+import './topnav.js';
 import { getSettings, llmReady, getMeeting, getMeetingMeta, getState, fmtTime } from './store.js';
 import { parseDictionary } from './dictionary.js';
 import { modelLabel } from './llm.js';
@@ -10,7 +11,7 @@ import { parseStructured, renderMinutes } from './structured.js';
 import { renderMd, decorateMinutes } from './md.js';
 import { mountAsk } from './askui.js';
 import { LiveStore, MIN_WORDS, POLL_MS, fromContentScript, needsReread, pollOver, continues, reduceState, chipText, latencyNote, summaryPrompt, summaryAt, provisionalLabel } from './livelogic.js';
-import { h } from './dom.js';
+import { h, setText, setClass } from './dom.js';
 import { mountLiveBar } from './livebar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -140,9 +141,9 @@ const tickChip = () => {
   if (removed) return;
   const chip = $('chip');
   const p = state.phase;
-  chip.className = `badge ${p === 'recording' ? 'rec' : p === 'paused' ? 'warn' : ''}`;
+  setClass(chip, `badge ${p === 'recording' ? 'rec' : p === 'paused' ? 'warn' : ''}`);
   $('chipDot').classList.toggle('hidden', p !== 'recording');
-  $('chipText').textContent = chipText(state);
+  setText($('chipText'), chipText(state));
 };
 let shownPhase = '';
 function setState() {
@@ -173,7 +174,7 @@ function syncControls() {
 
 function setEmpty(text) {
   const e = $('empty');
-  if (e) e.textContent = text;
+  if (e) setText(e, text);
 }
 
 // The meeting is gone: what it said is taken off the screen, and nothing that leads to it stays.
@@ -223,7 +224,7 @@ async function pull() {
       return;
     }
     store.opts.room = !!meta.room;
-    $('mtitle').textContent = meta.title || 'Untitled meeting';
+    setText($('mtitle'), meta.title || 'Untitled meeting');
     document.title = `Live · ${meta.title || 'Meeting'} · Debrief`;
     // more stored than the last read held: read it again and merge (the merge drops what the broadcast already showed)
     if (needsReread(meta.counts, store.seen)) take(await getMeeting(id));
@@ -339,8 +340,33 @@ async function summarise() {
 }
 $('sumGo').onclick = summarise;
 
+// ---- the side panels: off until asked for, and the choice is remembered ----
+function initPanels() {
+  const pairs = [['sumToggle', 'sumCard', 'db.live.summary'], ['askToggle', 'askCard', 'db.live.ask']];
+  const side = document.querySelector('.lv-side');
+  const set = (btn, card, on) => {
+    $(btn).setAttribute('aria-pressed', String(on));
+    $(card).classList.toggle('hidden', !on);
+    const none = pairs.every(([b]) => $(b).getAttribute('aria-pressed') !== 'true');
+    side.classList.toggle('hidden', none);
+    $('lvGrid').classList.toggle('lv-alone', none);
+  };
+  for (const [btn, card, key] of pairs) {
+    let on = false;
+    try { on = localStorage.getItem(key) === '1'; } catch {}
+    set(btn, card, on);
+    $(btn).onclick = () => {
+      const next = $(btn).getAttribute('aria-pressed') !== 'true';
+      set(btn, card, next);
+      if (!next && card === 'sumCard') sumAbort?.abort(); // no model call runs for a panel that is off
+      try { localStorage.setItem(key, next ? '1' : '0'); } catch {}
+    };
+  }
+}
+
 // ---- start ----
 async function start() {
+  initPanels();
   settings = await getSettings();
   const lat = latencyNote(settings);
   $('latency').textContent = lat.text;

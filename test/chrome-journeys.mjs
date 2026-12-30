@@ -90,7 +90,7 @@ const MOM = '# Fare system weekly sync\n## Summary\n- 140 of 180 validators.\n- 
 const facts = A.buildFacts({ meeting: { id: 't', title: 'Weekly sync', url: '', startedAt: NOW - 3600000, endedAt: NOW, invited: [], segments: [], errors: [] }, settings: {}, dir: [], presence: {} });
 const TEMPLATE = A.composeMarkdown({ facts, prose: A.guardProse(A.parseModelOutput('## Agenda\n- Budget.\n\n## Discussion\n| Topic | Discussion / Decision Points | Responsibility |\n|---|---|---|\n| Budget | Point one. | Priya |\n\n## Action Items\n| Action Item | Responsibility |\n|---|---|\n| Send file. | Priya |'), A.knownParties({ facts, meeting: { title: 'Weekly sync' }, dir: [] })), review: [] });
 const meeting = (id, extra = {}) => ({ id, title: 'Fare system weekly sync', startedAt: NOW - 3600000, endedAt: NOW - 1000, errors: [], emailedAt: 0, mom: MOM, model: 'fake', format: 'standard', decided: true, job: { state: 'done', beat: 1 }, segments: [{ t: 1, src: 'others', text: 'Hello there.' }, { t: 9, src: 'others', text: 'Second line.' }], ...extra });
-const settings = { minutesFormat: 'standard', calendarLookup: false, emailAuto: false, voiceOn: false, myName: 'Amal Raj' };
+const settings = { minutesFormat: 'standard', askBeforeWrite: false, calendarLookup: false, emailAuto: false, voiceOn: false, myName: 'Amal Raj' };
 
 try {
   const { id } = await send('Extensions.loadUnpacked', { path: EXT });
@@ -367,11 +367,11 @@ try {
   await click(p, '#tabTr');
   const chip = `document.querySelectorAll('#transcript .who.pick')[1]`;
   const onChip = () => p.evaluate(`document.activeElement === ${chip}`);
-  await click(p, '#transcript .tline:nth-child(2) .who.pick');
+  await click(p, '#transcript .tline ~ .tline .who.pick');
   await p.evaluate(`[...document.querySelectorAll('.namemenu button, .namemenu input')].at(-1).focus()`);
   await key(p, 'Tab');
   check('tabbing past the end of the name menu closes it and returns to the label', !(await p.evaluate(`!!document.querySelector('.namemenu')`)) && (await onChip()), await focused(p));
-  await click(p, '#transcript .tline:nth-child(2) .who.pick');
+  await click(p, '#transcript .tline ~ .tline .who.pick');
   await p.evaluate(`[...document.querySelectorAll('.namemenu .nm-list button')].find((b) => b.textContent === 'Amal Raj').click()`);
   await sleep(500);
   check('after picking a name the focus is on that line\'s label', (await onChip()) && (await p.evaluate(`${chip}.textContent`)) === 'Amal Raj', await focused(p));
@@ -391,7 +391,8 @@ try {
       await send('Page.navigate', { url: URL_(page) }, q.sessionId);
       await sleep(1500);
       const want = await q.evaluate(`new Date(${NOW - 3600000}).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })`);
-      const texts = page === 'meetings.html' ? await q.evaluate(`[...document.querySelectorAll('.mt-meta')].map((e) => e.textContent)`) : await q.evaluate(`[document.querySelector('#meta span').textContent, document.querySelector('#sideItems [aria-current] .m').textContent]`);
+      if (page !== 'meetings.html') { await q.evaluate(`document.querySelector('.mainnav a[href="meetings.html"]').click()`); await sleep(500); }
+      const texts = page === 'meetings.html' ? await q.evaluate(`[...document.querySelectorAll('.mt-meta')].map((e) => e.textContent)`) : await q.evaluate(`[document.querySelector('#meta span').textContent, document.querySelector('#navItems [aria-current] .m').textContent]`);
       times.push({ want, ok: texts.length > 0 && texts.slice(0, page === 'meetings.html' ? 1 : 2).every((x) => x.includes(want)), texts });
       await send('Emulation.setLocaleOverride', {}, q.sessionId);
       await q.close();

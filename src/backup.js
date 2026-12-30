@@ -42,6 +42,9 @@ export const ROUTING_LABELS = {
   // what is kept or captured on this computer
   keepAudio: 'Keep recordings on this computer',
   keepAudioDays: 'Keep recordings for (days)',
+  screenKeep: 'Keep pictures of the shared screen on this computer',
+  askBeforeWrite: 'Ask before writing the minutes',
+  carryAuto: 'Always review open actions from the previous meeting',
   voiceLearn: 'Learn voices on its own',
   voiceSamples: 'Keep a short clip of each unnamed voice',
   voiceOn: 'Recognise who is speaking',

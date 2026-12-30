@@ -1,3 +1,4 @@
+import { purgeShots } from './shotstore.js';
 import { isIconText, isMenuText } from './iconText.js';
 import { learnFromMeeting, learnRecurring } from './voice/learn.js';
 import { roomFor } from './room.js';
@@ -313,7 +314,7 @@ export async function reconcileOffscreen({ fromStart = false } = {}) {
     const m = await getMeetingMeta(id, { counts: [] }).catch(() => null);
     if (m && !m.endedAt) {
       await patchMeeting(id, { endedAt: Date.now() }).catch(() => {});
-      await note(id, 'recording was found running without a service worker state (the worker restarted while it started): stopped, writing the minutes from what was heard').catch(() => {});
+      await note(id, 'recording was found running without a service worker state (the worker restarted while it started): stopped; what was heard is kept').catch(() => {});
       await startJob(id).catch(() => {});
     }
   }
@@ -379,6 +380,7 @@ export async function purgeKeptAudio(now = Date.now(), { force = false } = {}) {
   } catch {}
   const n = await purgeOld(keepAudioDays, now, liveIds ? { liveIds } : undefined);
   await purgePendingOld(PENDING_KEEP_DAYS, now).catch(() => {});
+  if (liveIds) await purgeShots(liveIds).catch(() => {});
   await chrome.storage.session.set({ keptPurgedAt: now }); // only after the purge worked: a failed one is tried again at the next wake
   return n;
 }
@@ -690,7 +692,7 @@ async function autoStop(reason) {
   if (!st.recording || st.stopping) return;
   await note(st.meetingId, `auto-stop: ${reason}`);
   await stop({ background: true });
-  notify('debrief-autostop', { title: 'Debrief stopped recording', message: `${reason} Writing the minutes now.` });
+  notify('debrief-autostop', { title: 'Debrief stopped recording', message: `${reason} ${(await getSettings()).askBeforeWrite ? 'The transcript is ready: press Write minutes.' : 'Writing the minutes now.'}` });
 }
 
 // What a page script (running on a meeting site) may ask for. Everything else must come from Debrief's own pages.

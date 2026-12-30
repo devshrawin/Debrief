@@ -22,6 +22,7 @@ import { GENERIC_ACCENT } from './orgtemplate.js';
 import { checkConfigured, clearListCache, summary as modelSummary } from './models.js';
 import { exportAll, importAll, previewImport } from './backup.js';
 import { totalKept, deleteAudio, purgeOld } from './audiokeep.js';
+import { totalShots, purgeShots } from './shotstore.js';
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = Object.keys(DEFAULTS);
@@ -1078,6 +1079,32 @@ $('keptDelete').onclick = async () => {
     $('keptMsg').textContent = `Could not delete: ${e.message}`;
   }
   renderKept();
+  renderShots();
+};
+
+// ---- kept screen pictures ----
+async function renderShots() {
+  try {
+    const t = await totalShots();
+    $('shotsNow').textContent = `Kept now: ${plural(t.count, 'picture')}, ${formatMB(t.bytes)}`;
+    $('shotsDelete').disabled = !t.count;
+  } catch {
+    $('shotsNow').textContent = 'Kept now: could not be read.';
+  }
+}
+$('shotsDelete').onclick = async () => {
+  const ok = await modal({ text: 'Delete all kept screen pictures? The descriptions, transcripts and minutes are not touched. It cannot be undone.', buttons: [{ label: 'Cancel', value: 'no' }, { label: 'Delete pictures', value: 'yes', danger: true }] });
+  if (ok?.value !== 'yes') return;
+  $('shotsMsg').textContent = 'Deleting…';
+  try {
+    const live = await getState();
+    const keep = live?.recording ? live.meetingId : null; // the recording in progress keeps its pictures
+    await purgeShots(new Set(keep ? [keep] : []));
+    $('shotsMsg').textContent = keep ? 'Deleted, except those of the recording in progress.' : 'Deleted.';
+  } catch (e) {
+    $('shotsMsg').textContent = `Could not delete: ${e.message}`;
+  }
+  renderShots();
 };
 
 // ---- back up and restore ----
@@ -1228,6 +1255,7 @@ $('backupFile').onchange = async (e) => {
     updateGuide();
     renderLearned();
     renderKept();
+    renderShots();
   } catch (err) {
     fail(`Nothing was restored: ${err.message}`);
   }
@@ -1301,6 +1329,7 @@ $('useAmnexPreset').onclick = () => {
   renderUsage();
   renderLearned();
   renderKept();
+  renderShots();
   webhookPermitted();
   syncDeps();
   guardNote();

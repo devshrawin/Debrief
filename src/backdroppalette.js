@@ -6,8 +6,8 @@ export const PALETTES = {
   dark: { ground: '#0a0f16', dyes: ['#0e4a8a', '#0f505c', '#362f7a'], shade: 0.7 },
 };
 
-// Settings > Appearance > Background. `flow` is how fast the streams run; 0 is one still picture.
-export const LEVELS = { lively: { flow: 1 }, calm: { flow: 0.35 }, still: { flow: 0 } };
+// Settings > Appearance > Background. `flow` is how fast the streams run; 0 is one still picture. `cursorOnly`: still until the pointer moves, then it swirls round the cursor.
+export const LEVELS = { lively: { flow: 0.4 }, calm: { flow: 0.3, cursorOnly: true }, still: { flow: 0 } };
 export const backdropLevel = (v) => (v === 'off' ? null : LEVELS[v] || LEVELS.lively);
 
 // Sound level (0..1, most speech is under 0.1) to how much livelier the background gets while recording.

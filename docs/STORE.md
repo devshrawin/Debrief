@@ -15,7 +15,7 @@ Debrief records the audio of the meeting tab you choose, transcribes it, and wri
 What it does
 - Records a Google Meet, Zoom or Teams tab. One click, or Alt+Shift+M. (Speaker names, captions and attendance: Google Meet only. Other apps: audio recording, with best-effort mute follow and end-of-call.)
 - Transcribes English, Hindi, Malayalam and mixed speech such as Hinglish.
-- Writes the minutes when the meeting ends: decisions, action items, attendance.
+- Writes the minutes after the meeting when you press Write minutes (or by itself, if you choose): decisions, action items, attendance.
 - Edit the minutes, share them, or email them to the people who were invited.
 - Learns the names and voices you teach it, so people are called what you call them.
 - Ask a question about one meeting, or about all of them.

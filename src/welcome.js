@@ -293,8 +293,10 @@ const ALL = [
           h('span', {}, 'Click the Debrief icon in the toolbar and press ', h('b', {}, 'Start recording this tab'), ', or just press ', kbd(shortcuts['toggle-recording'] || 'Alt+Shift+M'), '. The icon shows a red REC badge.'),
           h('span', {}, 'Open the popup any time to see two level bars: ', h('b', {}, 'Meeting audio'), ' should move when others speak, and ', h('b', {}, 'Your mic'), ' when you do. If they say "silent", fix the sound before you have lost minutes.'),
           h('span', {}, 'To leave your own voice out for a while, use the switch in the popup or press ', kbd(shortcuts['toggle-mic'] || 'Alt+Shift+K'), '.'),
-          h('span', {}, 'When the meeting ends, Debrief stops by itself, opens the minutes in a background tab, and writes them. This takes a minute or two. You can also press ', h('b', {}, 'Stop and write minutes'), ' yourself.'),
-          h('span', {}, 'On the minutes page, check names and numbers, list the attendees if you like, then copy, download or share them. You can close the tab: the minutes are still written, and emailed if email is on.'))),
+          h('span', {}, 'When the meeting ends, Debrief stops by itself and opens the meeting in a background tab. You can also press ', h('b', {}, 'Stop'), ' yourself.'),
+          S.askBeforeWrite
+            ? h('span', {}, 'On that page, read the transcript and list the attendees if you like, then press ', h('b', {}, 'Write minutes'), '. Once pressed you can close the tab: the minutes are still written, and emailed if email is on.')
+            : h('span', {}, 'The minutes are written by themselves, even if you close the tab, and emailed if email is on. Check names and numbers, then copy, download or share them.'))),
       tight(
         toggle('autoStop', 'Stop when the meeting ends', 'Notices the "you left" or "meeting ended" screen, or you leaving the call page.'),
         selectRow('Also stop after silence', 'A safety net for when nobody has made a sound for that long.',

@@ -20,6 +20,22 @@ export const h = (tag, cls, text) => {
   return e;
 };
 
+// For text repainted on a timer: writes only what changed, and into the existing text node, so observers of the page's
+// elements (the glass) are not set off every second.
+export const setText = (e, text) => {
+  text = String(text);
+  if (e.textContent === text) return;
+  const t = e.firstChild;
+  if (t && t.nodeType === 3 && !t.nextSibling) t.data = text;
+  else e.textContent = text;
+};
+export const setClass = (e, cls) => {
+  if (e.className !== cls) e.className = cls;
+};
+export const setAttr = (e, name, value) => {
+  if (e.getAttribute(name) !== value) e.setAttribute(name, value);
+};
+
 export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // Base64 of a byte array, built in pieces so a long recording does not overflow the call stack.

@@ -9,12 +9,13 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   window.__debriefPill = true;
 
   const POS_KEY = 'debrief.pill.pos';
-  // Harbor: a solid dark surface with a hairline edge (no blur) so it reads on any video or page background. It never uses page CSS.
+  // Harbor: dark glass (75% fill, backdrop dimmed so text stays readable over bright video); solid for reduced transparency / more contrast. It never uses page CSS.
   const CSS = `
   :host { all: initial; }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, "Nirmala UI", sans-serif; }
   .wrap { --ink:#eef3f9; --dim:#a7b6c9; --line:#2a3b51; --ok:#5cd08a; --warn:#f5b759; --bad:#ff5a4e; --tint:#8ab8f4; --stop:#c4271b; --focus:#8ab8f4;
-    --glass: #132031; --glass-thick: #16243a;
+    --glass: rgba(19,32,49,.75); --glass-thick: rgba(22,36,58,.78);
+    --rim: inset 0 1px 1px rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.07), inset 0 0 12px rgba(255,255,255,.07);
     display:flex; flex-direction:column; align-items:flex-end; gap:8px; color:var(--ink); -webkit-font-smoothing:antialiased;
     pointer-events:none; } /* the host and wrapper let clicks through to the page; only the pill and panel catch them */
   .wrap > * { pointer-events:auto; }
@@ -22,7 +23,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .pill { position:relative; display:flex; align-items:center; gap:10px; min-height:40px; padding:4px 4px 4px 14px; border-radius:999px;
     background:var(--glass); 
     border:1px solid var(--line);
-    box-shadow:0 8px 24px rgba(0,0,0,.32);
+    box-shadow:var(--rim), 0 8px 24px rgba(0,0,0,.32);
     font-size:13px; font-weight:600; line-height:1; cursor:grab; user-select:none; white-space:nowrap; touch-action:none;
     transition: box-shadow .28s ease, border-color .28s ease; }
   .sr { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; } /* spoken to screen readers, never drawn */
@@ -68,7 +69,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
 
   .panel { width:288px; overflow-y:auto; padding:14px 16px 16px; border-radius:20px; color:var(--ink);
     background:var(--glass-thick);
-    border:1px solid var(--line); box-shadow:0 18px 44px rgba(0,0,0,.4); font-size:12.5px;
+    border:1px solid var(--line); box-shadow:var(--rim), 0 18px 44px rgba(0,0,0,.4); font-size:12.5px;
     transform-origin: bottom right; animation: pop .28s cubic-bezier(.2,.9,.3,1.1); }
   @keyframes pop { from { opacity:0; transform:scale(.94) translateY(6px); } }
   .panel h4 { margin:0 0 10px; font-size:14px; font-weight:700; display:flex; align-items:center; gap:6px; }
@@ -79,7 +80,8 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .alertbox { margin:10px 0; padding:10px 12px; border-radius:12px; background:rgba(255,90,78,.14); border:1px solid rgba(255,90,78,.45); }
   .alertbox.key { background:rgba(255,179,64,.12); border-color:rgba(255,179,64,.45); }
   /* the card stands alone over the web page (no panel behind it), so it brings its own solid surface */
-  .alertbox.card { background:linear-gradient(rgba(255,179,64,.12), rgba(255,179,64,.12)), var(--glass-thick); box-shadow:0 18px 44px rgba(0,0,0,.4); }
+  .alertbox.card { background:linear-gradient(rgba(255,179,64,.12), rgba(255,179,64,.12)), var(--glass-thick); box-shadow:var(--rim), 0 18px 44px rgba(0,0,0,.4); }
+  .pill, .panel, .alertbox.card { -webkit-backdrop-filter:blur(14px) saturate(1.5) brightness(.7); backdrop-filter:blur(14px) saturate(1.5) brightness(.7); }
   .alertbox strong { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; margin-bottom:4px; color:#ffc4bf; }
   .alertbox.key strong { color:#ffd59a; }
   .alertbox p { margin:0; color:#ececf2; font-size:12px; line-height:1.5; }
@@ -109,7 +111,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
   .psw:disabled { opacity:.5; cursor:default; }
   .hidden { display:none !important; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
-  @media (prefers-reduced-transparency: reduce) { .pill, .panel { background:#16243a; } }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) { .pill, .panel, .alertbox.card { background:#16243a; -webkit-backdrop-filter:none; backdrop-filter:none; } }
   `;
   const MIC_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const MIC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg>';
@@ -580,7 +582,7 @@ import { noticeController, nudgeController, presentingReporter } from './adapter
     const stop = el('button', 'stop');
     stop.type = 'button';
     stop.dataset.k = 'stop';
-    stop.innerHTML = STOP_ICON + 'Stop and write minutes';
+    stop.innerHTML = STOP_ICON + 'Stop';
     stop.onclick = () => send({ type: 'stop' });
     panel.append(stop);
     const discard = el('button', 'stop');

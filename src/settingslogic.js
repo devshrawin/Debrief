@@ -16,6 +16,7 @@ export function clampNum(value, { min, max, fallback }) {
 export const DEPENDENTS = {
   keepAudioDays: 'keepAudio',
   screenNotesEverySec: 'screenNotes',
+  screenKeep: 'screenNotes',
   consentText: 'consentNotice',
   nudgeSkipOneOnOne: 'recordNudge',
 };

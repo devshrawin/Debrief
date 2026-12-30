@@ -2,6 +2,7 @@ import { clearAllAudio, deletePieces, deleteUnnamedClips } from './voice/samples
 import { cleanTerms } from './sttclean.js';
 import { deleteAllPending } from './audiostore.js';
 import { deleteAudio } from './audiokeep.js';
+import { deleteShots } from './shotstore.js';
 import { plain, editMeetingIds, removeMeetingRecords, stripVoicesFromAll } from './meetingstore.js';
 // Settings + meeting records in chrome.storage.local; recorder state in chrome.storage.session.
 
@@ -53,12 +54,14 @@ export const DEFAULTS = {
 
   // ---- 1.4.0 ----
   minutesEngine: 'structured', // structured = one JSON call (decisions, actions, risks, questions) rendered by code, with the classic pipeline as the fallback; classic = extract, write, check
-  actionCarry: true, // open action items of the previous meeting in the same series are reviewed in the next one
+  askBeforeWrite: true, // nothing goes to the minutes service until the person presses Write minutes
+  carryAuto: false, // review the previous meeting's open actions without being asked (else it is a tick per meeting: carryOn)
   webhookUrl: '', // optional: POST the structured minutes (JSON) here when they are written
   shareExternalGuard: true, // never auto-share with addresses outside my organisation's domains; ask first
   keepAudio: false, // keep the compressed recording on this computer so a line can be played back and re-transcribed
   keepAudioDays: 14, // ...for this many days (0 = until the meeting is deleted)
   screenNotes: false, // describe what is shown on the shared screen (costs model requests)
+  screenKeep: false, // keep the picture behind each screen note, on this computer only
   screenNotesEverySec: 30, // at most one screen description per this many seconds, and only when the picture changed
   consentNotice: false, // post a notice in the meeting chat when recording starts (Google Meet)
   consentText: 'This meeting is being transcribed by Debrief to write the minutes.',
@@ -173,7 +176,7 @@ export async function deleteMeeting(id) {
   await editMeetingIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : null));
   await removeMeetingRecords(id);
   // the audio that belonged to it too: waiting voice pieces and chunks that failed to transcribe
-  await Promise.allSettled([deletePieces(id), deleteAllPending(id), deleteUnnamedClips(id), deleteAudio(id)]); // and the kept recording, if any
+  await Promise.allSettled([deletePieces(id), deleteAllPending(id), deleteUnnamedClips(id), deleteAudio(id), deleteShots(id)]); // and the kept recording, if any
 }
 
 // Deleting from a page: the minutes job of this meeting is stopped first (the background runner), so nothing is emailed,

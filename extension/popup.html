@@ -16,7 +16,7 @@
   <!-- Idle: record, the latest meetings, and the way to the full pages -->
   <div id="idleView">
     <header class="top">
-      <h1 class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span><strong>Debrief</strong><span class="tag">Minutes for every meeting</span></span></h1>
+      <h1 class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span><strong>Debrief</strong></span></h1>
       <a href="#" id="openSettings" class="icon-btn" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
     </header>
 
@@ -34,10 +34,6 @@
       </div>
       <div id="quotaWarn" class="banner hidden" role="status"><div style="flex:1"><strong class="blk">May not fit today's Gemini allowance</strong><span id="quotaWarnText" class="hint" style="color:inherit"></span></div><button type="button" id="quotaWarnX" aria-label="Hide this warning" title="Hide this warning" class="x">×</button></div>
       <div id="usageWarn" class="banner hidden" role="status"><div style="flex:1"><strong class="blk">Close to a daily limit</strong><span id="usageWarnText" class="hint" style="color:inherit"></span></div><button type="button" id="usageWarnX" aria-label="Hide this warning for today" title="Hide this warning for today" class="x">×</button></div>
-      <div id="callBanner" class="banner hidden" role="status">
-        <span class="pip" aria-hidden="true"></span>
-        <div style="flex:1"><strong>A call is on.</strong> Start recording?<br><small id="callSite">this tab</small></div>
-      </div>
       <div id="cantRecord" class="banner err hidden" role="alert">
         <div><strong class="blk">Can’t record this tab</strong>Chrome blocks its own pages. Open your meeting tab or any normal web page, then click Debrief again.</div>
       </div>
@@ -48,23 +44,22 @@
           <button type="button" role="radio" id="modeOnline" aria-checked="true">Online meeting</button>
           <button type="button" role="radio" id="modeRoom" aria-checked="false">In a room</button>
         </div>
-        <p class="hint" id="modeHint" style="margin-top:6px"></p>
         <p class="hint hidden" id="platformHint" style="margin-top:6px"></p>
       </div>
 
       <div class="micbox" id="keepRow">
-        <div class="grow"><div id="keepLabel">Keep the recording</div><p class="hint" id="keepHintP" style="margin:0">Play it back or download it as MP3 later</p></div>
-        <button id="keepToggle" type="button" class="sw" role="switch" aria-checked="false" aria-labelledby="keepLabel" aria-describedby="keepHintP"></button>
+        <div class="grow"><div id="keepLabel">Keep the recording</div></div>
+        <button id="keepToggle" type="button" class="sw" role="switch" aria-checked="false" aria-labelledby="keepLabel"></button>
       </div>
 
       <button id="start" class="btn rec lg block">
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="currentColor"></circle></svg><span id="startLabel">Start recording this tab</span>
       </button>
-      <p class="hint" id="shortcutHint" style="text-align:center">Tell people you are recording.</p>
+      <p class="hint hidden" id="shortcutHint" style="text-align:center"></p>
 
       <section aria-labelledby="hRecent">
         <h2 class="lbl" id="hRecent">Latest meetings</h2>
-        <div id="recent"><div class="empty"><strong>No meetings yet</strong><p class="hint" style="margin:0">Recorded meetings and their minutes appear here.</p></div></div>
+        <div id="recent"><div class="empty"><strong>No meetings yet</strong></div></div>
       </section>
       <details id="helpBox">
         <summary>Something not working?</summary>
@@ -106,16 +101,16 @@
         </div>
         <p class="hint counts" id="segInfo"></p>
       </div>
-      <button id="pause" class="btn block">Pause recording</button>
+      <button id="pause" class="btn block"><span id="pauseLabel">Pause recording</span></button>
       <div class="btn2">
         <button id="fullscreen" class="btn block" title="Make this browser window full screen, or bring it back (Alt+Shift+F)">Full screen</button>
         <button id="liveLink" class="btn block" title="Watch the transcript as it arrives, and ask questions during the meeting">Live transcript</button>
       </div>
       <button id="stop" class="btn rec lg block stopbtn">
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3" fill="currentColor"></rect></svg>Stop and write minutes
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3" fill="currentColor"></rect></svg>Stop
       </button>
       <p class="hint" style="text-align:center">Nothing is lost when you stop. The last minute is still transcribed.</p>
-      <button id="discard" class="btn sm plain" type="button" style="align-self:center">Started by mistake? Discard this recording</button>
+      <button id="discard" class="btn sm plain" type="button" style="align-self:center"><span>Started by mistake? Discard this recording</span></button>
     </div>
   </div>
 

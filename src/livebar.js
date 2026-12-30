@@ -1,7 +1,7 @@
 // The control bar at the bottom of the live page: time, sound, microphone, pause and stop. It sends the popup's own messages,
 // and shows only while the meeting on this page is the one being recorded.
 import { getState, fmtTime } from './store.js';
-import { h } from './dom.js';
+import { h, setText } from './dom.js';
 
 const BARS = 32;
 const $ = (id) => document.getElementById(id);
@@ -20,11 +20,11 @@ export function mountLiveBar(id) {
     $('liveBar').classList.toggle('hidden', !on);
     document.body.classList.toggle('has-livebar', on);
     if (!on) return;
-    $('lbTime').textContent = fmtTime((Date.now() - st.startedAt) / 1000);
-    $('lbPause').textContent = st.paused ? 'Resume' : 'Pause';
+    setText($('lbTime'), fmtTime((Date.now() - st.startedAt) / 1000));
+    setText($('lbPause').querySelector('span'), st.paused ? 'Resume' : 'Pause');
     const wanted = !!(st.micWanted ?? st.micOn);
     $('lbMic').classList.toggle('hidden', !st.mic);
-    $('lbMic').textContent = !wanted ? 'Mic off' : st.micOn ? 'Mic on' : 'Mic muted in the call';
+    setText($('lbMic').querySelector('span'), !wanted ? 'Mic off' : st.micOn ? 'Mic on' : 'Mic muted in the call');
     const { levels } = await chrome.storage.session.get('levels');
     const fresh = levels && !st.paused && Date.now() - levels.at < 4000;
     if (fresh && levels.at === lastLevel) return;

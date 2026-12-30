@@ -2,7 +2,7 @@
 
 ## Principles
 
-1. **Glass over a living background.** Panes let a slow coloured current show through. The more there is to read, the denser the pane; menus, dialogs and tables of numbers are opaque.
+1. **Glass over a living background.** Panes let a slow coloured current show through. The more there is to read, the denser the pane; dialogs and tables of numbers are opaque. Menus (`.menu-list`) are lightly tinted glass where WebGL2 runs, and solid where it does not or when less transparency or more contrast is asked for. The top menu, tabs, buttons and switches use liquid glass (`src/glass/`, from bilalgursen/liquid-glass, MIT); panels get a glass rim.
 2. **One loud thing per view.** One blue primary button per view. Red (`rec`) only ever means recording or danger.
 3. **Rows, not paragraphs.** A setting is a label, one sentence and a control. Longer explanations move behind Advanced or a link.
 4. **Same rhythm everywhere.** One floating dock, one page header (title, meta, actions on the right), one card and one row list.
@@ -18,7 +18,7 @@ Light is the default. Dark applies through `prefers-color-scheme`, or `data-them
 | `bg` | `#dfeaf3` | `#0a0f16` | Page ground under the moving background. |
 | `pane` | `rgba(255, 255, 255, 0.55)` | `rgba(20, 29, 43, 0.55)` | Glass panes: cards, lists, the dock, the settings menu. |
 | `read` | `rgba(255, 255, 255, 0.76)` | `rgba(17, 24, 36, 0.72)` | The denser pane for long text: the minutes, floating bars. |
-| `solid` | `#f7fafd` | `#162030` | Opaque: menus, dialogs, tables of numbers. |
+| `solid` | `#f7fafd` | `#162030` | Opaque: dialogs, tables of numbers, and menus without glass. |
 | `surface` | `rgba(255, 255, 255, 0.72)` | `rgba(255, 255, 255, 0.11)` | Controls on a pane: buttons, inputs, the selected item. |
 | `surface-2` | `rgba(30, 70, 120, 0.09)` | `rgba(255, 255, 255, 0.07)` | Tint on a pane: segmented track, hover, table headers. |
 | `border` | `rgba(30, 60, 100, 0.15)` | `rgba(255, 255, 255, 0.13)` | Hairline borders and dividers. |
@@ -57,7 +57,7 @@ Light is the default. Dark applies through `prefers-color-scheme`, or `data-them
 
 - `src/fluid.js` is a small WebGL fluid (a port of Pavel Dobryakov's, MIT). `src/backdrop.js` runs it on every page; `src/backdroppalette.js` holds its colours, the same as `--dye-a/b/c` and `--bg`.
 - What it draws is always a mix of those four colours, darkened at most by `shade`. To change a colour, change it in both places and run the tests.
-- It moves by itself, follows the pointer, answers a click, and runs faster with the sound while a meeting is recorded. **Settings → Appearance → Background:** Lively, Calm, Still.
+- Lively moves by itself (slowly); Calm moves only while the pointer (cursor) does. It follows the pointer, answers a click, and runs faster with the sound while a meeting is recorded. **Settings → Appearance → Background:** Lively, Calm, Still.
 - It costs little: 30 frames a second at most, 15 when the window is not in front, none when the tab is hidden, and a lower resolution on a slow graphics chip (then the blur goes too, `html.glass-lite`).
 - It gives way: one still picture with reduced motion; solid panes and no drawing with reduced transparency, more contrast or forced colours; the still gradient in `style.css` without a graphics chip. It is never printed.
 - Red is not a background colour: it means recording.
@@ -109,11 +109,11 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 
 ## Layout rules
 
-- **Top bar** (`.topbar-inner`) and **page** (`.page`) share one centred 1360px column, so the logo lines up with the title.
-- **Minutes:** from 1240px the list of meetings (`.side-list`, 272px) stands on the left.
+- **Top bar** (`.topbar-inner`) and **page** (`.page`) share one centred 1680px column (1280px on narrow pages), so the logo lines up with the title.
+- **Minutes:** the list of meetings is a drop-down from the **Meetings** button at the top; there is no side list. "Ask about this meeting" drops from the Ask button and is closed until you ask.
 - **Live:** the transcript is large text straight on the background, the newest line largest, with the control bar at the bottom while recording.
 - **Minutes, Live:** document plus a 320px side column of tools at 1040px and wider; below that the tools sit under the document.
-- **Actions, Ask:** a single centred 880px column (`.page.narrow`). Ask centres its heading.
+- **Actions, Ask:** a single centred column (`.page.narrow`): 1280px, and 1040px for Ask. Ask centres its heading.
 - **Settings:** a floating 280px menu as tall as the window, with its groups spread to fill it (`justify-content: space-between`), and the setup card and help at the bottom. The content is a centred 760px column. Under 760px the menu becomes the Settings home page.
 - **Tour:** a centred 620px column with the step tracker above one card.
 - **Popup:** 380px (works 360–400px), header, body, footer; one filled control per state.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 — 2026-12-29
+- New: *Keep screen pictures* (Settings, Shared screen; off by default). The picture behind each "On screen" line can be opened, copied or downloaded. It stays on your computer.
+- New: *Ask before writing the minutes* (on). The transcript opens first; nothing is sent to be summarised until you press Write minutes.
+- Previous action items are left out unless you tick them for a meeting (or set Settings to always include them).
+- Liquid glass (bilalgursen/liquid-glass, MIT) on the top menu, tabs, buttons and switches; glass rims on panels.
+- The background: Lively moves more slowly; Calm moves only while the pointer does.
+- The meetings list moved into the Meetings button at the top; the side panel beside the minutes is gone.
+- "Ask about this meeting" drops from the Ask button instead of a side panel, and is closed until you ask.
+- Fix: Meet buttons ("Open in new window", "Pinned for yourself") were listed as attendees.
+
 ## 1.5.0 — 2026-12-28
 - New logo: a white D with three voice bars, on every icon, page header and the brand pack.
 - New look: Glass on every page and in the popup, in light and dark. See-through panes over a coloured current that moves by itself, follows the pointer and gets livelier with the sound while a meeting is recorded. Settings, Appearance, Background: Lively, Calm or Still. It stands still when your computer asks for less motion, and pauses when the tab is hidden.

@@ -1,5 +1,6 @@
 // The Voices page in Settings: add people, record about 20 seconds, play it back, save only the fingerprint,
 // rename, re-record, delete, and forget everything. The recording lives in memory until saved or cancelled.
+import { setText } from './dom.js';
 import { getSettings, setSetting, getVoices, saveVoices, forgetAllVoices, listMeetingMetas, getMeeting, fmtTime, getBlockedVoices, saveBlockedVoices } from './store.js';
 import { unnamedGroups, isAnon, mergePeople, blockEntry, LEARN } from './voice/learn.js';
 import { createVoiceClient } from './voice/client.js';
@@ -471,7 +472,7 @@ async function startCapture() {
     };
     r.timer = setInterval(() => {
       const sec = (Date.now() - r.started) / 1000;
-      $('enrolTime').textContent = `${clock(sec)}${sec < ENROL.targetSec ? '' : ' ✓'}`;
+      setText($('enrolTime'), `${clock(sec)}${sec < ENROL.targetSec ? '' : ' ✓'}`);
       if (sec >= MAX_SEC) finishCapture();
     }, 250);
     rec = r;

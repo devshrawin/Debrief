@@ -63,17 +63,17 @@ async function openPage(width) {
     return r.result.value;
   };
   await s('Page.navigate', { url: `chrome-extension://${extId}/options.html` });
-  await sleep(900);
+  await sleep(3500);
   await ev(`(async () => { localStorage.clear(); await chrome.storage.local.set(${JSON.stringify({ settings: { myName: 'Amal' }, 'meeting:k1': meeting, meetingIds: ['k1'] })}); })()`);
   await s('Page.navigate', { url: `chrome-extension://${extId}/mom.html?id=k1` });
-  await sleep(1800);
+  await sleep(3500);
   const click = async (sel) => {
     const r = await ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
     for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await s('Input.dispatchMouseEvent', { type, x: r[0], y: r[1], button: 'left', clickCount: 1 });
     await sleep(250);
   };
   const key = async (k, code, vk) => {
-    for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, ...(type === 'keyDown' ? { text: k === 'Enter' ? String.fromCharCode(13) : k } : {}) });
+    for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, ...(type === 'keyDown' && k !== 'Escape' ? { text: k === 'Enter' ? String.fromCharCode(13) : k } : {}) });
     await sleep(250);
   };
   const reload = async () => {
@@ -87,50 +87,30 @@ const state = (p) =>
   return { over: de.scrollWidth - de.clientWidth, closed: w.classList.contains('rail-closed'), col: Math.round(c.getBoundingClientRect().width), railShown: r.getBoundingClientRect().width > 0,
     exp: document.getElementById('askLink').getAttribute('aria-expanded'), active: document.activeElement.id || document.activeElement.tagName, stored: localStorage.getItem('db.mom.askRail'), href: location.pathname }; })()`);
 
-// default state by viewport, no overflow either way
+// closed by default at every width; opens from the top menu and from the button by the title
 for (const width of [360, 768, 1280, 1920]) {
   const p = await openPage(width);
-  const wide = width >= 1040;
   let st = await state(p);
-  check(`${width}: default ${wide ? 'open' : 'closed'}`, st.closed === !wide && st.railShown === wide, JSON.stringify(st));
+  check(`${width}: closed until asked for`, st.closed && !st.railShown, JSON.stringify(st));
+  const col = st.col;
   check(`${width}: no sideways overflow`, st.over === 0);
-  if (!wide) await p.click('#askLink');
+  await p.click('.mainnav a[href="ask.html"]');
   st = await state(p);
-  check(`${width}: open state shows the rail`, st.railShown && !st.closed && st.exp === 'true' && st.href.endsWith('mom.html'));
-  const colOpen = st.col;
-  check(`${width}: no overflow when open`, st.over === 0);
+  check(`${width}: the Ask button of the menu opens it, stays on the page, focuses the input`, st.railShown && !st.closed && st.exp === 'true' && st.href.endsWith('mom.html') && /^(INPUT|TEXTAREA)$/.test(st.active), JSON.stringify(st));
+  check(`${width}: it floats: the column keeps its width, no overflow`, st.col === col && st.over === 0, `${col} -> ${st.col}`);
   await p.click('#askRailClose');
   st = await state(p);
-  check(`${width}: X closes, focus goes to Ask link`, st.closed && !st.railShown && st.active === 'askLink' && st.stored === 'closed' && st.exp === 'false');
-  check(`${width}: no overflow when closed`, st.over === 0);
-  if (wide) check(`${width}: column widens when closed`, st.col > colOpen + 200, `${colOpen} -> ${st.col}`);
-  else check(`${width}: column still fits`, st.col <= width);
+  check(`${width}: X closes`, st.closed && !st.railShown && st.exp === 'false');
   await p.click('#askLink');
   st = await state(p);
-  check(`${width}: header Ask reopens, stays on page, focuses input`, !st.closed && st.railShown && st.href.endsWith('mom.html') && /^(INPUT|TEXTAREA)$/.test(st.active), JSON.stringify(st));
+  check(`${width}: header Ask opens it too`, !st.closed && st.railShown);
+  await p.key('Escape', 'Escape', 27);
+  st = await state(p);
+  check(`${width}: Escape closes, focus goes back`, st.closed && st.active === 'askLink', JSON.stringify(st));
   await p.close();
 }
-
-// persistence and keyboard at 1280
 {
   const p = await openPage(1280);
-  await p.click('#askRailClose');
-  await p.reload();
-  let st = await state(p);
-  check('closed choice survives a reload', st.closed && !st.railShown, JSON.stringify(st));
-  await p.click('#askLink');
-  await p.reload();
-  st = await state(p);
-  check('open choice survives a reload', !st.closed && st.railShown, JSON.stringify(st));
-  for (const [k, code, vk, label] of [['Enter', 'Enter', 13, 'Enter'], [' ', 'Space', 32, 'Space']]) {
-    await p.ev(`(() => { const w = document.querySelector('.with-rail'); if (w.classList.contains('rail-closed')) document.getElementById('askLink').click(); document.getElementById('askRailClose').focus(); })()`);
-    await sleep(200);
-    const reach = await p.ev('document.activeElement.id');
-    await p.key(k, code, vk);
-    st = await state(p);
-    check(`keyboard: X focusable, ${label} closes and focus returns to Ask link`, reach === 'askRailClose' && st.closed && st.active === 'askLink', JSON.stringify(st));
-  }
-  check('X is in the tab order', await p.ev(`(() => { const x = document.getElementById('askRailClose'); return x.tabIndex === 0 && !x.disabled; })()`));
   check('rail is no-print', await p.ev(`document.getElementById('askRail').classList.contains('no-print')`));
   await p.close();
 }

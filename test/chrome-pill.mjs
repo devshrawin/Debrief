@@ -101,8 +101,10 @@ await ev(`document.body.style.background = '#fff'`);
 await sleep(400);
 const paint = await ev(`(()=>{const c=getComputedStyle(${root}.querySelector('.alertbox'));return {bg:c.backgroundImage+' '+c.backgroundColor,p:getComputedStyle(${root}.querySelector('.alertbox p')).color}})()`);
 const lum = (rgb) => rgb.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
-const ratio = (lum(paint.p.match(/\d+/g).slice(0, 3).map(Number)) + 0.05) / (lum([22, 36, 58]) + 0.05);
-check('on a white page the card stands on an opaque surface and its text is readable', /rgb\(22, 36, 58\)/.test(paint.bg) && ratio >= 4.5, { paint, ratio });
+// see-through glass: the text is measured against the worst case behind it, a white page dimmed by the card's brightness(.7)
+const under = [22, 36, 58].map((v) => v * 0.78 + 255 * 0.7 * 0.22);
+const ratio = (lum(paint.p.match(/\d+/g).slice(0, 3).map(Number)) + 0.05) / (lum(under) + 0.05);
+check('on a white page the glass card stays dark enough and its text is readable', /rgba\(22, 36, 58, 0\.78\)/.test(paint.bg) && ratio >= 4.5, { paint, ratio });
 if (process.env.SHOTS) writeFileSync(path.join(process.env.SHOTS, 'pill-card-white.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, s)).data, 'base64'));
 const inCard = await tabAll('the reminder card');
 check('the card tour included both its buttons', inCard.includes('Not now') && inCard.includes("Don't remind me"), inCard);

@@ -7,7 +7,7 @@ import { isIconText, isMenuText, personOfTile } from '../iconText.js';
 
 const text = (el) => (el?.innerText ?? el?.textContent ?? '').replace(/ /g, ' ').trim();
 const lines = (el) => text(el).split(/\n+/).map((l) => l.trim()).filter(Boolean);
-const NOT_A_NAME = /^(you|your|presenting|pinned|unpin|pin|mute|unmute|muted|more options|more|host|co-host|\d+|\d+ more|\+\d+|raised hand|lower hand|audio|video|camera|microphone|remove|admit|deny|in the meeting|contributors|people|participants|visible|backgrounds?)$/i;
+const NOT_A_NAME = /^(you|your|presenting|pinned|unpin|pin|mute|unmute|muted|more options|more|host|co-host|\d+|\d+ more|\+\d+|raised hand|lower hand|audio|video|camera|microphone|remove|admit|deny|open in (a )?new window|pinned for (yourself|everyone|everybody)|in the meeting|contributors|people|participants|visible|backgrounds?)$/i;
 
 function cleanName(raw) {
   if (isMenuText(raw)) return '';

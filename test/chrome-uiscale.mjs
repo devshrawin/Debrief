@@ -127,6 +127,7 @@ for (const [name, o, want] of [
 for (const [name, o] of [['plain 1080p', { width: 1920 }], ['4K at 100%', { width: 3840, height: 1200 }], ['4K, Larger', { width: 3840, height: 1200, size: 'larger' }]]) {
   const p = await openPage('live.html', o);
   const z = await zoomOf(p);
+  await p.ev(`for (const id of ['sumToggle', 'askToggle']) { const b = document.getElementById(id); if (b.getAttribute('aria-pressed') !== 'true') b.click(); }`);
   await p.ev(`(() => { document.getElementById('newLines').classList.remove('hidden'); const l = document.getElementById('log'); l.style.minHeight = '4000px'; window.scrollTo(0, 600); })()`);
   await sleep(300);
   const g = await p.ev(`(() => { const b = document.getElementById('newLines').getBoundingClientRect(), r = document.querySelector('.lv-side').getBoundingClientRect();
@@ -141,12 +142,12 @@ for (const [name, o] of [['plain 1080p', { width: 1920 }], ['4K at 100%', { widt
 // 4. The settings rail: 1280x800 shows a thin bar, reaches the foot, and the nav no longer spreads at 3200
 {
   const p = await openPage('options.html', { width: 1280, height: 800 });
-  const g = await p.ev(`(() => { const r = document.querySelector('.settings-rail'); const t = [...r.querySelectorAll('a')].find((a) => a.textContent.includes('Take the tour')); const cs = getComputedStyle(r);
+  const g = await p.ev(`(() => { const r = document.querySelector('.settings-rail > .rail-scroll'); const t = [...r.querySelectorAll('a')].find((a) => a.textContent.includes('Take the tour')); const cs = getComputedStyle(r);
     return { sh: r.scrollHeight, ch: r.clientHeight, bar: r.offsetWidth - r.clientWidth, sw: cs.scrollbarWidth, page: getComputedStyle(document.documentElement).scrollbarWidth, tourBelow: t.getBoundingClientRect().bottom > innerHeight }; })()`);
   check('rail 1280x800: content taller than the rail and scrolls', g.sh > g.ch, JSON.stringify(g));
   check('rail 1280x800: a thin scrollbar is set (on a Mac it floats and takes no width)', g.sw === 'thin' && g.bar <= 12, JSON.stringify(g));
   check('rail: the page itself keeps no scrollbar', g.page === 'none');
-  await p.ev(`document.querySelector('.settings-rail').scrollTop = 9999`);
+  await p.ev(`document.querySelector('.settings-rail > .rail-scroll').scrollTop = 9999`);
   const tour = await p.ev(`(() => { const t = [...document.querySelectorAll('.settings-rail a')].find((a) => a.textContent.includes('Take the tour')).getBoundingClientRect(); return t.bottom <= innerHeight && t.top >= 0; })()`);
   check('rail 1280x800: Take the tour can be scrolled into view', tour === true);
   await p.shot('options-1280');

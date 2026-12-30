@@ -50,6 +50,14 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 
 ---
 
+## New in 1.6.0
+
+- **Ask before writing the minutes** (on): the transcript opens first, and nothing is sent to be summarised until you press **Write minutes**.
+- **Keep screen pictures** (off): open, copy or download the picture behind each "On screen" line.
+- Previous action items are left out unless you tick them.
+- Liquid glass on the menu, tabs, buttons and switches. The Calm background moves only with the cursor.
+- The meetings list is now under the **Meetings** button. Full list in [CHANGELOG.md](CHANGELOG.md).
+
 ## New in 1.5.0
 
 - **Glass**, a new look for every page and the popup, light and dark.
@@ -72,7 +80,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 </tr>
 <tr>
  <td width="50%" valign="top"><img src="docs/img/writing.png" alt="Minutes being written: a progress card shows the stage"><br><sub><b>Writing.</b> One card shows the stage (reading, writing, checking, emailing). Close the tab; it keeps going.</sub></td>
-<td width="50%" valign="top"><img src="docs/img/countdown.png" alt="The countdown before the minutes are written"><br><sub><b>After the call.</b> A 10 second window to pick the format; touch the page and it waits.</sub></td>
+<td width="50%" valign="top"><img src="docs/img/countdown.png" alt="The countdown before the minutes are written"><br><sub><b>After the call.</b> Pick the format, then press <b>Write minutes</b>. With asking turned off, a 10 second countdown runs instead (shown here).</sub></td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/img/minutes-standard.png" alt="Standard minutes with the attendance table"><br><sub><b>Standard layout</b> with an attendance table: invited, seen, joined and left.</sub></td>
@@ -96,7 +104,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 
 ### The look
 
-The Glass design: see-through panes over a slow coloured current that moves by itself, follows your pointer and picks up with the sound while a meeting is recorded. Blue buttons, red only for recording and danger, system fonts. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one floating menu, one page header, one card, one list of rows. The minutes sit on the densest pane; printed, Word and email output stay plain. Text contrast is at least 4.5:1 over every colour the background can take, and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer) and the background (Lively, Calm or Still). Your computer's reduced-motion, reduced-transparency, high-contrast and forced-colours settings are honoured.
+The Glass design: see-through panes over a slow coloured current that follows your pointer and picks up with the sound while a meeting is recorded (Lively moves by itself, Calm only with the cursor). Blue buttons, red only for recording and danger, system fonts. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one floating menu, one page header, one card, one list of rows. The minutes sit on the densest pane; printed, Word and email output stay plain. Text contrast is at least 4.5:1 over every colour the background can take, and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer) and the background (Lively, Calm or Still). Your computer's reduced-motion, reduced-transparency, high-contrast and forced-colours settings are honoured.
 
 ---
 
@@ -143,7 +151,7 @@ npm run build
 1. Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the `extension/` folder. (Skip this step if you installed from the store.)
 2. The tour opens by itself: paste a free Gemini key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (no card needed), allow the microphone, done. Everything else (name, voices, email, sharing, local models) is an optional "Set up more" list you can open any time from the popup (**Tour**).
 3. Join a Meet, click the Debrief icon, press **Start recording this tab**.
-4. Press **Stop**. The minutes page opens and, after a 10 second countdown, the minutes are written (and emailed, if you set that up).
+4. Press **Stop**. The minutes page opens with the transcript; press **Write minutes** and they are written (and emailed, if you set that up). With **Ask before writing the minutes** turned off, a 10 second countdown starts it for you.
 
 > Free-tier Gemini data may be used by Google and seen by reviewers. For confidential meetings, turn on billing for the key, use another provider, or run local models.
 
@@ -176,7 +184,7 @@ flowchart LR
 | **Audio and text** | Go straight from Chrome to the provider you chose (Gemini by default; Sarvam, Deepgram, Claude, or models on your own computer). If you turn on email, minutes also pass through a script in your own Google account. |
 | **Voices** | Recognition runs on your computer with a bundled model. Only 256-number fingerprints are stored, plus optional short sample clips you can play back and delete. **Forget all voices** removes everything. |
 | **Kept recording** (off by default) | Stays on your computer for the days you choose, unless you use *Read this part again*, which sends that stretch to your speech-to-text provider. |
-| **Shared screen** (off by default) | A still picture of the whole meeting tab (shared screen, participant tiles, chat) goes to your minutes provider. On Meet only while someone presents; on other apps whenever the picture changes. |
+| **Shared screen** (off by default) | A still picture of the whole meeting tab (shared screen, participant tiles, chat) goes to your minutes provider. On Meet only while someone presents; on other apps whenever the picture changes. Pictures are not kept unless you turn on *Keep screen pictures*, which saves them on your computer. |
 | **Webhook** (optional) | The minutes, never the transcript (not even source quotes) or email addresses, and only with Chrome's permission for that address. |
 | **Backups** | A restored file never changes where data goes (servers, sharing, webhook, relay, chat notice) unless you tick each change. |
 | **The local helpers** | The Whisper server only answers local requests from the Debrief extension. |

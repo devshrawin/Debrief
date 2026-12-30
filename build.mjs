@@ -9,6 +9,8 @@ const opts = {
   bundle: true,
   format: 'iife',
   target: 'chrome116',
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' },
   loader: { '.gs': 'text' },
   logLevel: 'info',
 };

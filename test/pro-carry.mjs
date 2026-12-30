@@ -36,7 +36,7 @@ globalThis.fetch = async () => ({ status: 200, text: async () => JSON.stringify(
 
 const DAY = 86400000;
 const NOW = Date.now();
-const SETTINGS = { llmProvider: 'gemini', geminiKey: 'k', geminiModel: 'm', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'structured', calendarLookup: false, emailAuto: false };
+const SETTINGS = { askBeforeWrite: false, carryAuto: true, llmProvider: 'gemini', geminiKey: 'k', geminiModel: 'm', minutesFormat: 'standard', minutesMode: 'quick', minutesEngine: 'structured', calendarLookup: false, emailAuto: false };
 const act = (id, text, extra = {}) => ({ id, text, owner: 'Priya Nair', due: 'Friday', at: '00:10', quote: 'q', status: 'open', ...extra });
 const PREV_ITEMS = { title: 'Weekly Sync', overview: 'x', summary: [], topics: [], decisions: [], actions: [act('a1x', 'Share the budget sheet'), act('a2y', 'Book the venue')], risks: [], questions: [], next: [] };
 const seed = ({ settings = {}, prev = {}, cur = {} } = {}) => {
@@ -104,7 +104,7 @@ await test('carry: no open actions, no series, a newer meeting, or the setting o
     ['nothing open', { prev: { items: { ...PREV_ITEMS, actions: [act('a1x', 'x', { status: 'done' })] } } }],
     ['no series', { prev: { title: 'Budget review' } }],
     ['newer meeting', { prev: { startedAt: NOW + DAY } }],
-    ['setting off', { settings: { actionCarry: false } }],
+    ['setting off', { settings: { carryAuto: false } }],
   ];
   for (const [name, extra] of cases) {
     seed(extra);

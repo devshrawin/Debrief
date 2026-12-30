@@ -58,7 +58,7 @@ Click the Debrief icon, then **Settings** (or right-click the icon → *Options*
 2. Click the Debrief icon, then **Start recording this tab** (or press `Alt+Shift+M`). The icon shows a red **REC** badge.
 3. Talk as usual. In the popup, the **meeting audio** bar should move when others speak. The first transcript segment appears after about 2 to 3 minutes.
 4. **Your microphone:** use the switch in the popup, or press `Alt+Shift+K`, to include or ignore your voice at any time. Debrief also ignores your mic automatically while *you are muted in Meet*.
-5. When the meeting ends, Debrief stops by itself: it notices Meet's *"You left the meeting"* or *"The meeting has ended"* screen, or that you left the call page, and opens the minutes in a background tab. (Turn this off, or change the silence safety net, under **Settings → Recording**.) You can also click **Stop and write minutes** yourself at any time. The minutes page opens and the minutes are written for you. You can edit them, copy them, or save as Markdown, Word or PDF.
+5. When the meeting ends, Debrief stops by itself: it notices Meet's *"You left the meeting"* or *"The meeting has ended"* screen, or that you left the call page, and opens the minutes in a background tab. (Turn this off, or change the silence safety net, under **Settings → Recording**.) You can also click **Stop** yourself at any time. The minutes page opens with the transcript; press **Write minutes** when you are ready. (To have them written by themselves, turn off **Ask before writing the minutes** in Settings.) You can edit them, copy them, or save as Markdown, Word or PDF.
 
 Good practice: tell participants you are recording, and use headphones so your mic doesn't pick up the speakers.
 
@@ -99,7 +99,7 @@ Debrief can email you the minutes as soon as they are ready. It uses a small scr
 3. After a meeting you receive the email. Open the minutes page, check names and numbers, and press **Share**. Choose *Send to them automatically* in Settings if you would rather skip the review.
 
 ### When you stop a recording
-The minutes page opens with a card: choose the **format** and whether to include the **transcript** in the email to you and in what you share with others (shared transcripts are off unless you tick them). Do nothing and it writes the minutes after 10 seconds. Afterwards you can switch the format from the toolbar (it rewrites the minutes in the other format) and tick or untick the transcript before emailing or sharing.
+The minutes page opens with a card: choose the **format** and whether to include the **transcript** in the email to you and in what you share with others (shared transcripts are off unless you tick them). Nothing is sent to be summarised until you press **Write minutes**. If you turn off **Ask before writing the minutes**, they are written after a 10-second countdown. Afterwards you can switch the format from the toolbar (it rewrites the minutes in the other format) and tick or untick the transcript before emailing or sharing.
 
 ### Who was invited vs who attended (optional)
 Debrief can read each meeting's invite from your Google Calendar through the same script and compare it with the people seen in the call.

@@ -19,6 +19,7 @@ import { putPiece, pieceKey, toInt16, MAX_PIECES } from './voice/samples.js';
 import { startKeeping, purgeOld, deleteAudio } from './audiokeep.js';
 import { ScreenWatcher } from './screen.js';
 import { describeScreen, resetVision, visionUnavailable } from './vision.js';
+import { saveShot, deleteShot } from './shotstore.js';
 import { allExhausted, modelChain } from './gemini.js';
 import { visionBudget, parseLimits } from './usage.js';
 
@@ -175,7 +176,7 @@ async function usageNow() {
 }
 
 // Screen notes: a hidden <video> shows the tab's picture, a ScreenWatcher samples it, vision.js describes changed frames.
-function setupScreen({ videoStream, settings, meetingId, getRec, dbgNote }) {
+function setupScreen({ videoStream, settings, meetingId, getRec, isDiscarded, dbgNote }) {
   resetVision();
   const video = document.createElement('video');
   video.muted = true;
@@ -205,9 +206,13 @@ function setupScreen({ videoStream, settings, meetingId, getRec, dbgNote }) {
     },
     onFrame: async (blob, t) => {
       const r = await describeScreen(blob, settings, { prev, onNote: dbgNote });
-      if (r.text) {
+      if (r.text && !isDiscarded()) {
         prev = r.text;
-        chrome.runtime.sendMessage({ target: 'bg', type: 'screen-note', meetingId, note: { t, text: r.text, presenter: getRec()?.presenter || null } }).catch(() => {});
+        // saved before the note is sent, so the page that shows the note finds it
+        if (settings.screenKeep) await saveShot(meetingId, t, blob).catch((e) => dbgNote(`screen picture not saved (${e.message})`));
+        const reply = await chrome.runtime.sendMessage({ target: 'bg', type: 'screen-note', meetingId, note: { t, text: r.text, presenter: getRec()?.presenter || null } }).catch(() => null);
+        // a note that was not stored (meeting gone, limit reached) leaves no picture behind
+        if (settings.screenKeep && !reply?.ok) await deleteShot(meetingId, t).catch(() => {});
       }
       return r;
     },
@@ -480,7 +485,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
 
   if (videoStream) {
     try {
-      r.screen = setupScreen({ videoStream, settings, meetingId, getRec: () => rec, dbgNote });
+      r.screen = setupScreen({ videoStream, settings, meetingId, getRec: () => rec, isDiscarded: () => !!r.discarded, dbgNote });
       if (r.presentingOn != null) r.screen.watcher.setPresenting(r.presentingOn); // told before the watcher existed
     } catch (e) {
       dbgNote(`screen notes: could not start (${e.message})`);
