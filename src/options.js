@@ -372,7 +372,7 @@ $('settingsSearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter')
     store.set({ uiBackdrop: b.dataset.v }); // read by src/backdrop.js on every page
   }));
   const paintAppearance = () => store.get(['uiTheme', 'uiPanel', 'uiSize', 'uiBackdrop']).then((r) => {
-    paintBackdrop(r.uiBackdrop || 'lively');
+    paintBackdrop(r.uiBackdrop === 'still' ? 'still' : 'calm');
     paintTheme(r.uiTheme || 'auto');
     paintSize(r.uiSize || 'auto');
     if ($('uiPanel')) $('uiPanel').checked = r.uiPanel !== false;

@@ -37,7 +37,8 @@ for (const [name, t] of Object.entries(themes)) {
 
 assert.equal(backdropLevel('off'), null);
 assert.equal(backdropLevel('still').flow, 0);
-assert.ok(backdropLevel('calm').flow < backdropLevel(undefined).flow, 'lively is the default');
+assert.deepEqual(backdropLevel(undefined), backdropLevel('calm'), 'calm is the default');
+assert.deepEqual(backdropLevel('lively'), backdropLevel('calm'), 'a saved lively choice becomes calm');
 const now = 1e6;
 const on = { recording: true };
 assert.equal(soundEnergy(on, { tab: 0.1, mic: 0, at: now }, now) > 0.3, true);

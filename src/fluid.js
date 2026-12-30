@@ -29,6 +29,8 @@
 // the settings are lighter; the canvas sits behind the page, so the pointer is read from the window. The dye is not a colour:
 // its three channels are amounts of three palette colours, and the picture is always a mix of the palette and the ground.
 // So the background can move freely and still never leaves the range the text contrast was checked against (backdroppalette.js).
+import { INK } from './backdroppalette.js';
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Fixed settings. Lower resolutions and fewer iterations than the original defaults: this is a backdrop, not the main show.
@@ -88,6 +90,7 @@ const displayFrag = (shading) => `
   uniform vec3 uB;
   uniform vec3 uC;
   uniform float uShade;
+  uniform float uInk;     // calm: the dye is a colour, covering at most this much of the ground
   ${shading ? 'uniform vec2 texelSize;' : ''}
 
   void main () {
@@ -95,6 +98,10 @@ const displayFrag = (shading) => `
     float total = w.r + w.g + w.b;
     vec3 tint = (w.r * uA + w.g * uB + w.b * uC) / max(total, 0.0001);
     vec3 c = mix(uGround, tint, 1.0 - exp(-total));
+    if (uInk > 0.0) {
+      float m = max(w.r, max(w.g, w.b));
+      c = mix(uGround, w / max(m, 0.0001), uInk * (1.0 - exp(-2.0 * m)));
+    }
     ${shading ? `
     float dx = length(texture2D(uTexture, vR).rgb) - length(texture2D(uTexture, vL).rgb);
     float dy = length(texture2D(uTexture, vT).rgb) - length(texture2D(uTexture, vB).rgb);
@@ -238,10 +245,6 @@ const VORTICITY_FRAG = `
   uniform sampler2D uCurl;
   uniform float curl;
   uniform float dt;
-  uniform vec2 uEye;      // calm: the centre of the cursor's whirlpool
-  uniform float uAspect;
-  uniform float uSpin;    // its top speed, in grid cells a second
-  uniform float uGrip;    // 0 = no whirlpool
 
   void main () {
     float L = texture2D(uCurl, vL).x;
@@ -258,11 +261,6 @@ const VORTICITY_FRAG = `
     vec2 vel = texture2D(uVelocity, vUv).xy;
     vel += force * dt;
 
-    // turn round the cursor and draw slightly inwards; speed differs with the distance, which winds the colours into a spiral
-    vec2 p = (vUv - uEye) * vec2(uAspect, 1.0);
-    float d = dot(p, p) / 0.04; // radius 0.2 of the height
-    vec2 whirl = (vec2(-p.y, p.x) - 0.35 * p) / 0.2 * exp(0.5 - 0.5 * d) * uSpin;
-    vel = mix(vel, whirl, uGrip * exp(-0.25 * d));
     gl_FragColor = vec4(vel, 0.0, 1.0);
   }
 `;
@@ -603,12 +601,8 @@ export function mountFluid(opts = {}) {
     gl.uniform2f(program.vorticity.uniforms.texelSize, tx, ty);
     gl.uniform1i(program.vorticity.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(program.vorticity.uniforms.uCurl, curl.attach(1));
-    gl.uniform1f(program.vorticity.uniforms.curl, CFG.CURL);
+    gl.uniform1f(program.vorticity.uniforms.curl, level.cursorOnly ? 28 : CFG.CURL); // ink curls into wisps
     gl.uniform1f(program.vorticity.uniforms.dt, dt);
-    gl.uniform2f(program.vorticity.uniforms.uEye, eye.x, 1.0 - eye.y);
-    gl.uniform1f(program.vorticity.uniforms.uAspect, W / H);
-    gl.uniform1f(program.vorticity.uniforms.uSpin, simH * 0.45);
-    gl.uniform1f(program.vorticity.uniforms.uGrip, Math.min(1, dt * 8) * stir);
     blit(velocity.write.fbo);
     velocity.swap();
 
@@ -647,7 +641,7 @@ export function mountFluid(opts = {}) {
     gl.uniform1i(adv.uniforms.uVelocity, velocityId);
     gl.uniform1i(adv.uniforms.uSource, velocityId);
     gl.uniform1f(adv.uniforms.dt, dt);
-    gl.uniform1f(adv.uniforms.dissipation, CFG.VELOCITY_DISSIPATION ** ease);
+    gl.uniform1f(adv.uniforms.dissipation, (level.cursorOnly ? 0.85 : CFG.VELOCITY_DISSIPATION) ** ease);
     blit(velocity.write.fbo);
     velocity.swap();
 
@@ -655,7 +649,7 @@ export function mountFluid(opts = {}) {
     if (!ext.supportLinearFiltering) gl.uniform2f(adv.uniforms.dyeTexelSize, 1.0 / dyeW, 1.0 / dyeH);
     gl.uniform1i(adv.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(adv.uniforms.uSource, density.read.attach(1));
-    gl.uniform1f(adv.uniforms.dissipation, CFG.DENSITY_DISSIPATION ** ease);
+    gl.uniform1f(adv.uniforms.dissipation, (level.cursorOnly ? 0.74 : CFG.DENSITY_DISSIPATION) ** ease);
     blit(density.write.fbo);
     density.swap();
   }
@@ -667,11 +661,13 @@ export function mountFluid(opts = {}) {
     gl.viewport(0, 0, width, height);
     displayProgram.bind();
     const u = displayProgram.uniforms;
+    const pal = level.cursorOnly ? INK[rgb(palette.ground)[0] < 0.5 ? 'dark' : 'light'] : palette;
     if (shading) gl.uniform2f(u.texelSize, 1.0 / width, 1.0 / height);
     gl.uniform1i(u.uTexture, density.read.attach(0));
-    gl.uniform3f(u.uGround, ...rgb(palette.ground));
+    gl.uniform3f(u.uGround, ...rgb(pal.ground));
     ['uA', 'uB', 'uC'].forEach((n, i) => gl.uniform3f(u[n], ...rgb(palette.dyes[i])));
-    if (shading) gl.uniform1f(u.uShade, palette.shade);
+    if (shading) gl.uniform1f(u.uShade, pal.shade);
+    gl.uniform1f(u.uInk, pal.strength || 0);
     blit(null);
   }
 
@@ -744,31 +740,35 @@ export function mountFluid(opts = {}) {
     p.x = x; p.y = y;
     p.moved = true;
   };
-  // for `cursorOnly`: when and how far the pointer last moved, the smoothed centre of the whirlpool and its strength (0..1)
-  let movedAt = 0, travel = 0, stir = 0;
-  const eye = { x: 0.5, y: 0.5 }, aim = { x: 0.5, y: 0.5 };
-  const track = (p, x, y) => {
-    movedAt = performance.now();
-    if (p.down) travel += Math.hypot(x - p.x, y - p.y);
-    aim.x = x / Math.max(1, win.innerWidth); aim.y = y / Math.max(1, win.innerHeight);
+  // for `cursorOnly`: when the pointer last moved; the ink is gone INK_MS later
+  const INK_MS = 600;
+  let movedAt = 0, inked = false;
+  const clearDye = () => {
+    if (!density) return;
+    for (const f of [density.read, density.write, velocity.read, velocity.write]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo); gl.clear(gl.COLOR_BUFFER_BIT); }
+    inked = false;
   };
-  // returns how much of normal time passes: 1 while the pointer moves, easing to 0 by 1.5 s after it stops
-  const swirl = (now, dt) => {
-    if (!level.cursorOnly) { stir = 0; travel = 0; return 1; }
-    const idle = now - movedAt;
-    const drive = idle < 150 ? clamp(travel / (dt * 500), 0.45, 1) : 0;
-    travel = 0;
-    if (stir < 0.02) { eye.x = aim.x; eye.y = aim.y; } // starting from rest: begin under the pointer
-    else {
-      const k = 1 - Math.exp(-dt / 0.12);
-      eye.x += (aim.x - eye.x) * k; eye.y += (aim.y - eye.y) * k;
+  const track = () => { movedAt = performance.now(); };
+  // the ink goes right round the colour wheel every few seconds, so a trail runs through all of them
+  const ink = (now, amount) => {
+    const hue = (now / 2400) % 1;
+    return [0, 4, 2].map((o) => clamp(Math.abs(((hue * 6 + o) % 6) - 3) - 1, 0, 1) * amount);
+  };
+  // from where the last blob went to where the pointer is now, as a row of blobs: a trail, not dots, however many moves a frame saw
+  const trail = (p, w, h, now) => {
+    const x0 = inked && p.lx !== undefined && now - p.at < 200 ? p.lx : p.x - p.dx / 5;
+    const y0 = x0 === p.lx ? p.ly : p.y - p.dy / 5;
+    const mx = p.x - x0, my = p.y - y0;
+    const n = Math.min(16, Math.max(1, Math.ceil(Math.hypot(mx, my) / 18)));
+    for (let k = 1; k <= n; k++) {
+      splat((x0 + (mx * k) / n) / w, (y0 + (my * k) / n) / h, (mx * 1) / n, (my * 1) / n, ink(now - (n - k) * 8, 1.3 / Math.max(1, Math.sqrt(n / 2))), 0.32);
     }
-    stir += (drive - stir) * (1 - Math.exp(-dt / (drive > stir ? 0.2 : 0.5)));
-    return clamp((1500 - idle) / 1000, 0, 1);
+    p.lx = p.x; p.ly = p.y; p.at = now;
+    inked = true;
   };
   const onMouseMove = (e) => {
     if (still() || doc.hidden || lost || destroyed) return;
-    track(pointers[0], e.clientX, e.clientY);
+    track();
     moveTo(pointers[0], e.clientX, e.clientY, 5.0);
   };
   const onMouseLeave = () => { pointers[0].down = false; };
@@ -776,7 +776,7 @@ export function mountFluid(opts = {}) {
     if (still() || doc.hidden || lost || destroyed) return;
     const t = e.touches;
     for (let i = 0; i < t.length && i < pointers.length - 1; i++) {
-      track(pointers[i + 1], t[i].clientX, t[i].clientY);
+      track();
       moveTo(pointers[i + 1], t[i].clientX, t[i].clientY, 8.0);
     }
   };
@@ -787,7 +787,7 @@ export function mountFluid(opts = {}) {
 
   // a click sends a small ring outwards
   const onDown = (e) => {
-    if (still() || doc.hidden || lost || destroyed) return;
+    if (level.cursorOnly || still() || doc.hidden || lost || destroyed) return;
     const x = e.clientX / Math.max(1, win.innerWidth), y = e.clientY / Math.max(1, win.innerHeight);
     for (let i = 0; i < 6; i++) splat(x, y, Math.cos(i * 1.047) * 420, Math.sin(i * 1.047) * 420, dye(turn, 0.12), 0.35);
   };
@@ -795,7 +795,7 @@ export function mountFluid(opts = {}) {
   const applyInput = (now) => {
     const w = Math.max(1, win.innerWidth), h = Math.max(1, win.innerHeight);
     for (const p of pointers) {
-      if (p.moved) { splat(p.x / w, p.y / h, p.dx, p.dy, p.color); p.moved = false; }
+      if (p.moved) { if (level.cursorOnly) trail(p, w, h, now); else splat(p.x / w, p.y / h, p.dx, p.dy, p.color); p.moved = false; }
     }
     if (lastColorChange + 700 < now) { // the pointer's trail goes through the palette
       lastColorChange = now;
@@ -831,16 +831,18 @@ export function mountFluid(opts = {}) {
     if (destroyed || lost) return;
     if (lastRaf && gov.raf(now - lastRaf, now)) resize(); // quality steps back up (with a cooldown, see makeGovernor)
     lastRaf = now;
-    if (level.cursorOnly && now - movedAt > 1500) { last = 0; stir = 0; } // resting: the picture stays as it is
+    if (level.cursorOnly && now - movedAt > INK_MS) { // the ink has faded: wipe what is left of it and rest
+      last = 0;
+      if (inked) { clearDye(); render(); }
+    }
     else if (now - last >= frameMs()) {
       const gap = last ? now - last : frameMs();
       last = now;
       try {
         const dt = Math.min(gap / 1000, DT_MAX);
         applyInput(now);
-        const ease = swirl(now, dt);
-        streams(dt * ease);
-        step(dt * ease, ease);
+        if (!level.cursorOnly) streams(dt);
+        step(dt, level.cursorOnly ? dt * 30 : 1); // ink fades by the clock, also when fewer frames are drawn
         render();
         if (frameMs() <= FRAME_MS && gov.drawn(gap, now)) resize();
         if (gov.stuck && !told) { told = true; opts.onSlow?.(); }
@@ -859,8 +861,8 @@ export function mountFluid(opts = {}) {
   // Reduced motion: let the fluid develop for a moment, draw one frame, and stay still.
   const settle = () => {
     if (destroyed || lost) return;
-    burst(9);
-    for (let i = 0; i < STATIC_STEPS; i++) step(0.0166);
+    if (level.cursorOnly) clearDye();
+    else { burst(9); for (let i = 0; i < STATIC_STEPS; i++) step(0.0166); }
     render();
     settled = true;
   };
@@ -875,7 +877,6 @@ export function mountFluid(opts = {}) {
     if (still()) {
       stop();
       for (const p of pointers) { p.down = false; p.moved = false; }
-      stir = 0; travel = 0;
       settled = false;
       if (!doc.hidden) settle();
     } else start();
@@ -893,7 +894,12 @@ export function mountFluid(opts = {}) {
       palette = p;
       if (!destroyed && !lost && !raf) { try { render(); } catch {} } // a still picture takes the new colours at once
     },
-    setLevel(v) { level = { ...v }; onMotion(); },
+    setLevel(v) {
+      const was = !!level.cursorOnly;
+      level = { ...v };
+      if (!destroyed && !lost && was !== !!level.cursorOnly) { if (level.cursorOnly) clearDye(); else burst(7); render(); }
+      onMotion();
+    },
     setEnergy(v) { energy = clamp(+v || 0, 0, 1); },
     destroy() {
       if (destroyed) return;
@@ -932,7 +938,7 @@ export function mountFluid(opts = {}) {
   try {
     resize();
     if (still()) { if (!doc.hidden) settle(); }
-    else { burst(7); for (let i = 0; i < 24; i++) { streams(0.0166); step(0.0166); } render(); start(); }
+    else { if (!level.cursorOnly) { burst(7); for (let i = 0; i < 24; i++) { streams(0.0166); step(0.0166); } } render(); start(); }
   } catch (e) {
     try { console.warn('[Debrief] background', e); } catch {}
     api.destroy();

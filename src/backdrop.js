@@ -11,7 +11,7 @@ const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : darkM
 const palette = () => PALETTES[isDark() ? 'dark' : 'light'];
 
 let fluid = null;
-let choice = 'lively';
+let choice = 'calm';
 let failed = false;
 
 function apply() {

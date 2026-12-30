@@ -6,9 +6,16 @@ export const PALETTES = {
   dark: { ground: '#0a0f16', dyes: ['#0e4a8a', '#0f505c', '#362f7a'], shade: 0.7 },
 };
 
-// Settings > Appearance > Background. `flow` is how fast the streams run; 0 is one still picture. `cursorOnly`: still until the pointer moves, then it swirls round the cursor.
-export const LEVELS = { lively: { flow: 0.4 }, calm: { flow: 0.3, cursorOnly: true }, still: { flow: 0 } };
-export const backdropLevel = (v) => (v === 'off' ? null : LEVELS[v] || LEVELS.lively);
+// Calm draws no background of its own: a plain ground, and the pointer pours ink of every hue into it, which soon fades.
+// `strength` caps how far the ink covers the ground, so dark text on the light page (and light on dark) stays readable.
+export const INK = {
+  light: { ground: '#f8fafc', strength: 0.55, shade: 0.94 },
+  dark: { ground: '#0a0f16', strength: 0.4, shade: 0.8 },
+};
+
+// Settings > Appearance > Background. `flow` is how fast the streams run; 0 is one still picture. `cursorOnly`: plain until the pointer moves, which leaves a fading trail of ink.
+export const LEVELS = { calm: { flow: 0.3, cursorOnly: true }, still: { flow: 0 } };
+export const backdropLevel = (v) => (v === 'off' ? null : LEVELS[v] || LEVELS.calm);
 
 // Sound level (0..1, most speech is under 0.1) to how much livelier the background gets while recording.
 export function soundEnergy(rec, levels, now = Date.now()) {

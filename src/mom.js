@@ -94,7 +94,7 @@ function syncState() {
 }
 
 function showSkeleton() {
-  $('mom').innerHTML = '<div class="skel" aria-hidden="true"><div class="busy"><span class="spin"></span><span class="skel-t">Writing the minutes…</span></div><div class="sk h"></div><div class="sk w96"></div><div class="sk w88"></div><div class="sk w92"></div><div class="sk h"></div><div class="sk w70"></div><div class="sk w82"></div></div>';
+  $('mom').innerHTML = '<div class="skel" aria-hidden="true"><debrief-logo mode="loop" size="72" style="display:block;margin:28px auto 44px"></debrief-logo><div class="busy"><span class="spin"></span><span class="skel-t">Writing the minutes…</span></div><div class="sk h"></div><div class="sk w96"></div><div class="sk w88"></div><div class="sk w92"></div><div class="sk h"></div><div class="sk w70"></div><div class="sk w82"></div></div>';
   mirrorStatus();
   $('mom').hidden = false;
 }

@@ -57,7 +57,7 @@ Light is the default. Dark applies through `prefers-color-scheme`, or `data-them
 
 - `src/fluid.js` is a small WebGL fluid (a port of Pavel Dobryakov's, MIT). `src/backdrop.js` runs it on every page; `src/backdroppalette.js` holds its colours, the same as `--dye-a/b/c` and `--bg`.
 - What it draws is always a mix of those four colours, darkened at most by `shade`. To change a colour, change it in both places and run the tests.
-- Lively moves by itself (slowly); Calm moves only while the pointer (cursor) does. It follows the pointer, answers a click, and runs faster with the sound while a meeting is recorded. **Settings → Appearance → Background:** Lively, Calm, Still.
+- Calm (the default) is a plain ground; the pointer leaves a trail of ink through every hue that dissolves within half a second, so only a short tail follows. Still is one picture. **Settings → Appearance → Background:** Calm, Still.
 - It costs little: 30 frames a second at most, 15 when the window is not in front, none when the tab is hidden, and a lower resolution on a slow graphics chip (then the blur goes too, `html.glass-lite`).
 - It gives way: one still picture with reduced motion; solid panes and no drawing with reduced transparency, more contrast or forced colours; the still gradient in `style.css` without a graphics chip. It is never printed.
 - Red is not a background colour: it means recording.

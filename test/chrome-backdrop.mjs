@@ -61,17 +61,21 @@ check('the still background is there underneath', /radial-gradient/.test(await m
 if (gpu) {
   const st = await m.ev(`(() => { const c = document.querySelector('canvas.backdrop'), s = getComputedStyle(c); return { z: s.zIndex, pe: s.pointerEvents, pos: s.position, hidden: c.getAttribute('aria-hidden'), hit: document.elementFromPoint(5, 700)?.tagName }; })()`);
   check('it lies behind the page, takes no clicks and is hidden from screen readers', st.z === '-1' && st.pe === 'none' && st.pos === 'fixed' && st.hidden === 'true' && st.hit !== 'CANVAS', st);
+  // Calm, the default: a plain ground until the pointer moves; its ink is gone about a second later
   const a = await m.corner(); await sleep(900);
-  check('it moves by itself', a !== (await m.corner()));
+  check('Calm rests until the pointer moves', a === (await m.corner()));
+  const draw = () => m.ev(`new Promise((r) => { let n = 0; const t = setInterval(() => { dispatchEvent(new MouseEvent('mousemove', { clientX: 10 + n * 6, clientY: innerHeight - 100 + (n % 5) * 8 })); if (++n > 25) { clearInterval(t); r(true); } }, 30); })`);
+  await draw();
+  check('the pointer leaves ink', a !== (await m.corner()));
+  await sleep(2800);
+  check('and it dissolves away', a === (await m.corner()));
   await store({ uiBackdrop: 'still' }); await sleep(700);
   const b = await m.corner(); await sleep(900);
   check('Still is one picture, at once and on open pages', b === (await m.corner()) && (await m.ev(has)));
   await store({ uiTheme: 'dark' }); await sleep(500);
   check('a still picture follows the theme', b !== (await m.corner()));
-  await store({ uiTheme: 'light', uiBackdrop: 'lively' });
+  await store({ uiTheme: 'light', uiBackdrop: 'calm' });
   await sleep(500);
-  const c = await m.corner(); await sleep(900);
-  check('Lively moves again', c !== (await m.corner()));
   const fps = await m.ev(`new Promise((r) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 1500 ? requestAnimationFrame(f) : r(n / 1.5); }; f(); })`);
   check('the page stays smooth with it', fps > 40, fps);
   const quiet = await open('meetings.html', { media: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

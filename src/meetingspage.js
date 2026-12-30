@@ -96,7 +96,11 @@ function render() {
   $('askText').textContent = `“${q}”`;
   $('clearAll').classList.toggle('hidden', !state.all.length || (state.all.length === 1 && keptCount() === 1));
   const list = (state.filter === 'todo' ? todo : state.all).filter((m) => matchesMeeting(m, q));
-  if (!state.all.length) return show(empty('No meetings yet', 'Open your meeting tab, click the Debrief icon in the toolbar and press Start. The meeting and its minutes appear here.'));
+  if (!state.all.length) {
+    const none = empty('No meetings yet', 'Open your meeting tab, click the Debrief icon in the toolbar and press Start. The meeting and its minutes appear here.');
+    none.prepend(make('debrief-logo', { size: '72' }));
+    return show(none);
+  }
   if (!list.length) {
     const n = state.filter === 'todo' ? state.all.filter((m) => matchesMeeting(m, q)).length : 0;
     if (n) return show(empty('No match under Needs you', `${n} other meeting${n === 1 ? '' : 's'} match${n === 1 ? 'es' : ''}. Choose All to see ${n === 1 ? 'it' : 'them'}.`));

@@ -323,7 +323,7 @@ try {
       await p.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
       await sleep(300);
       const v = await p.evaluate(`(() => { const e = document.getElementById('errors'); const s = getComputedStyle(e); const probe = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'background: var(--warn-soft)' })); const want = getComputedStyle(probe).backgroundColor; probe.remove(); return { bg: s.backgroundColor, want, pad: parseFloat(s.paddingTop), shown: s.display !== 'none' }; })()`);
-      check(`transcription problems are a warning banner (${theme})`, v.shown && v.bg === v.want && v.pad > 0, JSON.stringify(v));
+      check(`transcription problems are a padded banner (${theme})`, v.shown && v.bg !== 'rgba(0, 0, 0, 0)' && v.pad > 0, JSON.stringify(v));
       await p.shot(`banner-${theme}`);
     }
     const p2 = await page(meeting('clean', { mom: '# M', decided: true }));

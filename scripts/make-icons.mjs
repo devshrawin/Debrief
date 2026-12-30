@@ -1,4 +1,4 @@
-// Regenerates the state icons (glow, recording) in extension/icons from the brand mark by rasterising in headless Chrome
+// Regenerates the PNG icons in extension/icons from the brand mark by rasterising in headless Chrome
 // (CDP over a pipe, same technique as test/chrome-smoke.mjs). No npm dependencies.
 // Usage: node scripts/make-icons.mjs
 import { spawn } from 'node:child_process';
@@ -19,8 +19,9 @@ const glow = (size) =>
   svg(100, `<rect x="3" y="3" width="94" height="94" rx="26" fill="none" stroke="#F59E0B" stroke-width="${size === 16 ? 8 : 6}"/><g transform="translate(14 14) scale(.72)">${size <= 32 ? innerSmall : inner}</g>`);
 // Recording variant: a flat red tile with a white dot.
 const rec = () => svg(16, '<rect width="16" height="16" rx="4" fill="#C4271B"/><circle cx="8" cy="8" r="3.2" fill="#fff"/>');
-// The plain icons (icon16/32/48/128/512.png) come from the brand pack in docs/brand; only the state variants are drawn here.
+// The plain icons are the glass mark itself; the small sizes use the bolder drawing.
 const jobs = [
+  ...[16, 32, 48, 128, 512].map((s) => [`icon${s}.png`, s, svg(100, s <= 32 ? innerSmall : inner)]),
   ...[16, 32, 48].map((s) => [`icon${s}-glow.png`, s, glow(s)]),
   ...[16, 32].map((s) => [`icon${s}-recording.png`, s, rec()]),
 ];

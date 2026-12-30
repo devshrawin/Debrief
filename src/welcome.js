@@ -553,6 +553,7 @@ function render() {
   const n = tour.step + 1;
   const last = visibleSteps().length - 1;
   $('stage').replaceChildren(h('div', { class: 'wrap' },
+    ...(tour.step === 0 ? [h('debrief-logo', { size: '104' })] : []), // the mark comes together on the first screen
     h('div', {}, h('p', { class: 'lbl kicker' }, `Step ${n}${st.optional ? ' · optional' : ''}`), h('h1', { tabindex: '-1' }, st.title), h('p', { class: 'lede' }, st.lede)),
     ...st.nodes()));
   st.after?.();

@@ -818,7 +818,7 @@ try {
   const painted = await ev(`chrome.storage.local.get(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel']).then((s) => ({ s, shown: { uiTheme: document.querySelector('#uiTheme [aria-checked=true]').dataset.v, uiSize: document.querySelector('#uiSize [aria-checked=true]').dataset.v, uiBackdrop: document.querySelector('#uiBackdrop [aria-checked=true]').dataset.v, uiPanel: document.getElementById('uiPanel').checked }, warn: { text: document.getElementById('backupWarnings').textContent, seen: document.getElementById('backupWarnings').checkVisibility() } }))`);
   check('after a restore the Appearance controls match storage', Object.keys(painted.shown).every((k) => painted.shown[k] === painted.s[k]) && painted.s.uiTheme === 'dark', JSON.stringify(painted));
   check('a restore says which unsafe address was left out', painted.warn.seen && /not a safe address/.test(painted.warn.text), JSON.stringify(painted.warn));
-  await ev(`chrome.storage.local.set({ uiTheme: 'auto', uiSize: 'auto', uiBackdrop: 'lively', uiPanel: true })`);
+  await ev(`chrome.storage.local.set({ uiTheme: 'auto', uiSize: 'auto', uiBackdrop: 'calm', uiPanel: true })`);
 
   // a narrow window: the Back bar is opaque and the focus is not dropped
   await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1, mobile: false }, pg.sessionId);

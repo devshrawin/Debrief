@@ -169,14 +169,13 @@ function start() {
   }, { rootMargin: '400px' }); // made ready a little before it is scrolled to, and kept a little after
   // The top pill redraws with the background only while that really moves: each live pane costs a frame.
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let lively = false;
   let calm = false; // there the background moves only with the pointer
   let pointed = -Infinity;
-  const level = (v?: string) => { lively = backdropLevel(v) === LEVELS.lively; calm = backdropLevel(v) === LEVELS.calm; changed(); };
+  const level = (v?: string) => { calm = backdropLevel(v) === LEVELS.calm; changed(); };
   const canvases = new WeakMap<HTMLElement, HTMLCanvasElement[]>();
   // Still glass holds a picture of the page: over a moving background two on-screen buttons or rows at a time take a new one.
-  const stale = (e: Entry) => e.kind === 'button' || (e.kind === 'row' && !(lively && e.host.matches('.dock')));
-  const moving = () => lively || (calm && performance.now() - pointed < 1500);
+  const stale = (e: Entry) => e.kind === 'button' || e.kind === 'row';
+  const moving = () => calm && performance.now() - pointed < 2000;
   let ticker = 0;
   let turn = 0;
   let scrolled = 0;
@@ -207,7 +206,7 @@ function start() {
     const gone = scan();
     const all = [...entries.values()];
     flushSync(() => root.render(<><GlassStyles />{all.map((e) => <Guard key={e.key}>{createPortal(
-      <Pane kind={e.kind} value={e.value ?? null} live={lively && !still.matches && e.host.matches('.dock')} input={e.input} checked={e.input?.checked} disabled={e.input?.disabled} solid={e.host.matches('.primary, .rec, .danger.act')} />,
+      <Pane kind={e.kind} value={e.value ?? null} live={false} input={e.input} checked={e.input?.checked} disabled={e.input?.disabled} solid={e.host.matches('.primary, .rec, .danger.act')} />,
       e.host)}</Guard>)}</>));
     for (const host of gone) if (!entries.has(host)) { host.removeAttribute('data-glass-host'); }
     // Ours go first: the pages' own code and styles look for first and last children. Only moved when out of place, else
