@@ -99,55 +99,47 @@ pre#script { max-height: 150px; overflow: auto; }
 
 @media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } .foot { flex-wrap: wrap; } #next { flex: 1; } }
 
-/* One centred column, the step tracker above one card */
+/* A rail of steps and one column beside it */
 body.welcome { display: block; }
-.shell { display: block; max-width: 652px; margin: 0 auto; padding: 0 16px; }
-.rail { display: flex; flex-direction: column; gap: 14px; padding: 24px 0 8px; }
-.rail .brand { display: flex; align-items: center; gap: 10px; padding: 0; font-size: 15px; }
-.rail .brand img, .rail .brand svg.mark { width: 28px; height: 28px; border-radius: 7px; flex: none; }
-.rail .brand .tag { display: block; font-size: 12px; color: var(--text-2); font-weight: 400; }
-.tprog { padding: 0; }
-.bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 24px; align-items: start; max-width: 1000px; min-height: 0; margin: 0 auto; padding: 16px; }
+.tourrail { position: sticky; top: 16px; margin: 0; padding: 16px 12px; display: flex; flex-direction: column; gap: 16px; }
+.tourrail .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+.tourrail .brand svg.mark { width: 28px; height: 28px; flex: none; }
+.tourrail .brand .tag { display: block; font-size: 12px; color: var(--text-2); }
+#skipAll { margin: 0 0 0 auto; padding: 0; height: auto; color: var(--accent-text); text-decoration: underline; font-size: 13px; background: none; border: 0; cursor: pointer; }
+.tprog { padding: 0; gap: 8px; }
+.tprog .meta { justify-content: flex-start; flex-wrap: wrap; color: var(--text-2); }
+.bar { height: 5px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .bar > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .25s; }
-.steps-nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
-.steps-nav button { width: auto; padding: 4px; min-height: 36px; border-radius: 999px; }
-.steps-nav li:not(.cur) .nm, .steps-nav li .opt { display: none; }
-.steps-nav li.cur .nm { padding-right: 8px; }
+.steps-nav button { display: flex; align-items: center; width: 100%; min-height: 38px; border-radius: 999px; white-space: nowrap; }
+.steps-nav .opt { display: none; }
 .steps-nav button[aria-current="step"] { background: var(--accent-soft); color: var(--accent-text); }
 .steps-nav button[aria-current="step"] .num { background: var(--primary); color: var(--on-primary); border-color: transparent; }
-.steps-nav [aria-current="step"] .opt { color: inherit; }
-#skipAll { margin-top: 0; align-self: flex-start; padding: 0; height: auto; color: var(--accent-text); text-decoration: underline; font-size: 13px; background: none; border: 0; cursor: pointer; }
-main { display: block; }
-#stage { padding: 16px 0 24px; }
-.wrap { max-width: none; }
-.wrap h1 { font-size: 26px; line-height: 34px; font-weight: 700; }
-.wrap .card { padding: 22px; }
+main { display: block; min-width: 0; }
+#stage { padding: 20px 0 24px; }
+.wrap.card-wide { max-width: none; display: flex; flex-direction: column; gap: 16px; }
+.wrap h1 { font-size: 28px; line-height: 36px; font-weight: 700; }
+.wrap .card { margin: 0; padding: 22px; }
 .wrap .card.tight { padding: 4px 22px; }
-.foot { position: sticky; bottom: 16px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border-radius: 999px; background: var(--read); display: flex; align-items: center; gap: 8px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+.wrap .card.choice { align-items: flex-start; gap: 6px; text-align: left; height: auto; border: 2px solid transparent; color: var(--text); cursor: pointer; font: inherit; }
+.choice strong { font-size: 18px; }
+.choice span { color: var(--text-2); }
+.wrap .card.choice[aria-pressed="true"] { border-color: var(--accent); }
+.foot { position: sticky; bottom: 16px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border-radius: 999px; background: var(--read); box-shadow: var(--shadow-2); display: flex; align-items: center; gap: 8px; }
 .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols { grid-template-columns: 1fr; }
-@media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } .foot { flex-wrap: wrap; } #next { flex: 1; } }
-/* a narrow window: the three buttons stay on one row; a wrapped bar with a 999px radius is a tall oval over the text */
-@media (max-width: 420px) {
-  .foot { flex-wrap: nowrap; gap: 6px; border-radius: var(--radius-lg); }
-  .foot .btn { padding: 0 12px; white-space: nowrap; }
-  #next { min-width: 0; }
+/* narrow: the rail lies along the top, only the current step keeps its name */
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tourrail { position: static; }
+  .steps-nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .steps-nav button { display: inline-flex; width: auto; padding: 4px; }
+  .steps-nav li:not(.cur) .nm { display: none; }
+  .steps-nav li.cur .nm { padding-right: 8px; }
 }
-/* a wide window: the step list on the left, the page's cards side by side in the rest of it */
-@media (min-width: 900px) {
-  body.welcome .shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; max-width: none; margin: 0; padding: 0 32px; }
-  .shell > .rail { position: sticky; top: 0; align-self: start; height: calc(100vh / var(--ui-zoom, 1)); padding: 28px 0; }
-  .rail .brand { justify-content: flex-start; }
-  .shell .steps-nav { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; min-height: 0; overflow-y: auto; }
-  .shell .steps-nav button { width: 100%; }
-  .shell .steps-nav li .nm { display: inline; }
-  .shell #skipAll { margin-top: auto; align-self: flex-start; }
-  .shell > main { display: flex; flex-direction: column; min-width: 0; }
-  .shell #stage { flex: 1; padding-top: 28px; }
-  .shell .wrap { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: stretch; }
-  .shell .wrap > * { flex: 1 1 440px; min-width: 0; }
-  .shell .wrap > :first-child, .shell .wrap > .status { flex-basis: 100%; }
-}
+@media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } }
+@media (max-width: 420px) { .foot { flex-wrap: nowrap; gap: 6px; border-radius: var(--radius-lg); } .foot .btn { padding: 0 12px; white-space: nowrap; } #next { min-width: 0; } }
 
 /* the status line under a field (the shared .status is a round marker; here it is a line of text) */
 .wrap .status { width: auto; height: auto; border: 0; border-radius: 0; background: none; display: flex; place-items: normal; font: 400 13.5px/1.45 var(--font-sans); color: var(--text-2); }
@@ -155,13 +147,6 @@ main { display: block; }
 .wrap .status.bad { color: var(--rec-text); font-weight: 600; }
 
 /* Fixes: centred header, switch, recipients table, tracker, narrow buttons */
-.wrap > div:first-child { text-align: center; }
-.wrap > div:first-child .lede { max-width: 52ch; margin-inline: auto; }
-.rail .brand { justify-content: center; }
-.rail .tprog { width: 100%; }
-.steps-nav { justify-content: center; }
-#skipAll { align-self: center; }
-.steps-nav button { display: inline-flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; }
 .sw { position: relative; width: 40px; height: 22px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: var(--border-strong); flex: none; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform var(--dur) var(--ease); }
 .sw[aria-checked="true"] { background: var(--on); }
@@ -179,3 +164,48 @@ main { display: block; }
 .rec-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .rec-foot .hint { margin: 0; }
 .wrap .btnrow .btn { max-width: 100%; white-space: normal; height: auto; min-height: 40px; }
+
+/* Fill the window: rail full height, the step in the middle of its column, Back / Next along the bottom */
+.shell { grid-template-columns: 280px minmax(0, 1fr); max-width: 1240px; gap: 32px; align-items: stretch; min-height: 100vh; box-sizing: border-box; padding: 24px; }
+.tourrail { position: sticky; top: 24px; height: calc(100vh - 48px); box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
+.steps-nav button { min-height: 46px; }
+main { display: flex; flex-direction: column; min-height: calc(100vh - 48px); }
+#stage { flex: 1; display: flex; flex-direction: column; justify-content: safe center; padding: 24px 0; }
+.wrap, .wrap.card-wide { width: 100%; max-width: 880px; margin: 0 auto; gap: 24px; }
+.wrap debrief-logo { display: block; margin-bottom: 16px; }
+.wrap h1 { font-size: 36px; line-height: 44px; }
+.lede { font-size: 17px; }
+.foot { bottom: 24px; margin: 0; }
+.choices { gap: 20px; }
+.wrap .card.choice { min-height: 250px; justify-content: flex-start; padding: 28px; gap: 12px; white-space: normal; }
+.choice strong { font-size: 22px; }
+.choice ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.choice li::before { content: "\2713"; margin-inline-end: 10px; color: var(--accent-text); font-weight: 700; }
+.choice .picked { margin-top: auto; align-self: stretch; text-align: center; border-radius: 999px; padding: 8px; font-weight: 650; border: 1px solid var(--border-strong); }
+.wrap .card.choice[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.choice[aria-pressed="true"] .picked { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 12px; min-height: 0; }
+  .tourrail { position: static; height: auto; }
+  main { min-height: 0; }
+  .wrap .card.choice { min-height: 0; }
+}
+
+/* the rail: a connected line of steps, spread evenly, with a note under each */
+.railfoot { display: none; }
+@media (min-width: 761px) {
+  .tourrail { padding: 24px 18px; gap: 24px; }
+  .tourrail .brand { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .tourrail .brand svg.mark { width: 40px; height: 40px; }
+  .tourrail .brand strong { font-size: 19px; }
+  .tourrail nav { flex: 1; display: flex; min-height: 0; }
+  .tourrail .steps-nav { flex: 1; justify-content: flex-start; gap: 0; }
+  .steps-nav li { position: relative; flex: 1; max-height: 112px; min-height: 40px; }
+  .steps-nav li:not(:last-child)::after { content: ""; position: absolute; left: 26px; top: 64px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--border-strong); opacity: .5; }
+  .tourrail .steps-nav button { height: auto; min-height: 58px; padding: 8px 12px; gap: 14px; border-radius: 18px; white-space: normal; align-items: center; }
+  .steps-nav .num { width: 30px; height: 30px; }
+  .steps-nav .nm { font-size: 15px; font-weight: 650; line-height: 20px; }
+  .steps-nav .note { display: block; font-size: 12.5px; font-weight: 500; color: var(--text-2); line-height: 18px; }
+  .railfoot { display: block; margin: 0; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); }
+}
+@media (max-width: 760px) { .steps-nav .note { display: none; } }

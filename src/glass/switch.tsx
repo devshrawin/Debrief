@@ -23,7 +23,7 @@ export function GlassSwitchArt({ input }: { input: HTMLInputElement }) {
       const target = input.checked ? 1 : 0;
       if (reduced) { s.pos = { x: target, v: 0 }; s.press = { x: 0, v: 0 }; return false; }
       const travelling = Math.abs(s.pos.x - target) > 0.08;
-      const a = stepSpring(s.pos, target, 15, 0.7, dt);
+      const a = stepSpring(s.pos, target, 8, 0.85, dt);
       const b = stepSpring(s.press, s.pressed || travelling ? 1 : 0, PRESS.omega, PRESS.zeta, dt);
       return a || b;
     },

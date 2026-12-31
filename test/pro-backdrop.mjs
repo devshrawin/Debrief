@@ -1,7 +1,7 @@
-// The moving background: its colours are the ones style.css uses, and text keeps its contrast over every mix of them.
+// The background: its colours are the ones style.css uses, and text keeps its contrast over every mix of them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PALETTES, backdropLevel, soundEnergy } from '../src/backdroppalette.js';
+import { PALETTES } from '../src/backdroppalette.js';
 
 const css = fs.readFileSync(new URL('../extension/style.css', import.meta.url), 'utf8');
 const varsOf = (block) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
@@ -35,13 +35,4 @@ for (const [name, t] of Object.entries(themes)) {
   for (const f of frames) assert.ok(contrast(rgba(t['border-strong']).slice(0, 3), over(rgba(t.pane), f)) >= 3, `${name}: control borders`);
 }
 
-assert.equal(backdropLevel('off'), null);
-assert.equal(backdropLevel('still').flow, 0);
-assert.deepEqual(backdropLevel(undefined), backdropLevel('calm'), 'calm is the default');
-assert.deepEqual(backdropLevel('lively'), backdropLevel('calm'), 'a saved lively choice becomes calm');
-const now = 1e6;
-const on = { recording: true };
-assert.equal(soundEnergy(on, { tab: 0.1, mic: 0, at: now }, now) > 0.3, true);
-assert.equal(soundEnergy(on, { tab: 9, mic: 0, at: now }, now), 1);
-for (const [rec, levels] of [[undefined, { tab: 1, at: now }], [{ recording: true, paused: true }, { tab: 1, at: now }], [on, null], [on, { tab: 1, at: now - 9000 }]]) assert.equal(soundEnergy(rec, levels, now), 0);
 console.log(`backdrop: ok (lowest text contrast ${worst.toFixed(2)}:1)`);

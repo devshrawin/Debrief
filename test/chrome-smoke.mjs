@@ -462,8 +462,13 @@ try {
   // ---- first-run tour ----
   const tour = await openPage(`chrome-extension://${id}/welcome.html?restart=1`);
   await sleep(800);
+  // step 1 asks what you want from a meeting; 'minutes' is chosen already, so Next goes on to the key
+  const t00 = await tour.evaluate(`document.querySelector('#stage h1').textContent`);
+  check('tour starts by asking minutes or recording', /What do you want/i.test(t00), t00);
+  await tour.evaluate(`document.getElementById('next').click()`);
+  await sleep(800);
   const t0 = await tour.evaluate(`({ h1: document.querySelector('#stage h1').textContent, nav: document.querySelectorAll('#stepsNav button').length, next: document.getElementById('next').textContent, back: document.getElementById('back').style.visibility })`);
-  check('first run is two steps and a ready page: key, microphone, ready', /Gemini key/i.test(t0.h1) && t0.nav === 3 && t0.next === 'Next' && t0.back === 'hidden', JSON.stringify(t0));
+  check('first run is two steps and a ready page: key, microphone, ready', /Gemini key/i.test(t0.h1) && t0.nav === 4 && t0.next === 'Next' && t0.back !== 'hidden', JSON.stringify(t0));
   if (process.env.SHOTS) {
     const fs = await import('node:fs');
     await send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 760, deviceScaleFactor: 1.4, mobile: false }, tour.sessionId);
@@ -507,7 +512,7 @@ try {
     await wait(500);
     out.names = document.querySelector('#stage h1').textContent;
     document.getElementById('t-dict').value = 'Amal | Aman';
-    document.querySelectorAll('#stepsNav button')[11].click();
+    document.querySelectorAll('#stepsNav button')[12].click();
     await wait(600);
     const settings = (await chrome.storage.local.get('settings')).settings;
     out.saved = { name: settings.myName, lang: settings.meetingLanguages, dict: settings.dictionary, key: settings.geminiKey };
@@ -517,7 +522,7 @@ try {
     return out;
   })()`);
   check('tour: key test reports a clear failure for a bad key', /did not work|invalid|API key/i.test(t1.status), t1.status);
-  check('tour: skip works, the ready page lists 7 optional set-ups, and opening one reveals the rest of the steps', /Gemini key/i.test(t1.key) && /microphone/i.test(t1.skipped) && /ready/i.test(t1.ready) && t1.navReady === 3 && t1.readyNext === 'Finish' && t1.moreItems === 7 && t1.navMore === 12, JSON.stringify([t1.key, t1.skipped, t1.ready, t1.navReady, t1.readyNext, t1.moreItems, t1.navMore]));
+  check('tour: skip works, the ready page lists 7 optional set-ups, and opening one reveals the rest of the steps', /Gemini key/i.test(t1.key) && /microphone/i.test(t1.skipped) && /ready/i.test(t1.ready) && t1.navReady === 4 && t1.readyNext === 'Finish' && t1.moreItems === 7 && t1.navMore === 13, JSON.stringify([t1.key, t1.skipped, t1.ready, t1.navReady, t1.readyNext, t1.moreItems, t1.navMore]));
   check('tour: steps advance and answers are saved as you go', /Your microphone/.test(t1.mic) && /name and languages/i.test(t1.you) && /Teach Debrief your names/.test(t1.names) && t1.saved.name === 'Tour Tester' && JSON.stringify(t1.saved.lang) === JSON.stringify(['ml', 'ta']) && t1.saved.dict === 'Amal | Aman', JSON.stringify(t1));
   check('tour: the last step of the full tour shows a setup checklist and Finish', /ready/i.test(t1.done) && t1.items.length === 7 && t1.finish === 'Finish', JSON.stringify([t1.done, t1.items, t1.finish]));
   await opts.evaluate(`chrome.storage.local.get('settings').then((r) => chrome.storage.local.set({ settings: { ...r.settings, myName: 'Sam', meetingLanguages: [], dictionary: '' } }))`);

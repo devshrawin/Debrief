@@ -699,6 +699,8 @@ try {
     hold ? held.push(m.params) : answer(m.params);
   });
   await send('Fetch.enable', { patterns: [{ urlPattern: 'https://generativelanguage.googleapis.com/*' }] }, tp.sessionId);
+  await tp.ev(`document.getElementById('next').click()`); // past "What do you want from a meeting?"
+  await sleep(500);
   const testKey = (main, backup) => tp.ev(`(() => { document.getElementById('t-key').value = ${JSON.stringify(main)}; document.getElementById('t-key2').value = ${JSON.stringify(backup)}; [...document.querySelectorAll('#stage button')].find((b) => b.textContent === 'Test my key').click(); })()`);
   const verdict = async () => {
     for (let i = 0; i < 60; i++, await sleep(200)) if (await tp.ev(`!!document.querySelector('#t-key-r .chip')`)) break;
@@ -793,32 +795,32 @@ try {
 
   // Appearance: arrows, and a restore repaints the controls
   await fresh({});
-  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel'])`);
+  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiPanel'])`);
   await tab('appearance');
-  const stops = () => ev(`['uiTheme', 'uiBackdrop', 'uiSize'].map((id) => [...document.querySelectorAll('#' + id + ' > button')].filter((b) => b.tabIndex === 0).length).join()`);
-  check('Appearance: one Tab stop in each group', (await stops()) === '1,1,1', await stops());
-  for (const [box, k] of [['uiTheme', 'uiTheme'], ['uiBackdrop', 'uiBackdrop'], ['uiSize', 'uiSize']]) {
+  const stops = () => ev(`['uiTheme', 'uiSize'].map((id) => [...document.querySelectorAll('#' + id + ' > button')].filter((b) => b.tabIndex === 0).length).join()`);
+  check('Appearance: one Tab stop in each group', (await stops()) === '1,1', await stops());
+  for (const [box, k] of [['uiTheme', 'uiTheme'], ['uiSize', 'uiSize']]) {
     await ev(`document.querySelector('#${box} > button[aria-checked="true"]').focus(); 0`);
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }, pg.sessionId);
     await sleep(300);
     const r = await ev(`chrome.storage.local.get('${k}').then((s) => { const b = [...document.querySelectorAll('#${box} > button')]; return { v: s['${k}'], want: b[1].dataset.v, checked: b[1].getAttribute('aria-checked'), focus: document.activeElement === b[1] }; })`);
     check(`${box}: ArrowRight moves to the next option and applies it`, r.v === r.want && r.checked === 'true' && r.focus, JSON.stringify(r));
   }
-  check('Appearance: still one Tab stop in each group', (await stops()) === '1,1,1', await stops());
-  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel'])`); // adding to what is here keeps choices already made
+  check('Appearance: still one Tab stop in each group', (await stops()) === '1,1', await stops());
+  await ev(`chrome.storage.local.remove(['uiTheme', 'uiSize', 'uiPanel'])`); // adding to what is here keeps choices already made
   await sleep(300);
   await tab('backup');
-  writeFileSync(file, JSON.stringify({ app: 'debrief', version: 1, schema: 3, meetings: [], voices: [], uiPrefs: { uiTheme: 'dark', uiSize: 'larger', uiBackdrop: 'still', uiPanel: false }, settings: { sttBase: 'http://10.0.0.5/v1' } }));
+  writeFileSync(file, JSON.stringify({ app: 'debrief', version: 1, schema: 3, meetings: [], voices: [], uiPrefs: { uiTheme: 'dark', uiSize: 'larger', uiPanel: false }, settings: { sttBase: 'http://10.0.0.5/v1' } }));
   const { root: root2 } = await send('DOM.getDocument', {}, pg.sessionId);
   const n3 = await send('DOM.querySelector', { nodeId: root2.nodeId, selector: '#backupFile' }, pg.sessionId);
   await send('DOM.setFileInputFiles', { files: [file], nodeId: n3.nodeId }, pg.sessionId);
   await sleep(700);
   await ev(`document.querySelector('dialog.dbmodal button[data-value="merge"]').click()`);
   await sleep(1200);
-  const painted = await ev(`chrome.storage.local.get(['uiTheme', 'uiSize', 'uiBackdrop', 'uiPanel']).then((s) => ({ s, shown: { uiTheme: document.querySelector('#uiTheme [aria-checked=true]').dataset.v, uiSize: document.querySelector('#uiSize [aria-checked=true]').dataset.v, uiBackdrop: document.querySelector('#uiBackdrop [aria-checked=true]').dataset.v, uiPanel: document.getElementById('uiPanel').checked }, warn: { text: document.getElementById('backupWarnings').textContent, seen: document.getElementById('backupWarnings').checkVisibility() } }))`);
+  const painted = await ev(`chrome.storage.local.get(['uiTheme', 'uiSize', 'uiPanel']).then((s) => ({ s, shown: { uiTheme: document.querySelector('#uiTheme [aria-checked=true]').dataset.v, uiSize: document.querySelector('#uiSize [aria-checked=true]').dataset.v, uiPanel: document.getElementById('uiPanel').checked }, warn: { text: document.getElementById('backupWarnings').textContent, seen: document.getElementById('backupWarnings').checkVisibility() } }))`);
   check('after a restore the Appearance controls match storage', Object.keys(painted.shown).every((k) => painted.shown[k] === painted.s[k]) && painted.s.uiTheme === 'dark', JSON.stringify(painted));
   check('a restore says which unsafe address was left out', painted.warn.seen && /not a safe address/.test(painted.warn.text), JSON.stringify(painted.warn));
-  await ev(`chrome.storage.local.set({ uiTheme: 'auto', uiSize: 'auto', uiBackdrop: 'calm', uiPanel: true })`);
+  await ev(`chrome.storage.local.set({ uiTheme: 'auto', uiSize: 'auto', uiPanel: true })`);
 
   // a narrow window: the Back bar is opaque and the focus is not dropped
   await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1, mobile: false }, pg.sessionId);

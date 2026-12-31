@@ -1,4 +1,4 @@
-import { DEFAULTS, getSettings, saveSettings, ensureEmailSecret, AMNEX_PRESET, normalizeFormat, listMeetingMetas, getState, sttReady, llmReady } from './store.js';
+import { setSetting, DEFAULTS, getSettings, saveSettings, ensureEmailSecret, AMNEX_PRESET, normalizeFormat, listMeetingMetas, getState, sttReady, llmReady } from './store.js';
 import { isLocalBase } from './local.js';
 import { generate } from './llm.js';
 import { sendMail, mailReady, parseAddresses, parseGroups, scriptWithAllowList, scriptWithSecret, allowListLines } from './mailer.js';
@@ -275,6 +275,20 @@ function initSegs() {
 }
 const syncSegs = () => document.querySelectorAll('[data-seg-for]').forEach((b) => b._sync());
 
+// What the person wants from a meeting. Applies at once; record mode folds away everything about minutes.
+function paintAppMode(mode) {
+  const record = mode === 'record';
+  document.documentElement.classList.toggle('record-mode', record);
+  for (const b of document.querySelectorAll('#appModeSeg button')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+  $('appModeHint').textContent = record ? 'Debrief keeps the sound of each meeting on this computer and sends nothing online. No key is needed.' : 'Debrief transcribes each meeting and writes the minutes with the services you choose.';
+}
+for (const b of document.querySelectorAll('#appModeSeg button')) b.onclick = async () => {
+  paintAppMode(b.dataset.mode);
+  await setSetting({ appMode: b.dataset.mode });
+};
+radioKeys($('appModeSeg'));
+getSettings().then((s) => paintAppMode(s.appMode || 'minutes'));
+
 // Left-hand navigation: one page at a time, remembered in the URL hash.
 // Pages of earlier versions keep working as links: "general" is now Recording, and so on.
 const OLD_TABS = { general: 'recording' };
@@ -366,27 +380,21 @@ $('settingsSearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter')
     paintSize(b.dataset.v);
     store.set({ uiSize: b.dataset.v }); // read by extension/uiscale.js on every full-tab page
   }));
-  const paintBackdrop = (v) => document.querySelectorAll('#uiBackdrop > button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
-  document.querySelectorAll('#uiBackdrop > button').forEach((b) => b.addEventListener('click', () => {
-    paintBackdrop(b.dataset.v);
-    store.set({ uiBackdrop: b.dataset.v }); // read by src/backdrop.js on every page
-  }));
-  const paintAppearance = () => store.get(['uiTheme', 'uiPanel', 'uiSize', 'uiBackdrop']).then((r) => {
-    paintBackdrop(r.uiBackdrop === 'still' ? 'still' : 'calm');
+  const paintAppearance = () => store.get(['uiTheme', 'uiPanel', 'uiSize']).then((r) => {
     paintTheme(r.uiTheme || 'auto');
     paintSize(r.uiSize || 'auto');
     if ($('uiPanel')) $('uiPanel').checked = r.uiPanel !== false;
   });
   paintAppearance();
   chrome.storage.onChanged.addListener((c, area) => { // a restore, or another tab
-    if (area === 'local' && (c.uiTheme || c.uiSize || c.uiBackdrop || c.uiPanel)) paintAppearance();
+    if (area === 'local' && (c.uiTheme || c.uiSize || c.uiPanel)) paintAppearance();
   });
   document.querySelectorAll('#uiTheme > button').forEach((b) => b.addEventListener('click', () => {
     paintTheme(b.dataset.v);
     store.set({ uiTheme: b.dataset.v });
   }));
   $('uiPanel')?.addEventListener('change', (e) => store.set({ uiPanel: e.target.checked }));
-  for (const id of ['uiTheme', 'uiSize', 'uiBackdrop']) radioKeys($(id));
+  for (const id of ['uiTheme', 'uiSize']) radioKeys($(id));
 }
 document.querySelectorAll('[data-go]').forEach((a) => (a.onclick = () => showTab(a.dataset.go)));
 

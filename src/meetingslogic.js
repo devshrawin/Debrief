@@ -9,6 +9,7 @@ const dayStart = (t) => { const d = new Date(t); return new Date(d.getFullYear()
 export function meetingStatus(m, rec = {}) {
   if (rec.recording && rec.meetingId === m.id) return rec.stopping ? { key: 'finishing', label: 'Finishing', tone: 'accent' } : { key: 'recording', label: 'Recording', tone: 'rec' };
   const job = m.job || {};
+  if (m.recordOnly) return { key: 'audio', label: 'Recording only', tone: '' };
   const written = typeof m.mom === 'string' && !!m.mom.trim(); // a damaged stored record must not take the page down
   if (isActive(m)) {
     if (job.held) return { key: 'held', label: 'Waiting for you', tone: 'warn', todo: true };

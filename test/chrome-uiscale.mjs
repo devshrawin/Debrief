@@ -145,7 +145,7 @@ for (const [name, o] of [['plain 1080p', { width: 1920 }], ['4K at 100%', { widt
   const g = await p.ev(`(() => { const r = document.querySelector('.settings-rail > .rail-scroll'); const t = [...r.querySelectorAll('a')].find((a) => a.textContent.includes('Take the tour')); const cs = getComputedStyle(r);
     return { sh: r.scrollHeight, ch: r.clientHeight, bar: r.offsetWidth - r.clientWidth, sw: cs.scrollbarWidth, page: getComputedStyle(document.documentElement).scrollbarWidth, tourBelow: t.getBoundingClientRect().bottom > innerHeight }; })()`);
   check('rail 1280x800: content taller than the rail and scrolls', g.sh > g.ch, JSON.stringify(g));
-  check('rail 1280x800: a thin scrollbar is set (on a Mac it floats and takes no width)', g.sw === 'thin' && g.bar <= 12, JSON.stringify(g));
+  check('rail 1280x800: no scrollbar is drawn beside the rail', g.sw === 'none' && g.bar === 0, JSON.stringify(g));
   check('rail: the page itself keeps no scrollbar', g.page === 'none');
   await p.ev(`document.querySelector('.settings-rail > .rail-scroll').scrollTop = 9999`);
   const tour = await p.ev(`(() => { const t = [...document.querySelectorAll('.settings-rail a')].find((a) => a.textContent.includes('Take the tour')).getBoundingClientRect(); return t.bottom <= innerHeight && t.top >= 0; })()`);

@@ -94,7 +94,7 @@ function syncState() {
 }
 
 function showSkeleton() {
-  $('mom').innerHTML = '<div class="skel" aria-hidden="true"><debrief-logo mode="loop" size="72" style="display:block;margin:28px auto 44px"></debrief-logo><div class="busy"><span class="spin"></span><span class="skel-t">Writing the minutes…</span></div><div class="sk h"></div><div class="sk w96"></div><div class="sk w88"></div><div class="sk w92"></div><div class="sk h"></div><div class="sk w70"></div><div class="sk w82"></div></div>';
+  $('mom').innerHTML = '<div class="skel" aria-hidden="true"><debrief-logo size="72" style="display:block;margin:28px auto 44px"></debrief-logo><div class="busy"><span class="spin"></span><span class="skel-t">Writing the minutes…</span></div><div class="sk h"></div><div class="sk w96"></div><div class="sk w88"></div><div class="sk w92"></div><div class="sk h"></div><div class="sk w70"></div><div class="sk w82"></div></div>';
   mirrorStatus();
   $('mom').hidden = false;
 }
@@ -1231,6 +1231,40 @@ $('copy').onclick = async () => {
 };
 // the notes about the shared screen are added by transcriptFile, as "[mm:ss] ON SCREEN (name): …"
 $('dlTxt').onclick = () => download(`Transcript ${fileBase().slice(4)}.txt`, 'text/plain', transcriptFile(formatTranscript(meeting, settings.myName, { ...nameCtx(), screens: [] }).split('\n'), meeting));
+// A recording-only meeting: the MP3 is made here, played and downloaded. Nothing about minutes is shown or started.
+async function showRecording() {
+  const main = document.querySelector('main.page');
+  for (const el of main.children) el.hidden = true;
+  const el = (tag, props = {}, ...kids) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...kids);
+    return e;
+  };
+  const status = el('p', { className: 'hint', textContent: 'Preparing the recording…' });
+  status.setAttribute('role', 'status');
+  const player = el('audio', { id: 'recPlayer', controls: true, hidden: true });
+  player.style.width = '100%';
+  const link = el('a', { id: 'recDownload', className: 'btn primary', textContent: 'Download MP3' });
+  link.hidden = true;
+  const card = el('section', { className: 'card', id: 'recordOnly' },
+    el('div', { className: 'card-body' },
+      el('h1', { className: 't-display', textContent: meeting.title || 'Untitled meeting' }),
+      el('p', { className: 'hint', textContent: `Recording only · ${new Date(meeting.startedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` }),
+      player, status, link));
+  main.append(card);
+  if (!meeting.endedAt) return void (status.textContent = 'This meeting is still being recorded. Stop it, then reload this page.');
+  try {
+    const f = await recordingMp3(id, { onProgress: (p) => (status.textContent = `Making the MP3… ${Math.round(p * 100)}%`) });
+    const url = URL.createObjectURL(f.blob);
+    player.src = url;
+    link.href = url;
+    link.download = `Recording ${fileBase().slice(4)}.mp3`;
+    player.hidden = link.hidden = false;
+    status.textContent = f.skipped ? `${f.skipped} short part(s) could not be read and are silent.` : '';
+  } catch (e) {
+    status.textContent = `Could not make the MP3: ${e.message}`;
+  }
+}
 let mp3Busy = false;
 $('dlMp3').onclick = async () => {
   if (mp3Busy) return;
@@ -1496,6 +1530,7 @@ function openAt() {
   setEmailNames(await getEmailNames().catch(() => ({})));
   meeting = await getMeeting(id);
   if (!meeting) return meetingGone();
+  if (meeting.recordOnly) return showRecording();
   await initExtras({
     id,
     getMeeting: () => meeting,

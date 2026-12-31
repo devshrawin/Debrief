@@ -6,8 +6,8 @@
 import { SR, rms, VOICED_RMS } from './chunker.js';
 
 export const MIN_JUDGED_SEC = 20; // less speech than this is not judged: a few words are a few words
-export const FLOOR_CHARS_PER_SEC = 3; // real speech in the languages we handle runs at 8-15 characters per voiced second
-export const GAP_CHARS_PER_SEC = 1.5; // still below this after a re-read: the stretch is reported as a gap
+export const FLOOR_CHARS_PER_SEC = 5; // real speech in the languages we handle runs at 8-15 characters per voiced second; 3 let a real call lose 2 minutes (3.8)
+export const GAP_CHARS_PER_SEC = 4; // still below this after a re-read: the stretch is reported as a gap
 const MAX_FRUITLESS = 2; // re-reads that found nothing more, after which a recording stops trying (each costs a few requests)
 
 const letters = (t) => String(t || '').replace(/\s+/g, '').length;

@@ -106,7 +106,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 
 ### The look
 
-The Glass design: see-through panes over a plain ground where your pointer leaves a fading trail of colour. Blue buttons, red only for recording and danger, system fonts. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one floating menu, one page header, one card, one list of rows. The minutes sit on the densest pane; printed, Word and email output stay plain. Text contrast is at least 4.5:1 over every colour the background can take, and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer) and the background (Calm or Still). Your computer's reduced-motion, reduced-transparency, high-contrast and forced-colours settings are honoured.
+The Glass design: see-through panes over a plain, still ground. Blue buttons, red only for recording and danger, system fonts. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one floating menu, one page header, one card, one list of rows. The minutes sit on the densest pane; printed, Word and email output stay plain. Text contrast is at least 4.5:1 over every colour the background can take, and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer) and the background (Calm or Still). Your computer's reduced-motion, reduced-transparency, high-contrast and forced-colours settings are honoured.
 
 ---
 

@@ -346,6 +346,7 @@ async function jobCommand(type, msg, { create = true } = {}) {
 }
 
 async function startJob(id) {
+  if ((await getMeetingMeta(id, { counts: [] }))?.recordOnly) return { ok: false, error: 'This meeting is a recording only.' };
   await patchMeeting(id, { job: { state: 'queued', beat: Date.now(), error: null } });
   return jobCommand('job-run', { id });
 }
@@ -363,6 +364,13 @@ chrome.runtime.onStartup?.addListener(() => resumeJobs().catch(() => {}));
 // waking for an event), at most every 6 hours, as well as when a recording starts. IndexedDB works here; no alarm needed.
 const PURGE_EVERY_MS = 6 * 3600 * 1000;
 export const PENDING_KEEP_DAYS = 30; // audio pieces that failed to transcribe are dropped after this long
+async function recordOnlyIds() {
+  try {
+    return (await listMeetingMetas({ counts: [] })).filter((m) => m.recordOnly).map((m) => m.id);
+  } catch {
+    return [];
+  }
+}
 export async function purgeKeptAudio(now = Date.now(), { force = false } = {}) {
   const { keptPurgedAt = 0 } = await chrome.storage.session.get('keptPurgedAt');
   if (!force && now - keptPurgedAt < PURGE_EVERY_MS) return null;
@@ -378,7 +386,8 @@ export async function purgeKeptAudio(now = Date.now(), { force = false } = {}) {
       if (st.meetingId) liveIds.add(st.meetingId);
     }
   } catch {}
-  const n = await purgeOld(keepAudioDays, now, liveIds ? { liveIds } : undefined);
+  const keepIds = new Set(await recordOnlyIds()); // record-only meetings are never aged out, whatever the mode is now
+  const n = await purgeOld(keepAudioDays, now, { keepIds, ...(liveIds ? { liveIds } : {}) });
   await purgePendingOld(PENDING_KEEP_DAYS, now).catch(() => {});
   if (liveIds) await purgeShots(liveIds).catch(() => {});
   await chrome.storage.session.set({ keptPurgedAt: now }); // only after the purge worked: a failed one is tried again at the next wake
@@ -438,7 +447,7 @@ async function endInterrupted() {
       if (open && open.to == null) open.to = Math.round(sec);
     });
     await note(row.id, 'recording was interrupted (the browser or the extension stopped): ended here, minutes written from what was heard');
-    if (!m.mom && !m.job && Date.now() - row.startedAt < INTERRUPTED_MINUTES_MS) await startJob(row.id);
+    if (!m.mom && !m.job && Date.now() - row.startedAt < INTERRUPTED_MINUTES_MS) await startJob(row.id); // (a recording-only meeting is refused there)
   }
 }
 
@@ -463,6 +472,11 @@ async function startInner(msg) {
   // Online meeting or a room: the user's choice in the popup, else decided by the link of the tab.
   const room = roomFor(msg.url, msg.room);
   const id = `m${Date.now()}`;
+  const recordOnly = settings.appMode === 'record';
+  // record mode: the sound is the product. Nothing that leaves this computer runs, and the sound is always kept.
+  const recSettings = recordOnly ? { recordOnly: true, keepAudio: true, screenNotes: false, voiceOn: false, voiceLearn: false } : {};
+  const keepIds = await recordOnlyIds();
+  await chrome.storage.session.remove?.('lastAudio');
   await addMeetingId(id); // listed before the record is written: a record nobody lists would be invisible and never resumed
   await saveMeeting({
     id,
@@ -475,18 +489,20 @@ async function startInner(msg) {
     errors: [],
     mom: '',
     stt: settings.sttProvider,
+    ...(recordOnly ? { recordOnly: true } : {}),
   });
 
   const startRecorder = async (streamId, screenNotes) => {
     try {
       await ensureOffscreen();
-      return await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId, settings: { ...settings, screenNotes, roomMode: room, captureMic: settings.captureMic || room }, meetingId: id });
+      return await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId, settings: { ...settings, screenNotes, roomMode: room, captureMic: settings.captureMic || room, keepIds, ...recSettings }, meetingId: id });
     } catch (e) {
       return { ok: false, error: e.message };
     }
   };
-  let r = await startRecorder(msg.streamId, settings.screenNotes);
-  if (!r?.ok && settings.screenNotes) {
+  const wantScreen = !recordOnly && settings.screenNotes;
+  let r = await startRecorder(msg.streamId, wantScreen);
+  if (!r?.ok && wantScreen) {
     // sound must never be lost because of the picture: once more without it, with a new stream id (the first one is used up)
     try {
       const again = await startRecorder(await chrome.tabCapture.getMediaStreamId({ targetTabId: msg.tabId }), false);
@@ -646,9 +662,10 @@ function stop(opts = {}) {
       const open = (m.pauses || []).at(-1); // stopped while paused: the pause ends with the meeting
       if (open && open.to == null) open.to = Math.round((m.endedAt - st.startedAt) / 1000); // the same origin setPaused used (the recorder's clock)
     });
-    await learnVoices(st.meetingId).catch(() => {});
+    if (!(await getMeetingMeta(st.meetingId, { counts: [] }))?.recordOnly) await learnVoices(st.meetingId).catch(() => {});
     // the minutes (and the automatic email) are written in the background; the offscreen document closes itself when done
     await startJob(st.meetingId).catch(() => {});
+    if ((await getMeetingMeta(st.meetingId, { counts: [] }))?.recordOnly) await chrome.storage.session.set({ lastAudio: st.meetingId });
     await mutateState(() => ({ recording: false }));
     hideRec(st.tabId);
     broadcast(st.meetingId, 'state', liveState({ startedAt: st.startedAt }));
@@ -760,7 +777,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     },
     // the minutes page asks for this when voice learning left no trace for a meeting that has voice pieces
     'learn-voices': () => learnVoices(msg.id),
-    'job-run': () => jobCommand('job-run', { id: msg.id, force: !!msg.force, reread: !!msg.reread }),
+    'job-run': async () => ((await getMeetingMeta(msg.id, { counts: [] }))?.recordOnly ? { ok: false, error: 'This meeting is a recording only.' } : jobCommand('job-run', { id: msg.id, force: !!msg.force, reread: !!msg.reread })),
     'job-hold': () => jobCommand('job-hold', { id: msg.id }, { create: false }),
     'job-abort': () => jobCommand('job-abort', { id: msg.id }, { create: false }),
     'offscreen-idle': async () => {
@@ -1037,7 +1054,8 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   const st = await getState();
   if (st.recording) return stop();
   if (!tab?.id) return;
-  if (!sttReady(await getSettings())) return chrome.runtime.openOptionsPage();
+  const cur = await getSettings();
+  if (cur.appMode !== 'record' && !sttReady(cur)) return chrome.runtime.openOptionsPage();
   try {
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
     const r = await start({ streamId, tabId: tab.id, title: tab.title, url: tab.url });

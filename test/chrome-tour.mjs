@@ -93,9 +93,11 @@ try {
   // ---- no key: no tick, not "ready" ----
   const tour = await openPage(url('welcome.html?restart=1'));
   check('?restart=1 is taken out of the address once it has been used', (await tour.ev(`location.search`)) === '');
+  check('step 1 asks what is wanted from a meeting', (await h1(tour)) === 'What do you want from a meeting?', await h1(tour));
+  await next(tour);
   await skip(tour);
   const n1 = await nav(tour);
-  check('a key step passed without a key has no tick', !n1[0].done && !/done/.test(n1[0].text), JSON.stringify(n1[0]));
+  check('a key step passed without a key has no tick', !n1[1].done && !/done/.test(n1[1].text), JSON.stringify(n1[1]));
   await skip(tour);
   check('without a key the third step does not say "You are ready"', (await h1(tour)) === 'One thing left', await h1(tour));
   const add = await tour.ev(`(() => { const b = [...document.querySelectorAll('#stage button')].find((x) => x.textContent === 'Add the key'); return b && { primary: b.classList.contains('primary'), primaries: [...document.querySelectorAll('.btn.primary')].filter((x) => x.checkVisibility()).length }; })()`);
@@ -108,7 +110,7 @@ try {
   const { nodes } = await send('Accessibility.getFullAXTree', {}, tour.sessionId);
   const names = nodes.filter((x) => x.role?.value === 'button' && /^Step \d/.test(x.name?.value || '')).map((x) => x.name.value);
   const unnamed = await tour.ev(`[...document.querySelectorAll('#stepsNav button')].filter((b) => !b.getAttribute('aria-label')).length`);
-  check('every step button has an accessible name, one is the current step', names.length === 3 && unnamed === 0 && (await tour.ev(`document.querySelectorAll('#stepsNav [aria-current=step]').length`)) === 1, JSON.stringify(names));
+  check('every step button has an accessible name, one is the current step', names.length === 4 && unnamed === 0 && (await tour.ev(`document.querySelectorAll('#stepsNav [aria-current=step]').length`)) === 1, JSON.stringify(names));
 
   await press(tour, `[...document.querySelectorAll('#stage button')].find((x) => x.textContent === 'Add the key')`);
   check('"Add the key" goes to the key step', /Gemini key/.test(await h1(tour)));
@@ -125,7 +127,7 @@ try {
   await send('Emulation.clearDeviceMetricsOverride', {}, tour.sessionId);
 
   // ---- "Skip the tour" keeps what was typed ----
-  await press(tour, `document.querySelectorAll('#stepsNav button')[0]`);
+  await press(tour, `document.querySelectorAll('#stepsNav button')[1]`);
   await tour.ev(`document.getElementById('t-key').value = 'AIzaNotARealKey'; 0`);
   await tour.ev(`document.getElementById('skipAll').click(); 0`);
   await sleep(800);
@@ -134,15 +136,26 @@ try {
   // ---- with a key; a reload resumes, ?restart=1 starts again ----
   const t2 = await openPage(url('welcome.html?restart=1'));
   await next(t2);
+  await next(t2);
   const n2 = await nav(t2);
   await next(t2);
-  check('with a key the key step is ticked and the third step says "You are ready"', n2[0].done && (await h1(t2)) === 'You are ready', `${JSON.stringify(n2[0])} ${await h1(t2)}`);
+  check('with a key the key step is ticked and the third step says "You are ready"', n2[1].done && (await h1(t2)) === 'You are ready', `${JSON.stringify(n2[1])} ${await h1(t2)}`);
   await press(t2, `[...document.querySelectorAll('#stage ul[aria-label="More to set up"] li')].find((l) => /^Email/.test(l.textContent)).querySelector('button')`);
   const email = await h1(t2);
   await reload(t2);
   check('a reload on the Email step shows the Email step again', /email/i.test(email) && (await h1(t2)) === email, `${email} / ${await h1(t2)}`);
   const t3 = await openPage(url('welcome.html?restart=1'));
-  check('opening ?restart=1 again starts at step 1', /Gemini key/.test(await h1(t3)) && (await t3.ev(`document.getElementById('count').textContent`)) === 'Step 1 of 3', await h1(t3));
+  check('opening ?restart=1 again starts at step 1', /from a meeting/.test(await h1(t3)) && (await t3.ev(`document.getElementById('count').textContent`)) === 'Step 1 of 4', await h1(t3));
+
+  // ---- "Just the recording": no key step ----
+  await press(t3, `document.querySelector('#stage [data-mode=record]')`);
+  const count = await t3.ev(`document.getElementById('count').textContent`);
+  await next(t3);
+  const second = await h1(t3);
+  await next(t3);
+  check('record only: microphone then ready, no key', count === 'Step 1 of 3' && second === 'Your microphone' && (await h1(t3)) === 'You are ready' && (await stored('settings'))?.appMode === 'record', `${count} / ${second} / ${await h1(t3)}`);
+  await press(t3, `document.querySelectorAll('#stepsNav button')[0]`);
+  await press(t3, `document.querySelector('#stage [data-mode=minutes]')`);
 
   // ---- lite build: "Check my setup" and the speaker model ----
   const modelRow = async () => {

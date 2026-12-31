@@ -182,7 +182,7 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
   try {
     await load();
     const s = await getSettings();
-    $('setup').classList.toggle('hidden', sttReady(s) && llmReady(s));
+    $('setup').classList.toggle('hidden', s.appMode === 'record' || (sttReady(s) && llmReady(s)));
   } catch (e) {
     $('list').replaceChildren(empty('Meetings could not be read', e.message));
   }

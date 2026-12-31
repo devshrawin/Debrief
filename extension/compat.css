@@ -56,10 +56,28 @@
 .mini { padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); }
 .mini b { display: block; margin-bottom: 4px; }
 .lbl { font-size: 11px; line-height: 16px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--text-2); margin: 0; }
-/* callouts and notices are neutral glass; a warning is told apart by its amber edge and icon, not by a coloured fill */
+/* callouts and notices are neutral glass; a warning is told apart by its icon, not by a coloured fill */
 :root { --callout-bg: color-mix(in srgb, var(--solid) 55%, transparent); }
-.callout, .banner.info, .banner.warn { padding: 12px 14px; border-radius: var(--radius-md); background: var(--callout-bg); border: 0; box-shadow: var(--rim); color: var(--text); }
-.callout.warnc, .banner.warn { box-shadow: inset 3px 0 0 var(--warn-text), var(--rim); }
+/* One notice look everywhere: calm glass, an even edge, an icon. No red or amber fill, no side stripe; red is for recording and deleting.
+   The :root prefix outweighs the page styles that load after this file. */
+:root :is(.callout, .banner:not(.plain), .state.warnc, .state.fail, .alertbar, .ask-notice, .ask-a.err, .ask.large .ask-a.err, .actbar .stat.bad) {
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--callout-bg); box-shadow: var(--rim); color: var(--text);
+}
+:root .callout { display: flex; gap: 10px; align-items: flex-start; }
+:root .callout > p { min-width: 0; }
+/* a notice with no icon of its own gets one */
+:root :is(.callout, .banner:not(.plain), .state.warnc, .state.fail, .ask-notice, .ask-a.err):not(:has(> svg))::before {
+  content: ""; flex: none; width: 18px; height: 18px; margin-top: 1px; background: var(--accent-text);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.5v.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.5v.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+:root :is(.callout.warnc, .banner.warn, .banner.danger, .banner.err, .state.warnc, .state.fail, .ask-notice, .ask-a.err, #quotaWarn, #usageWarn, #error, #micWarn):not(:has(> svg))::before {
+  background: var(--warn-text);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l9.5 17h-19z'/%3E%3Cpath d='M12 10v4M12 17v.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l9.5 17h-19z'/%3E%3Cpath d='M12 10v4M12 17v.5'/%3E%3C/svg%3E");
+}
+:root .banner.danger > .i { color: var(--warn-text); }
+@media (forced-colors: active) { :root :is(.callout, .banner, .state, .ask-notice, .ask-a)::before { forced-color-adjust: none; background: CanvasText; } }
 
 /* chips the scripts make: a status chip (.chip.ok / .chip.warn) or a suggestion button (.chipbtn) */
 .chip:not(.pill-chip), .chipbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 550; }
@@ -97,7 +115,7 @@ dialog.dbmodal.rr-dialog { width: min(760px, calc(100% - 32px)); }
 .lv-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; }
 .lv-status:empty { display: none; }
 .lv-sum { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.lv-prov { margin: 0 0 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn-text); font-size: 13px; }
+.lv-prov { margin: 0 0 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: 13px; }
 .lv-md { overflow-wrap: anywhere; }
 .lv-md h1 { font-size: 17px; line-height: 24px; margin: 0 0 8px; }
 .lv-md h2 { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); margin: 16px 0 4px; }
@@ -366,10 +384,47 @@ body.ui-scale .shell { min-height: calc(100vh / var(--ui-zoom)); }
 html.liquid, html.liquid body { overflow-x: clip; }
 @media print { [data-glass-host] > canvas { display: none !important; } }
 .liquid :is(.card, .setup-card, .rows, .mt-list, .ac-group, .startcard, .navmenu, .settings-rail, .savebar, .playbar, .popnav, .livebar, .menu-list, dialog):where(:not([data-glass-ready])) {
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / .75), inset 0 -1px 1px rgb(255 255 255 / .45), inset 0 0 14px rgb(255 255 255 / .28), 0 10px 30px rgb(10 30 60 / .10);
+  box-shadow: inset 0 -6px 9px -3px #fff, inset -6px 0 9px -4px #fff, inset 0 5px 9px -4px rgb(40 60 100 / .2), inset 5px 0 9px -5px rgb(40 60 100 / .16), inset 0 0 0 1px rgb(255 255 255 / .55), 0 0 0 1px rgb(32 66 110 / .2), 0 10px 26px rgb(10 30 60 / .18);
   -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
 :root[data-theme=dark].liquid :is(.card, .setup-card, .rows, .mt-list, .ac-group, .startcard, .navmenu, .settings-rail, .savebar, .playbar, .popnav, .livebar, .menu-list, dialog):where(:not([data-glass-ready])) {
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / .22), inset 0 0 14px rgb(255 255 255 / .07), 0 10px 30px rgb(0 0 0 / .35); }
+  box-shadow: inset 0 -5px 9px -4px rgb(255 255 255 / .22), inset -5px 0 9px -5px rgb(255 255 255 / .18), inset 0 5px 9px -4px rgb(0 0 0 / .45), inset 1px 1px 0 rgb(255 255 255 / .2), 0 0 0 1px rgb(150 185 230 / .28), 0 8px 26px rgb(0 0 0 / .4); }
+
+/* a list or group inside a card is part of that card: no box of its own inside it */
+.liquid.liquid .card :is(.rows, .card, .mt-list, .ac-group):not([data-glass-ready]) { box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.liquid.liquid .card .rows { background: none; }
+
+/* the wallpaper: orbs of colour for the glass to bend (src/backdrop.js). Off where the person asked for plain or solid. */
+html, html:root { background-image: none; }
+.orbs { display: none; }
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  .orbs { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .orbs i { position: absolute; border-radius: 50%; width: var(--d); height: var(--d); left: calc(var(--x) - var(--d) / 2); top: calc(var(--y) - var(--d) / 2); background: var(--c); }
+  .orbs i:nth-child(1) { --d: 36vmax; --x: 12%; --y: 22%; --c: var(--dye-a); --mx: 18vw; --my: 14vh; --t: 34s; }
+  .orbs i:nth-child(2) { --d: 27vmax; --x: 76%; --y: 12%; --c: var(--dye-c); --mx: -20vw; --my: 22vh; --t: 41s; }
+  .orbs i:nth-child(3) { --d: 40vmax; --x: 68%; --y: 90%; --c: var(--dye-c); --mx: -16vw; --my: -20vh; --t: 47s; }
+  .orbs i:nth-child(4) { --d: 19vmax; --x: 94%; --y: 58%; --c: var(--dye-a); --mx: -24vw; --my: -12vh; --t: 29s; }
+  .orbs i:nth-child(5) { --d: 15vmax; --x: 34%; --y: 72%; --c: var(--dye-a); --mx: 22vw; --my: -18vh; --t: 37s; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbs i { animation: orb var(--t) ease-in-out infinite alternate; }
+}
+@keyframes orb { to { transform: translate(var(--mx), var(--my)) scale(1.12); } }
+.liquid .card .localbox, .card .localbox { background: transparent; }
+
+/* the Settings menu is a sliding row too: the chosen section is the lens's white pill, dragged like the others */
+.liquid.liquid .nav a { border-radius: 999px; }
+.liquid.liquid .nav a[aria-current="page"][data-glass-option] { background: transparent; }
+.nav a[data-glass-option] { -webkit-user-drag: none; user-select: none; }
+.liquid .nav [data-glass-highlight] { border-radius: 999px; background: #fff; box-shadow: inset 0 -2px 6px rgb(40 100 190 / .14), 0 0 0 1px rgb(32 66 110 / .26), 0 5px 14px rgb(10 30 60 / .2); }
+:root[data-theme=dark].liquid .nav [data-glass-highlight] { background: rgb(255 255 255 / .14); box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), 0 0 0 1px rgb(150 185 230 / .3), 0 5px 14px rgb(0 0 0 / .45); }
+
+/* choices that are not a sliding row still give and spring back when pressed */
+@media (prefers-reduced-motion: no-preference) {
+  .popnav a, .choice, .chips button, .chips .chip, .chipbtn { transition: transform .8s cubic-bezier(.34, 1.5, .5, 1); }
+  .popnav a:active, .choice:active, .chips button:active, .chips .chip:active, .chipbtn:active { transform: scale(.93); transition-duration: .2s; }
+  .choice[aria-pressed="true"] { animation: db-pop .9s cubic-bezier(.34, 1.5, .5, 1); }
+}
+@keyframes db-pop { from { transform: scale(.93); } }
 
 /* glass fields and checkboxes; native / solid when the user asks for contrast, less transparency or forced colours */
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
@@ -401,7 +456,7 @@ body:has(.page.narrow) .topbar-inner { max-width: 1280px; }
 @media (min-width: 1360px) {
   /* settings cards in two columns. A grid, not CSS columns: the glass canvases tear apart across columns */
   .settings-main > .settings-page.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; align-content: start; }
-  .settings-main > .settings-page.active > :is(header, .grid2, .usage-card, :has(table, .dir-row)) { grid-column: 1 / -1; }
+  .settings-main > .settings-page.active > :is(header, #modeCard, .grid2, .usage-card, :has(table, .dir-row)) { grid-column: 1 / -1; }
   /* Get started: the tall Gemini card takes two rows, so "Check my setup" sits right under "Your setup" (the 1fr row takes the spare height) */
   #page-start.settings-page.active { grid-template-rows: auto auto 1fr; }
   #page-start > #geminiSection { grid-column: 2; grid-row: span 2; }

@@ -303,7 +303,7 @@ async function start({ streamId, settings, meetingId }) {
 
 async function startInner(r, gone, { streamId, settings, meetingId }) {
   const dbgNote = (note) => chrome.runtime.sendMessage({ target: 'bg', type: 'dbg', meetingId, note }).catch(() => {});
-  purgeOld(settings.keepAudioDays).catch(() => {}); // cheap: drops kept audio older than the setting
+  purgeOld(settings.keepAudioDays, Date.now(), { keepIds: new Set(settings.keepIds || []) }).catch(() => {}); // cheap: drops kept audio older than the setting
 
   // The picture is wanted only for screen notes. A tab's stream id can be used once, so sound and picture are asked for in one
   // call; if that call fails, the service worker starts again for sound only with a new id.
@@ -375,6 +375,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
   const rereads = { left: MAX_REREADS }; // a limit on the extra requests a recording may spend on doubtful pieces
   const unfinished = (r.unfinished = new Set()); // pieces not yet sent or kept (see handOver)
   const onChunk = (src, t, pcm, metas, info) => {
+    if (settings.recordOnly) return; // record mode: nothing is transcribed, saved for retry or sent
     const piece = { meetingId, src, t, pcm, tl: metas ? timelineOf(metas) : null };
     unfinished.add(piece);
     pool.add(async () => {
@@ -479,6 +480,7 @@ async function startInner(r, gone, { streamId, settings, meetingId }) {
       applyKeepGains(r);
     } catch (e) {
       if (rec !== r) throw e; // stopped meanwhile: gone() has already undone it
+      if (settings.recordOnly) throw new Error(`The recording could not be kept: ${e.message}`);
       dbgNote(`keep recording: could not start (${e.message}); transcription continues`);
     }
   }

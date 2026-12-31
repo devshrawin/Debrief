@@ -7,6 +7,7 @@ import { plain, editMeetingIds, removeMeetingRecords, stripVoicesFromAll } from 
 // Settings + meeting records in chrome.storage.local; recorder state in chrome.storage.session.
 
 export const DEFAULTS = {
+  appMode: 'minutes', // minutes = transcribe and write minutes; record = keep the sound only, nothing is sent online
   noticeAck: false, // the person has confirmed once that they will tell others on the call they are recording
   myName: '',
   captureMic: true,

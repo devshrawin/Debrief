@@ -2,7 +2,7 @@
    Panes are see-through (--pane, and --read for long text); --solid is for what floats over other text (menus, dialogs). */
 :root {
   color-scheme: light;
-  --bg: #dfeaf3;
+  --bg: #ccdaea;
   --pane: rgba(255, 255, 255, 0.55);
   --read: rgba(255, 255, 255, 0.76);
   --solid: #f7fafd;
@@ -34,9 +34,9 @@
   --pill-bg: #132031;
   --pill-text: #eef3f9;
   --scrim: rgba(20, 40, 66, 0.35);
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
-  --shadow-1: var(--rim), 0 2px 8px rgba(24, 48, 84, 0.1);
-  --shadow-2: var(--rim), 0 12px 36px rgba(24, 48, 84, 0.16);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(32, 66, 110, 0.26);
+  --shadow-1: var(--rim), 0 4px 14px rgba(24, 48, 84, 0.16);
+  --shadow-2: var(--rim), 0 12px 36px rgba(24, 48, 84, 0.22);
   --shadow-3: var(--rim), 0 24px 64px rgba(24, 48, 84, 0.3);
   /* the still background: the same colours the moving one mixes (src/backdroppalette.js) */
   --dye-a: #7dbcf2; --dye-b: #86d3df; --dye-c: #b9b4f3;
@@ -51,8 +51,8 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #0a0f16;
-    --pane: rgba(20, 29, 43, 0.55);
-    --read: rgba(17, 24, 36, 0.72);
+    --pane: rgba(24, 35, 53, 0.6);
+    --read: rgba(20, 28, 43, 0.75);
     --solid: #162030;
     --surface: rgba(255, 255, 255, 0.11);
     --surface-2: rgba(255, 255, 255, 0.07);
@@ -82,7 +82,7 @@
     --pill-bg: #1a2839;
     --pill-text: #eef3f9;
     --scrim: rgba(0, 0, 0, 0.55);
-    --rim: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+    --rim: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 1px rgba(150, 185, 230, 0.26);
     --shadow-1: var(--rim), 0 2px 8px rgba(0, 0, 0, 0.3);
     --shadow-2: var(--rim), 0 12px 36px rgba(0, 0, 0, 0.42);
     --shadow-3: var(--rim), 0 24px 64px rgba(0, 0, 0, 0.6);
@@ -94,8 +94,8 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0a0f16;
-  --pane: rgba(20, 29, 43, 0.55);
-  --read: rgba(17, 24, 36, 0.72);
+  --pane: rgba(24, 35, 53, 0.6);
+  --read: rgba(20, 28, 43, 0.75);
   --solid: #162030;
   --surface: rgba(255, 255, 255, 0.11);
   --surface-2: rgba(255, 255, 255, 0.07);
@@ -125,7 +125,7 @@
   --pill-bg: #1a2839;
   --pill-text: #eef3f9;
   --scrim: rgba(0, 0, 0, 0.55);
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 1px rgba(150, 185, 230, 0.26);
   --shadow-1: var(--rim), 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-2: var(--rim), 0 12px 36px rgba(0, 0, 0, 0.42);
   --shadow-3: var(--rim), 0 24px 64px rgba(0, 0, 0, 0.6);
@@ -303,13 +303,13 @@ details.card[open] > summary .chev { transform: rotate(90deg); }
 .banner .banner-b { flex: 1; min-width: 0; }
 .banner b { font-weight: 600; }
 .banner .btn { margin-top: -5px; margin-bottom: -5px; }
-.banner.info { background: var(--accent-soft); border-color: transparent; }
+.banner.info { background: var(--surface-2); border-color: var(--border); }
 .banner.info > .i { color: var(--accent-text); }
-.banner.warn { background: var(--warn-soft); border-color: var(--warn-border); }
+.banner.warn { background: var(--surface-2); border-color: var(--border); }
 .banner.warn > .i { color: var(--warn-text); }
-.banner.danger { background: var(--rec-soft); border-color: transparent; }
+.banner.danger { background: var(--surface-2); border-color: var(--border); }
 .banner.danger > .i { color: var(--rec-text); }
-.banner.ok { background: var(--ok-soft); border-color: transparent; }
+.banner.ok { background: var(--surface-2); border-color: var(--border); }
 .banner.ok > .i { color: var(--ok-text); }
 
 .empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 44px 24px; }

@@ -105,7 +105,25 @@ const sel = (id, options, onchange) => h('select', { id, class: 'inp', onchange 
 // ------------------------------------------------------------------------------------------------
 // Steps. Each has { id, label, title, lede, optional, nodes(), after?(), save?() }
 // ------------------------------------------------------------------------------------------------
+const recOnly = () => S.appMode === 'record';
 const ALL = [
+  {
+    id: 'mode',
+    label: 'What you want',
+    title: 'What do you want from a meeting?',
+    lede: 'You can change this later in Settings.',
+    nodes: () => {
+      const choice = (value, title, text, points) => h('button', { type: 'button', class: 'card choice', 'data-mode': value, 'aria-pressed': String((S.appMode || 'minutes') === value), onclick: async () => {
+        await patch({ appMode: value });
+        tour.visited = [];
+        render();
+      } }, h('strong', {}, title), h('span', {}, text), h('ul', {}, ...points.map((p) => h('li', {}, p))),
+        h('span', { class: 'picked' }, (S.appMode || 'minutes') === value ? 'Selected' : 'Choose this'));
+      return [h('div', { class: 'choices' },
+        choice('minutes', 'Minutes written for me', 'Transcript, decisions and action items. Needs a free Gemini key (or another provider).', ['Live transcript while you talk', 'Minutes and actions when you stop', 'Ask questions across meetings']),
+        choice('record', 'Just the recording', 'An MP3 of the meeting. No key, and nothing is sent online.', ['Ready in two steps', 'Recording stays on this computer', 'Download it as MP3']))];
+    },
+  },
   {
     id: 'key',
     label: 'Gemini key',
@@ -155,7 +173,8 @@ const ALL = [
           steps(
             h('span', {}, 'Open aistudio.google.com/apikey and sign in with a Google account.'),
             h('span', {}, 'Click ', h('b', {}, 'Create API key'), ' and copy it.'),
-            h('span', {}, 'Paste it above and press ', h('b', {}, 'Test my key'), '.'))),
+            h('span', {}, 'Paste it above and press ', h('b', {}, 'Test my key'), '.')),
+          h('a', { href: 'options.html#minutes', target: '_blank', style: 'align-self: flex-start' }, 'Using another provider? Set it up in Settings')),
         h('div', { class: 'callout warnc' }, svg('<path d="M12 3l9.5 17h-19z"></path><path d="M12 10v4M12 17v.5"></path>', 20, 'stroke="currentColor"'),
           p("On the free tier Google may use what you send to improve its products, and reviewers may read it. For confidential meetings, turn on billing for the key, pick another provider in Settings, or keep everything local (Set up more → Local models).")),
         card('Good to know',
@@ -207,6 +226,10 @@ const ALL = [
     get title() { return sttReady(S) ? 'You are ready' : 'One thing left'; },
     get lede() { return sttReady(S) ? 'Join your meeting in Chrome, click the Debrief icon and press Start recording this tab. Everything else is optional and can be done any time in Settings.' : 'Debrief needs a key before it can record. Add it now, or later from the popup.'; },
     nodes: () => {
+      if (recOnly()) return [card('', steps(
+        'Open your meeting tab, click the Debrief icon and press the red button.',
+        'Press Stop when the meeting is over.',
+        'Press the blue button to download the MP3.')), h('div', { class: 'callout' }, p('Tell participants when you are recording. The sound stays on this computer.'))];
       const dictLines = S.dictionary.trim() ? S.dictionary.trim().split('\n').length : 0;
       const nShare = parseAddresses(S.shareList).length;
       // [step, title, what it says, is it already set?]  (a finished one offers "Change", not "Set up")
@@ -221,7 +244,7 @@ const ALL = [
         ['usage', 'Limits and usage', 'See how much of the free allowance is left.', false],
       ];
       return [
-        sttReady(S) ? null : h('div', { class: 'btnrow', style: 'justify-content: center' }, h('button', { type: 'button', class: 'btn primary', onclick: () => go(0) }, 'Add the key')),
+        sttReady(S) ? null : h('div', { class: 'btnrow', style: 'justify-content: center' }, h('button', { type: 'button', class: 'btn primary', onclick: () => go(ALL.findIndex((s) => s.id === 'key')) }, 'Add the key')),
         card('Set up more (optional)',
           p('Each one is a short step with its own test, and can be skipped. Settings has the same things. You can come back any time from the popup (Take the tour).', 'hint'),
           h('ul', { class: 'checklist', 'aria-label': 'More to set up' }, ...more.map(([id, title, sub, done]) => h('li', {},
@@ -503,13 +526,16 @@ const ALL = [
 ];
 
 // First run: two steps (key, microphone) and "You are ready". The rest is opened from "Set up more" and is all optional.
-const visibleSteps = () => (tour.more ? ALL : ALL.slice(0, 3));
+const visibleSteps = () => (recOnly() ? ALL.filter((s) => ['mode', 'mic', 'ready'].includes(s.id)) : tour.more ? ALL : ALL.slice(0, 4));
 async function openMore(id) {
   tour.more = true;
   await go(ALL.findIndex((st) => st.id === id));
 }
 
 // ------------------------------------------------------------------------------------------------
+
+// one short line under each step in the rail
+const NOTES = { mode: 'Minutes or recording', key: 'Free, takes two minutes', mic: 'So your voice is heard', ready: 'Start your first meeting', you: 'Your name and language', names: 'Words to spell right', record: 'What gets captured', voices: 'Who said what', email: 'Send the minutes', share: 'Docs and other tools', local: 'Keep it on this computer', usage: 'Limits and usage', done: 'All set' };
 
 function renderNav() {
   $('stepsNav').replaceChildren(
@@ -521,7 +547,7 @@ function renderNav() {
       const name = `Step ${i + 1}: ${st.label}${st.optional ? ', optional' : ''}${done ? ', done' : ''}`;
       const b = h('button', { type: 'button', class: done ? 'isdone' : '', 'aria-current': cur ? 'step' : false, 'aria-label': name, title: st.label, onclick: () => go(i) },
         h('span', { class: 'num', 'aria-hidden': 'true' }, done ? '✓' : String(i + 1)),
-        h('span', { class: 'nm' }, st.label, done ? h('span', { class: 'vh' }, ' (done)') : null),
+        h('span', { class: 'nm' }, st.label, done ? h('span', { class: 'vh' }, ' (done)') : null, h('span', { class: 'note', 'aria-hidden': 'true' }, NOTES[st.id] || '')),
         st.optional ? h('span', { class: 'opt' }, 'optional') : null);
       return h('li', { class: cur ? 'cur' : '' }, b);
     })
@@ -552,9 +578,9 @@ function render() {
   const st = visibleSteps()[tour.step];
   const n = tour.step + 1;
   const last = visibleSteps().length - 1;
-  $('stage').replaceChildren(h('div', { class: 'wrap' },
-    ...(tour.step === 0 ? [h('debrief-logo', { size: '104' })] : []), // the mark comes together on the first screen
-    h('div', {}, h('p', { class: 'lbl kicker' }, `Step ${n}${st.optional ? ' · optional' : ''}`), h('h1', { tabindex: '-1' }, st.title), h('p', { class: 'lede' }, st.lede)),
+  $('stage').replaceChildren(h('div', { class: 'wrap card-wide' },
+    h('div', { class: 'tl' }, ...(tour.step === 0 ? [h('debrief-logo', { size: '88' })] : []), // the mark comes together on the first screen
+      h('p', { class: 'lbl kicker' }, `Step ${n}${st.optional ? ' · optional' : ''}`), h('h1', { tabindex: '-1' }, st.title), h('p', { class: 'lede' }, st.lede)),
     ...st.nodes()));
   st.after?.();
   renderNav();
@@ -567,7 +593,7 @@ function render() {
   $('back').style.visibility = tour.step === 0 ? 'hidden' : 'visible';
   $('skip').style.display = tour.step < last ? '' : 'none';
   $('next').textContent = tour.step === last ? 'Finish' : 'Next';
-  $('next').classList.toggle('primary', !(st.id === 'ready' && !sttReady(S))); // "Add the key" is the one main button then
+  $('next').classList.toggle('primary', !(st.id === 'ready' && !recOnly() && !sttReady(S))); // "Add the key" is the one main button then
   $('skipAll').hidden = tour.step === last; // nothing left to skip on the last step
   document.title = `${st.title} · Debrief`;
 }
@@ -606,7 +632,7 @@ $('skipAll').onclick = async (e) => {
   const at = ALL.findIndex((s) => s.id === location.hash.slice(1));
   if (at >= 0) {
     tour.step = at;
-    if (at > 2) tour.more = true;
+    if (at > 3) tour.more = true;
   }
   if (fresh) {
     history.replaceState(null, '', location.pathname); // so that a later reload is not another restart

@@ -16,14 +16,15 @@ header.top .icon-btn { position: absolute; right: 8px; top: 50%; transform: tran
 
 .banner { align-items: center; }
 .banner { min-width: 0; overflow-wrap: anywhere; }
-#cantRecord, #error, #setup, #offline { text-align: center; justify-content: center; }
-#setup .row-x { justify-content: center; }
-.banner.err { background: var(--rec-soft); border-color: transparent; color: var(--rec-text); align-items: flex-start; }
+#offline { text-align: center; justify-content: center; }
+.banner.notice { background: var(--callout-bg); border-color: var(--border); box-shadow: var(--rim); color: var(--text); align-items: flex-start; text-align: left; justify-content: flex-start; }
+.banner .ni { flex: none; color: var(--accent-text); }
+#setup .row-x { justify-content: flex-start; align-items: center; gap: 8px; margin-top: 8px; }
 .banner.plain { background: var(--surface-2); color: var(--text); }
 .banner .pip, .pip { width: 10px; height: 10px; border-radius: 50%; background: var(--warn-text); flex: none; }
 .banner small { font-size: 12.5px; }
 .banner strong.blk { display: block; }
-#quotaWarn, #usageWarn { background: var(--callout-bg); border-color: transparent; box-shadow: inset 3px 0 0 var(--warn-text), var(--rim); color: var(--text); }
+#quotaWarn, #usageWarn { background: var(--callout-bg); border-color: var(--border); box-shadow: var(--rim); color: var(--text); }
 
 .mode { display: flex; flex-direction: column; }
 #modeSeg > button { height: 30px; font-size: 12.5px; }
@@ -48,13 +49,27 @@ header.top .icon-btn { position: absolute; right: 8px; top: 50%; transform: tran
 #diagResult .full { grid-column: 1 / -1; }
 #diagResult .chip { white-space: normal; text-align: left; border-radius: var(--radius-sm); height: auto; padding: 3px 8px; line-height: 18px; overflow-wrap: anywhere; justify-self: end; max-width: 100%; }
 
+/* one big round button carries the state */
+.hero { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.btn.bigrec { padding: 0; border-radius: 50%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: none; font-size: 18px; }
+.btn.bigrec.hidden, .herolabel.hidden { display: none; }
+#start:disabled { background: var(--pane); color: var(--text-3, var(--text-2)); box-shadow: inset 0 0 0 1px var(--border-strong); opacity: 1; }
+/* no key yet: the notice already holds the two ways on, so no dead button under it */
+body.popup:has(#setup:not(.hidden)):not(:has(#cantRecord:not(.hidden))) #hero { display: none; }
+/* the popup never scrolls (Chrome caps it at 600px) */
+.btn.bigrec { width: 96px; height: 96px; min-height: 96px; }
+.herolabel { font-size: 15px; max-width: 280px; }
+.stopbtn { align-self: center; }
+.modechip { align-self: center; font-size: 12px; font-weight: 600; padding: 2px 12px; border-radius: 999px; background: var(--pane); box-shadow: var(--shadow-1); color: var(--text-2); text-decoration: none; }
+.popnav a.hidden { display: none; }
+body.popup #recent .item:nth-child(n+3) { display: none; }
 /* while recording: the time is the largest thing in the popup */
 header.recbar { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; padding: 18px 20px 0; }
 header.recbar strong { color: var(--rec-text); flex: 1; }
 #timer { grid-column: 1 / -1; justify-self: center; font-size: 64px; font-weight: 250; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 header.recbar .recdot { width: 10px; height: 10px; }
 
-.alertbar { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--callout-bg); box-shadow: inset 3px 0 0 var(--warn-text), var(--rim); color: var(--text); }
+.alertbar { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--callout-bg); box-shadow: var(--rim); color: var(--text); }
 #alert .body { flex: 1; font-size: 13px; line-height: 1.55; min-width: 0; overflow-wrap: anywhere; }
 #alert strong { display: block; }
 #alert a { font-weight: 700; color: inherit; }

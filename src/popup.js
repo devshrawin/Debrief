@@ -6,6 +6,7 @@ import { allOpenActions } from './actions.js';
 import { meetingStatus } from './meetingslogic.js';
 import { getSettings, setSetting, sttReady, llmReady, getState, getMeetingMeta, listMeetingMetas, fmtTime } from './store.js';
 import { setText, setClass, setAttr } from './dom.js';
+import { recordingMp3 } from './mp3.js';
 import { radioKeys } from './radiokeys.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,6 +47,8 @@ function whenOf(m) {
 const openMinutes = (id) => chrome.tabs.create({ url: chrome.runtime.getURL(`mom.html?id=${id}`) });
 
 let loaded = {}; // the settings as read when the popup opened
+const recordOnly = () => loaded.appMode === 'record';
+let lastId = null; // the recording-only meeting that was just stopped
 async function refresh() {
   const st = await getState();
   const recording = st.recording && !st.stopping;
@@ -58,9 +61,16 @@ async function refresh() {
   show('liveLink', !!(recording && st.meetingId));
   setText($('pauseLabel'), st.paused ? 'Resume recording' : 'Pause recording');
   setText($('timer'), st.recording ? fmtTime((Date.now() - st.startedAt) / 1000) : '');
-  show('start', !st.recording);
-  show('modeBox', !st.recording && !blockedTab);
-  show('keepRow', !st.recording && !blockedTab);
+  const { lastAudio } = await chrome.storage.session.get('lastAudio');
+  lastId = lastAudio || null;
+  const done = recordOnly() && !st.recording && !!lastId;
+  show('start', !st.recording && !done);
+  show('startLabel', !st.recording && !done);
+  show('dlLast', done);
+  show('dlLabel', done);
+  show('recordAgain', done);
+  show('modeBox', !st.recording && !blockedTab && !done);
+  show('keepRow', !st.recording && !blockedTab && !recordOnly());
   if (st.recording || blockedTab) show('shortcutHint', false);
   show('stop', !!recording);
   show('live', !!recording);
@@ -116,7 +126,7 @@ async function refresh() {
 async function usageWarning() {
   const { usage, learnedLimits = {} } = await chrome.storage.local.get(['usage', 'learnedLimits']);
   const settings = await getSettings();
-  if (settings.quotaWarnings === false) {
+  if (settings.quotaWarnings === false || settings.appMode === 'record') {
     show('usageWarn', false);
     show('quotaWarn', false);
     return;
@@ -155,6 +165,10 @@ function emptyState(title) {
 async function renderRecent() {
   const all = await listMeetingMetas({ counts: [] }); // titles, times and people only
   $('meetCount').textContent = all.length;
+  // record mode: Actions and Ask only make sense when some meeting already has minutes
+  const noMinutes = recordOnly() && !all.some((m) => m.mom);
+  $('openActions').classList.toggle('hidden', noMinutes);
+  $('askAll').classList.toggle('hidden', noMinutes);
   if (!all.length) return $('recent').replaceChildren(emptyState('No meetings yet'));
   const st = await getState();
   $('recent').replaceChildren(
@@ -251,7 +265,7 @@ function paintMode() {
   const room = currentRoom();
   $('modeOnline').setAttribute('aria-checked', String(!room));
   $('modeRoom').setAttribute('aria-checked', String(room));
-  if ($('start').dataset.notice !== '1') $('startLabel').textContent = blockedTab ? 'Recording not available here' : room ? 'Start recording the room' : 'Start recording this tab';
+  if ($('start').dataset.notice !== '1') $('startLabel').textContent = blockedTab ? 'Open your meeting tab' : room ? 'Start recording the room' : 'Start recording this tab';
 }
 for (const [id, value] of [['modeOnline', false], ['modeRoom', true]]) {
   $(id).onclick = () => {
@@ -359,6 +373,35 @@ $('micToggle').onclick = () => {
   send({ type: 'mic', on }).then(refresh);
 };
 
+$('dlLast').onclick = async () => {
+  if (!lastId || $('dlLast').disabled) return;
+  $('dlLast').disabled = true;
+  try {
+    const f = await recordingMp3(lastId, { onProgress: (p) => ($('dlLabel').textContent = `Making the MP3… ${Math.round(p * 100)}%`) });
+    const url = URL.createObjectURL(f.blob);
+    Object.assign(document.createElement('a'), { href: url, download: `Recording ${new Date().toISOString().slice(0, 10)}.mp3` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $('dlLabel').textContent = 'Downloaded. Download again';
+  } catch (e) {
+    $('dlLabel').textContent = `Could not make the MP3: ${e.message}`;
+  } finally {
+    $('dlLast').disabled = false;
+  }
+};
+$('recordAgain').onclick = async () => {
+  await chrome.storage.session.remove('lastAudio');
+  $('dlLabel').textContent = 'Download MP3';
+  refresh();
+};
+$('recordOnlyNow').onclick = async () => {
+  await setSetting({ appMode: 'record' });
+  location.reload();
+};
+$('modeChip').onclick = (e) => {
+  e.preventDefault();
+  chrome.runtime.openOptionsPage();
+};
+
 for (const id of ['openTour', 'openTour1']) {
   $(id).onclick = (e) => {
     e.preventDefault();
@@ -366,7 +409,11 @@ for (const id of ['openTour', 'openTour1']) {
   };
 }
 
-for (const id of ['openSettings', 'openSettings1']) {
+$('openSettings1').onclick = (e) => {
+  e.preventDefault();
+  chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html?restart=1#key') });
+};
+for (const id of ['openSettings']) {
   $(id).onclick = (e) => {
     e.preventDefault();
     chrome.runtime.openOptionsPage();
@@ -383,15 +430,16 @@ for (const id of ['openSettings', 'openSettings1']) {
   };
   loaded = s;
   $('finInfo').textContent = `${s.askBeforeWrite ? 'Then the transcript is ready: press Write minutes.' : 'Then the minutes are written, about 30 s.'} You can close this popup.`;
-  const ready = sttReady(s) && llmReady(s);
+  const ready = recordOnly() || (sttReady(s) && llmReady(s));
   show('setup', !ready);
+  $('modeChip').textContent = recordOnly() ? 'Just the recording' : 'Writes minutes';
   const needGemini = (s.sttProvider === 'gemini' || s.llmProvider === 'gemini') && !s.geminiKey;
   $('setupMsg').textContent = needGemini ? 'Add your free Gemini key first.' : !sttReady(s) ? 'Add your speech-to-text key in Settings.' : 'Add your minutes writer key in Settings.';
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const blocked = /^(chrome|chrome-extension|edge|about|devtools|view-source):|^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/i.test(tab?.url || '');
   show('cantRecord', blocked);
   blockedTab = blocked;
-  $('start').disabled = !sttReady(s) || blocked;
+  $('start').disabled = (!recordOnly() && !sttReady(s)) || blocked;
   let host = '';
   try {
     host = new URL(tab?.url || '').hostname;
@@ -400,7 +448,7 @@ for (const id of ['openSettings', 'openSettings1']) {
   paintMode();
   $('platformHint').textContent = platformHint(host);
   show('platformHint', !!platformHint(host));
-  const syncOnline = () => show('offline', !navigator.onLine);
+  const syncOnline = () => show('offline', !navigator.onLine && !recordOnly());
   syncOnline();
   addEventListener('online', syncOnline);
   addEventListener('offline', syncOnline);

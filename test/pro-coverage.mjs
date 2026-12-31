@@ -36,11 +36,16 @@ await test('a piece with plenty of speech and almost no text is short; a normal 
   assert.equal(judgePiece('', 0).ok, true, 'a silent piece is not a gap');
 });
 
-await test('between the floor and half of it a piece is short but not yet a gap', () => {
-  const v = judgePiece('x'.repeat(250), 100); // 2.5 per second: below 3, above 1.5
+await test('just under the floor a piece is short but not yet a gap', () => {
+  const v = judgePiece('x'.repeat(450), 100); // 4.5 per second: below 5, above 4
   assert.equal(v.short, true);
   assert.equal(v.gap, false);
-  assert.equal(v.expected, 300);
+  assert.equal(v.expected, 500);
+});
+
+await test('the reply that lost two minutes of a real call (366 characters for 97 s of speech) is now caught', () => {
+  assert.equal(judgePiece('x'.repeat(366), 97).short, true);
+  assert.equal(judgePiece('x'.repeat(366), 97).gap, true);
 });
 
 await test('speech seconds count only the loud blocks', () => {

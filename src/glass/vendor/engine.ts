@@ -633,9 +633,9 @@ export const LIGHT = {
 
 /** Every spring the kit uses. Hover width/height bounce out of phase: the glass wobbles like a drop. */
 export const SPRINGS = {
-  press: { omega: 16, zeta: 0.6 },
-  hoverX: { omega: 17, zeta: 0.42 },
-  hoverY: { omega: 12, zeta: 0.34 },
+  press: { omega: 9, zeta: 0.75 },
+  hoverX: { omega: 10, zeta: 0.65 },
+  hoverY: { omega: 8, zeta: 0.6 },
   /** A droplet separating from the body: slow, one small overshoot. */
   dropletOut: { omega: 5, zeta: 0.72 },
   /** The droplet melting back in (pointer leaves or presses). */
@@ -645,9 +645,9 @@ export const SPRINGS = {
   budOut: { omega: 10.8, zeta: 0.75 },
   budIn: { omega: 31.46, zeta: 1 },
   /** A lens sliding to the newly selected option. */
-  slide: { omega: 14, zeta: 0.75 },
+  slide: { omega: 7.5, zeta: 0.82 },
   /** A dragged lens following the finger. */
-  drag: { omega: 40, zeta: 0.999 },
+  drag: { omega: 24, zeta: 0.999 },
 } as const
 
 /**

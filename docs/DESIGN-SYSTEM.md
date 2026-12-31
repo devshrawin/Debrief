@@ -15,9 +15,9 @@ Light is the default. Dark applies through `prefers-color-scheme`, or `data-them
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `bg` | `#dfeaf3` | `#0a0f16` | Page ground under the moving background. |
-| `pane` | `rgba(255, 255, 255, 0.55)` | `rgba(20, 29, 43, 0.55)` | Glass panes: cards, lists, the dock, the settings menu. |
-| `read` | `rgba(255, 255, 255, 0.76)` | `rgba(17, 24, 36, 0.72)` | The denser pane for long text: the minutes, floating bars. |
+| `bg` | `#ccdaea` | `#0a0f16` | Page ground under the moving background. |
+| `pane` | `rgba(255, 255, 255, 0.55)` | `rgba(24, 35, 53, 0.6)` | Glass panes: cards, lists, the dock, the settings menu. |
+| `read` | `rgba(255, 255, 255, 0.76)` | `rgba(20, 28, 43, 0.75)` | The denser pane for long text: the minutes, floating bars. |
 | `solid` | `#f7fafd` | `#162030` | Opaque: dialogs, tables of numbers, and menus without glass. |
 | `surface` | `rgba(255, 255, 255, 0.72)` | `rgba(255, 255, 255, 0.11)` | Controls on a pane: buttons, inputs, the selected item. |
 | `surface-2` | `rgba(30, 70, 120, 0.09)` | `rgba(255, 255, 255, 0.07)` | Tint on a pane: segmented track, hover, table headers. |
@@ -53,16 +53,17 @@ Light is the default. Dark applies through `prefers-color-scheme`, or `data-them
 
 `text-3` is only for placeholders and disabled text.
 
-## The moving background
+## The background
 
-- `src/fluid.js` is a small WebGL fluid (a port of Pavel Dobryakov's, MIT). `src/backdrop.js` runs it on every page; `src/backdroppalette.js` holds its colours, the same as `--dye-a/b/c` and `--bg`.
-- What it draws is always a mix of those four colours, darkened at most by `shade`. To change a colour, change it in both places and run the tests.
-- Calm (the default) is a plain ground; the pointer leaves a trail of ink through every hue that dissolves within half a second, so only a short tail follows. Still is one picture. **Settings → Appearance → Background:** Calm, Still.
-- It costs little: 30 frames a second at most, 15 when the window is not in front, none when the tab is hidden, and a lower resolution on a slow graphics chip (then the blur goes too, `html.glass-lite`).
-- It gives way: one still picture with reduced motion; solid panes and no drawing with reduced transparency, more contrast or forced colours; the still gradient in `style.css` without a graphics chip. It is never printed.
+- Orbs of `--dye-a` (blue) and `--dye-c` (purple) on `--bg`, drifting slowly (`src/backdrop.js`, `compat.css`), for the glass to bend. No pointer effect; still with reduced motion; gone with reduced transparency, more contrast or forced colours.
+- A list or group inside a card has no box of its own.
 - Red is not a background colour: it means recording.
 
 A new pane goes into the one list of panes in `style.css`. A pane is a containing block, so nothing with `position: fixed` may live inside one.
+
+## Notices
+
+Every callout, warning and error box (`.callout`, `.banner`, `.state`, `.alertbar`, the Ask notices) is the same calm glass: `--callout-bg`, an even rim, an icon. No red or amber fill and no side stripe. Red is only for recording and destructive actions. The rule lives in `compat.css`.
 
 ## Type
 

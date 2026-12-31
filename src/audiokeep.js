@@ -93,19 +93,20 @@ export async function deleteAudio(meetingId) {
 // Deletes segments saved more than `days` days ago. 0 (or nothing) = keep until the meeting is deleted.
 // liveIds (a Set of the ids of the meetings that exist): segments of any other meeting are dropped as well, whatever the days
 // setting says (a discarded or deleted recording can leave pieces behind: the recorder can still be writing when the meeting goes).
-export async function purgeOld(days, now = Date.now(), { liveIds } = {}) {
+export async function purgeOld(days, now = Date.now(), { liveIds, keepIds } = {}) {
   const d = Number(days);
   const aged = d > 0;
   if (!aged && !liveIds) return 0;
   const cutoff = now - d * DAY;
   let n = 0;
   await run('readwrite', (s) => {
-    const r = aged && !liveIds ? s.index('savedAt').openCursor(IDBKeyRange.upperBound(cutoff, true)) : s.openCursor();
+    const r = aged && !liveIds && !keepIds?.size ? s.index('savedAt').openCursor(IDBKeyRange.upperBound(cutoff, true)) : s.openCursor();
     r.onsuccess = () => {
       const c = r.result;
       if (!c) return;
       const v = c.value;
-      if (!liveIds || (aged && v.savedAt < cutoff) || !liveIds.has(v.meetingId)) {
+      const old = aged && v.savedAt < cutoff && !keepIds?.has(v.meetingId);
+      if (old || (liveIds && !liveIds.has(v.meetingId))) {
         c.delete();
         n++;
       }

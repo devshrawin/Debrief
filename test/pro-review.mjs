@@ -187,7 +187,7 @@ await test('11 a learned voice recorded by hand is used; a full re-recording is 
 // ---- 6. the tour ----
 const tourAt = (step) => ({ step, more: true, visited: [], keyOk: false });
 await test('6 an old tour tab does not write its stale values over newer ones, and says when a save fails', async () => {
-  const f = fakeChrome({ schema: 3, settings: { dictionary: 'Alex | Alix' }, tour: tourAt(4) });
+  const f = fakeChrome({ schema: 3, settings: { dictionary: 'Alex | Alix' }, tour: tourAt(5) });
   const w = page('welcome', f);
   await wait(300);
   const title = () => w.document.querySelector('#stage h1').textContent;
