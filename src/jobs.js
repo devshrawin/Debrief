@@ -9,7 +9,7 @@
 import { getMeeting, getMeetingMeta, saveMeeting, patchMeeting, updateMeetingMeta, appendMeeting, listMeetingMetas, getSettings, llmReady, mergeEmailNames, stampLoaded, withWireStamps } from './store.js';
 import { parseDictionary } from './dictionary.js';
 import { writeMinutes } from './minutes.js';
-import { pickType } from './meetingtypes.js';
+import { chosenType, pickType } from './meetingtypes.js';
 import { cleanLineNames, usedNames } from './linenames.js';
 import { matchPeople, setEmailNames, learnEmailNames, personLabel } from './attendance.js';
 import { labelTranscript, voicePresence } from './voice/match.js';
@@ -398,7 +398,7 @@ export async function writeAndStore({ id, meeting, settings, reread = false, sig
   const pending = await listPending(id);
   const ctx = nameCtxFor(meeting, settings, cache);
   const absent = matchPeople(meeting.invited, { ...(ctx.voicePresence || {}), ...(meeting.presence || {}) }, { entries: ctx.entries, myName: settings.myName }).rows.filter((r) => !r.present).map((r) => r.name); // names only: no addresses go to the model
-  const meetingType = pickType(settings.meetingTypes, meeting);
+  const meetingType = chosenType(pickType(settings.meetingTypes, meeting), meeting);
   let prep = null;
   try {
     prep = await prepareCarry(meeting, settings, io);

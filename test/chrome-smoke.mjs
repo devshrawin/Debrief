@@ -10,7 +10,7 @@ const EXT = path.resolve('extension');
 const profile = mkdtempSync(path.join(tmpdir(), 'debrief-'));
 
 const proc = spawn(CHROME, [
-  '--headless=new',
+  '--headless=new', '--disable-gpu' /* glass off: these drive the pages' own controls (chrome-kit.mjs covers the glass) */,
   '--remote-debugging-pipe',
   '--enable-unsafe-extension-debugging',
   `--user-data-dir=${profile}`,

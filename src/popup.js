@@ -432,7 +432,9 @@ for (const id of ['openSettings']) {
   $('finInfo').textContent = `${s.askBeforeWrite ? 'Then the transcript is ready: press Write minutes.' : 'Then the minutes are written, about 30 s.'} You can close this popup.`;
   const ready = recordOnly() || (sttReady(s) && llmReady(s));
   show('setup', !ready);
-  $('modeChip').textContent = recordOnly() ? 'Just the recording' : 'Writes minutes';
+  // only said for a recording-only setup: what the minutes hold is chosen on the minutes page, after the meeting
+  $('modeChip').textContent = 'Just the recording';
+  show('modeChip', recordOnly());
   const needGemini = (s.sttProvider === 'gemini' || s.llmProvider === 'gemini') && !s.geminiKey;
   $('setupMsg').textContent = needGemini ? 'Add your free Gemini key first.' : !sttReady(s) ? 'Add your speech-to-text key in Settings.' : 'Add your minutes writer key in Settings.';
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

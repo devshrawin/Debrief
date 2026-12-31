@@ -4,8 +4,10 @@
 - New: *Keep screen pictures* (Settings, Shared screen; off by default). The picture behind each "On screen" line can be opened, copied or downloaded. It stays on your computer.
 - New: *Ask before writing the minutes* (on). The transcript opens first; nothing is sent to be summarised until you press Write minutes.
 - Previous action items are left out unless you tick them for a meeting (or set Settings to always include them).
-- Liquid glass (bilalgursen/liquid-glass, MIT) on the top menu, tabs, buttons and switches; glass rims on panels.
-- The background: Lively moves more slowly; Calm moves only while the pointer does.
+- New look: liquid glass (bilalgursen/liquid-glass, MIT) on cards, menus, tabs, buttons, dropdowns, fields and dialogs, in light and dark, over slowly drifting colour orbs. The Background setting (Lively, Calm, Still) is gone.
+- New: before writing, choose the length (short, standard, comprehensive) and the layout (overall, or person by person as well).
+- New: a recording-only mode, and a redesigned tour and Settings.
+- Fix: Settings cards are packed with no holes, and the page ends just under the last one.
 - The meetings list moved into the Meetings button at the top; the side panel beside the minutes is gone.
 - "Ask about this meeting" drops from the Ask button instead of a side panel, and is closed until you ask.
 - Fix: Meet buttons ("Open in new window", "Pinned for yourself") were listed as attendees.

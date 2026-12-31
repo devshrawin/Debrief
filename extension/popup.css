@@ -24,7 +24,7 @@ header.top .icon-btn { position: absolute; right: 8px; top: 50%; transform: tran
 .banner .pip, .pip { width: 10px; height: 10px; border-radius: 50%; background: var(--warn-text); flex: none; }
 .banner small { font-size: 12.5px; }
 .banner strong.blk { display: block; }
-#quotaWarn, #usageWarn { background: var(--callout-bg); border-color: var(--border); box-shadow: var(--rim); color: var(--text); }
+#quotaWarn, #usageWarn { background: var(--callout-bg); box-shadow: none; color: var(--text); }
 
 .mode { display: flex; flex-direction: column; }
 #modeSeg > button { height: 30px; font-size: 12.5px; }

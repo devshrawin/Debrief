@@ -21,7 +21,7 @@ window.chrome={runtime:{id:'x',onMessage:{addListener(){}},sendMessage:async m=>
 writeFileSync(path.join(work, 'rec.html'), page('{recording:true,tabId:1,startedAt:Date.now(),mic:true,micOn:true}', 'showPill:true', 'x'));
 writeFileSync(path.join(work, 'nudge.html'), page('{recording:false}', "showPill:false,nudge:{on:true,skipOneOnOne:false,meetingTypes:[{name:'Cadence call',match:'cadence'}],dismissed:[]}", 'Cadence call'));
 
-const proc = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${path.join(work, 'p')}`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const proc = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--disable-gpu' /* glass off: these drive the pages' own controls (chrome-kit.mjs covers the glass) */, '--remote-debugging-pipe', `--user-data-dir=${path.join(work, 'p')}`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 let id = 1;
 let buf = '';
 const waiting = new Map();

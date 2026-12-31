@@ -1,9 +1,9 @@
 // The library's switch knob (swells into clear glass as it crosses the track), drawn over a native checkbox. The checkbox keeps
 // doing the work: clicks, keyboard, labels and the form are all its own. The drawing follows vendor's controls (MIT).
 import { useEffect, useRef } from 'react';
-import { drawTrack, scaleOptics } from './vendor/controls/glass/draw';
-import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './vendor/controls/glass/physics';
-import { useGlassCanvas } from './vendor/controls/glass/useGlassCanvas';
+import { drawTrack, scaleOptics } from './kit/controls/glass/draw';
+import { PRESS, pressedLens, saturate, sliderOptics, stepSpring } from './kit/controls/glass/physics';
+import { useGlassCanvas } from './kit/controls/glass/useGlassCanvas';
 
 const TRACK = { w: 100, h: 60 }; // 40 x 24 px on screen, as the checkbox it stands on
 const KNOB = { w: 59, h: 51 };

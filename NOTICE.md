@@ -15,12 +15,9 @@ Debrief Pro bundles these third-party components. The first two are for local vo
 - wasm-media-encoders 0.7.0, copyright arseneyr, MIT licence: <https://github.com/arseneyr/wasm-media-encoders>.
 - It is a WebAssembly build of LAME, licensed under the GNU Library General Public License (LGPL): <https://lame.sourceforge.io/>. It is used unmodified, as a separate file.
 
-## Moving background (`src/fluid.js`)
-- A trimmed port of WebGL Fluid Simulation, copyright 2017 Pavel Dobryakov, MIT licence: <https://github.com/PavelDoGreat/WebGL-Fluid-Simulation>. The full licence text is at the top of the file.
-
-## Liquid glass (`src/glass/vendor/`)
+## Liquid glass (`src/glass/kit/`)
 - bilalgursen/liquid-glass, MIT licence: <https://github.com/bilalgursen/liquid-glass>.
-- Copyright (c) 2026 Bilal Abdullah Gürşen. The full licence text is in `src/glass/vendor/LICENSE`.
+- Copyright (c) 2026 Bilal Abdullah Gürşen. The full licence text is in `src/glass/kit/LICENSE`.
 
 ## React and React DOM
 - Copyright (c) Meta Platforms, Inc. and affiliates, MIT licence: <https://github.com/facebook/react>.

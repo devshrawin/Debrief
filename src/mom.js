@@ -420,9 +420,13 @@ function showStartCard(job) {
 // What the card says before anything is sent: previous actions are left out unless ticked, and where the text goes.
 function paintAsk() {
   $('carryOn').checked = !meeting.carryOff && !!(meeting.carryOn || settings.carryAuto);
+  $('lenSel').value = meeting.writeLength || '';
+  $('layoutSel').value = (meeting.byPerson ?? !!pickType(settings.meetingTypes, meeting)?.updates) ? 'person' : 'overall';
   const to = settings.emailAuto && settings.emailWebhook && settings.emailTo ? ` They are then emailed to ${settings.emailTo}.` : '';
   $('sendHint').textContent = `Writing the minutes sends the transcript to ${modelLabel(settings)}.${to}`;
 }
+$('lenSel').onchange = (e) => patchMeeting({ writeLength: e.target.value });
+$('layoutSel').onchange = (e) => patchMeeting({ byPerson: e.target.value === 'person' });
 $('carryOn').onchange = async (e) => {
   await patchMeeting({ carryOn: e.target.checked, carryOff: false });
   // unticked while Settings says always: say so for this meeting
@@ -1227,6 +1231,7 @@ $('copy').onclick = async () => {
     }),
   ]);
   $('copy').textContent = 'Copied ✓';
+  window.dbToast?.('Copied', 'The minutes are on your clipboard.');
   setTimeout(() => ($('copy').textContent = 'Copy the minutes'), 1500);
 };
 // the notes about the shared screen are added by transcriptFile, as "[mm:ss] ON SCREEN (name): …"

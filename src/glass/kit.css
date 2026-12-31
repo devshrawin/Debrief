@@ -1,0 +1,61 @@
+/* The Tailwind classes of the sample components in ./kit. Built to extension/dist/kit.css (build.mjs).
+   No preflight: Debrief's own pages keep their styles. */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './kit';
+@source './kit-mount.tsx';
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@layer base {
+  :where([data-lgk], [data-glass-popup], .lgk-layer), :where([data-lgk], [data-glass-popup], .lgk-layer) :where(*) { box-sizing: border-box; border-width: 0; border-style: solid; }
+  /* the UA gives form controls its own font (Arial): take the page's */
+  :where([data-lgk], [data-glass-popup], .lgk-layer) :where(button, input, select, textarea) { font: inherit; color: inherit; letter-spacing: inherit; }
+}
+
+/* Debrief's element rules must not reach into the components: inside them the utility classes decide. Kept at element
+   specificity, so the glass's own [data-glass-...] rules still win. */
+html body :where([data-lgk], [data-glass-popup]) :is(button, input, label, ul, li, p, h2, h3),
+html body :where([data-lgk]):is(button, span, label) { all: revert-layer; }
+
+/* the control a component stands in for: kept in the page (its code still reads and sets it), not seen */
+[data-lgk-src] { position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; min-height: 0 !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+.lgk { display: inline-flex; vertical-align: middle; min-width: 0; }
+.lgk.block { display: flex; width: 100%; }
+.lgk[hidden] { display: none; }
+[data-glass-popup] { z-index: 60; font-family: var(--font-sans); }
+/* the plain popup (no glass) is as wide as its control, as the glass one is */
+[data-glass-popup][data-glass-off]:has([role=listbox]) { width: var(--anchor-width); }
+/* a long option wraps inside its own row */
+[data-glass-popup] :is([role=option], [role=menuitem]) { height: auto; min-height: 40px; padding-block: 8px; }
+/* a checkbox inside a label: the component's own (empty) label would add a second gap */
+label .lgk-check > div { gap: 0; }
+label .lgk-check { margin-inline-end: 4px; }
+/* the popup's either-or runs the whole width */
+body.popup .lgk-seg [data-glass-host] { width: 100%; }
+body.popup .lgk-seg [role=radio] { flex: 1; }
+
+/* a dropdown's closed face: one line, from the left, with a rim so it reads as a control before it is pressed */
+.lgk-select [data-glass-host] { min-height: 44px; height: 44px; text-align: left; border: 1px solid rgb(32 66 110 / .22) !important; box-shadow: inset 0 -4px 8px -3px #fff, 0 4px 12px rgb(10 30 60 / .12); }
+.lgk-select [data-glass-host] > span:not([aria-hidden]) { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root[data-theme=dark] .lgk-select [data-glass-host] { border-color: rgb(150 185 230 / .3) !important; box-shadow: 0 4px 12px rgb(0 0 0 / .4); }
+
+/* the sample's tab bar in the places of the top pill and the popup's bottom row */
+.lgk-tabs { width: 340px; max-width: 100%; justify-content: center; }
+.topbar-inner .lgk-tabs { justify-self: center; }
+body.popup .lgk-tabs { width: 100%; margin-top: auto; }
+.lgk-tabs [role=tab] svg { width: 100%; height: 100%; }
+/* (Debrief's own tab styles must not paint the sample's tabs) */
+html body .lgk-tabs [role=tab] { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+
+/* the switches written as buttons (the tour's) wear the same blue as the rest */
+html body .sw[aria-checked=true] { background-color: #3291ff !important; }
+
+/* on paper: the page's own controls, not the glass standing in for them */
+@media print {
+  .lgk, .lgk-layer, [data-glass-popup], .orbs { display: none !important; }
+  [data-lgk-src] { position: static !important; width: auto !important; height: auto !important; opacity: 1 !important; clip: auto !important; clip-path: none !important; margin: revert !important; overflow: visible !important; }
+}
+/* the sample's tabs: as wide as their words, and none of Debrief's own tab or radio styles on them */
+.lgk-seg, .lgk-seg.block { display: flex; width: auto; max-width: 100%; align-items: center; }
+html body .lgk-seg :is([role=tab], [role=radio]) { background: transparent !important; box-shadow: none !important; border: 0 !important; outline-offset: 2px; }

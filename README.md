@@ -57,7 +57,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 - **Ask before writing the minutes** (on): the transcript opens first, and nothing is sent to be summarised until you press **Write minutes**.
 - **Keep screen pictures** (off): open, copy or download the picture behind each "On screen" line.
 - Previous action items are left out unless you tick them.
-- Liquid glass on the menu, tabs, buttons and switches. The Calm background moves only with the cursor.
+- Liquid glass controls everywhere: menus, tabs, dropdowns, badges, dialogs and switches, over slowly drifting colour.
 - The meetings list is now under the **Meetings** button. Full list in [CHANGELOG.md](CHANGELOG.md).
 
 ## New in 1.5.0
@@ -93,7 +93,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 <td width="50%" valign="top"><img src="docs/img/usage.png" alt="Usage page"><br><sub><b>Usage.</b> Requests, tokens and audio per model, and an honest estimate of the free quota left.</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/img/appearance.png" alt="Settings, Appearance: theme, transparency, moving background and effects"><br><sub><b>Appearance.</b> Light, dark or follow the computer; moving background Lively / Calm / Still; page size; the floating panel and the in-call pill.</sub></td>
+<td width="50%" valign="top"><img src="docs/img/appearance.png" alt="Settings, Appearance: theme, page size, popup and in-call pill"><br><sub><b>Appearance.</b> Light, dark or follow the computer; page size; the floating panel and the in-call pill.</sub></td>
  <td width="50%" valign="top"><img src="docs/img/minutes-dark.png" alt="The minutes page in the dark theme"><br><sub><b>Dark.</b> The same pages in the dark theme, which follows your computer or can be set in Settings.</sub></td>
 </tr>
 <tr>
@@ -106,7 +106,7 @@ Email them to yourself, share with the team, or copy, `.md`, Word and Print / PD
 
 ### The look
 
-The Glass design: see-through panes over a plain, still ground. Blue buttons, red only for recording and danger, system fonts. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one floating menu, one page header, one card, one list of rows. The minutes sit on the densest pane; printed, Word and email output stay plain. Text contrast is at least 4.5:1 over every colour the background can take, and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer) and the background (Calm or Still). Your computer's reduced-motion, reduced-transparency, high-contrast and forced-colours settings are honoured.
+The Glass design: see-through panes over slowly drifting blue, violet and cyan orbs. Blue buttons, red only for recording and danger, system fonts. One design system (`extension/style.css`, see [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md); tokens in `docs/tokens/`) is used on every page: one floating menu, one page header, one card, one list of rows. The minutes sit on the densest pane; printed, Word and email output stay plain. Text contrast is at least 4.5:1 over every colour the background can take, and control borders at least 3:1, in light and dark. **Settings → Appearance** sets the theme (light, dark or follow your computer) and the background (Calm or Still). Your computer's reduced-motion, reduced-transparency, high-contrast and forced-colours settings are honoured.
 
 ---
 

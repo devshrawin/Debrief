@@ -45,7 +45,7 @@ details.card[open] > summary { border-bottom: 1px solid var(--border); }
 @media (max-width: 640px) { .namerow { grid-template-columns: 1fr; } }
 .startcard h2 { margin: 0; font-size: 16px; }
 .startrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.startrow .lab { font-weight: 600; }
+.startrow .lab { font-weight: 600; min-width: 64px; }
 /* Delete is deliberately quiet: a small red link, away from the safe actions */
 #del { background: none; box-shadow: none; border: 0; min-height: 32px; padding: 4px 8px; font: var(--t-footnote); font-weight: 600; color: var(--rec-ink); text-decoration: underline; margin-left: auto; }
 #nameWhy { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--r-md); background: var(--fill); color: var(--label-2); font: var(--t-footnote); line-height: 1.5; }
@@ -383,3 +383,5 @@ body.has-playbar { scroll-padding-bottom: 112px; } /* paging and scrollIntoView 
 #shareBox:not([open]) { display: none; }
 .share-body h3 { margin: 0; font-size: 14px; }
 .share-body hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
+
+.startrow > .lgk-select { flex: 0 1 320px; min-width: 0; }

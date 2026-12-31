@@ -1,19 +1,23 @@
 // Liquid glass on Debrief's own elements. Panes (cards, rails, fields, tab rows) are CSS glass: backdrop-filter shows the
 // moving background live, and they are glass from the first paint. Buttons, tab rows and switches carry the library's glass
-// (bilalgursen/liquid-glass, MIT, src/glass/vendor). The pages' own code and markup stay in charge: without WebGL2, or when more contrast or less transparency is asked for, nothing here runs.
+// (bilalgursen/liquid-glass, MIT, src/glass/kit). The pages' own code and markup stay in charge: without WebGL2, or when more contrast or less transparency is asked for, nothing here runs.
 import { Component, memo, type ReactNode } from 'react';
 import { flushSync, createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { GlassLayer, GlassStyles } from './vendor/glass-layer';
-import { GlassLens } from './vendor/glass-lens';
-import { COHESION, getGlassEngine } from './vendor/engine';
+import { GlassLayer, GlassStyles } from './kit/glass-layer';
+import { GlassLens } from './kit/glass-lens';
+import { COHESION, getGlassEngine } from './kit/engine';
 import { GlassSwitchArt } from './switch';
+import { startKit } from './kit-mount';
 
 // Buttons melting into each other compiles a second heavy shader, and a shader compile once froze the graphics for 110 s.
 COHESION.on = false;
 
 const BUTTONS = '.btn:not(.plain), .topbar-actions .btn.icon, .btn2, .icon-btn, .recchip, .menu > summary.btn';
-const ROWS = '.dock, .tabs, .seg, .seg-ctl, #nav'; // #nav: the Settings menu, a lens that runs top to bottom
+const ROWS = '.dock'; // not the settings menu: a lens that wide smears its words, so it has a drag of its own (menuDrag)
+// The big panes are the sample's card, drawn: not one inside another, and not ones so tall that the drawing would be vast.
+const CARDS = ':is(.card, .startcard, .setup-card, .mt-list, .ac-group, .rows, .doc, .settings-rail):not(.card *, .usage-card, .settings-rail *, #askRail *)';
+const TALL = 2200; // #nav: the Settings menu, a lens that runs top to bottom
 const SWITCHES = 'input[role=switch], .toggle input[type=checkbox]';
 // The panes are styled, not drawn: any height, scroll box or not. A card inside a card stays plain (glass on glass reads as
 // mud); .usage-card stays opaque.
@@ -24,12 +28,20 @@ const ON = 'html:root.liquid.liquid.liquid.liquid'; // outweighs the pages' own 
 const DARK = 'html:root[data-theme=dark].liquid.liquid.liquid.liquid';
 const CSS = `
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
-${ON} { --lg-rim: inset 0 -6px 9px -3px #fff, inset -6px 0 9px -4px #fff, inset 0 5px 9px -4px rgb(40 60 100 / .2), inset 5px 0 9px -5px rgb(40 60 100 / .16), inset 0 0 0 1px rgb(255 255 255 / .55), 0 0 0 1px rgb(32 66 110 / .2), 0 10px 26px rgb(10 30 60 / .18); }
-${DARK} { --lg-rim: inset 0 -5px 9px -4px rgb(255 255 255 / .22), inset -5px 0 9px -5px rgb(255 255 255 / .18), inset 0 5px 9px -4px rgb(0 0 0 / .45), inset 1px 1px 0 rgb(255 255 255 / .2), 0 0 0 1px rgb(150 185 230 / .28), 0 8px 26px rgb(0 0 0 / .4); }
+/* the sample's card: nearly solid white, a light frost and two soft shadows; no drawn rim (dark glass has one thin line) */
+${ON} { --lg-rim: inset 0 1px 1px rgb(255 255 255 / .95), inset 0 0 0 1px rgb(255 255 255 / .6), inset 0 0 18px rgb(255 255 255 / .35), 0 16.5px 36px rgb(0 0 0 / .08), 0 26.4px 55.9px rgb(0 0 0 / .08); --pane: rgb(255 255 255 / .58); --glass: blur(32px) saturate(1.6); }
+/* the sample's dark glass: neutral greys (not navy), a thin light line round a card */
+${DARK} { --lg-rim: inset 0 1px 1px rgb(255 255 255 / .42), inset 0 0 0 1px rgb(255 255 255 / .16), inset 0 0 18px rgb(255 255 255 / .06), 0 16.5px 36px rgb(0 0 0 / .3); --pane: rgb(40 40 40 / .62); --bg: #0f172a; --read: #172033; --solid: #1b2436; --surface: rgb(255 255 255 / .1); --text: #f4f4f5; --text-2: #e4e4e7; --text-3: #b4bcc8; --border: rgb(255 255 255 / .15); --border-strong: rgb(255 255 255 / .22); --rim: 0 0 #0000; --primary: #0b57c8; --accent-text: #7ac0ff; --accent-soft: rgb(122 192 255 / .16); }
 ${ON} :where(${PANES}) { background-color: var(--pane); border-color: transparent; box-shadow: var(--lg-rim); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
 ${ON} .doc:where(:not(.card *)) { background-color: color-mix(in srgb, var(--read) 82%, transparent); }
 ${ON} #askRail { background-color: color-mix(in srgb, var(--solid) 62%, transparent); box-shadow: var(--lg-rim), 0 16px 40px rgb(0 0 0 / .22); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
 ${ON} .ask-wrap .chipbtn:hover { background-color: var(--surface); }
+/* the glass's canvas is the pane's first child: no page rule for "the first child" may move it, and what follows it is the first */
+html [data-glass-host] > canvas { margin: 0 !important; }
+html :is(#mom, #mdPreview) > canvas + * { margin-top: 24px; }
+${ON} #nav a { transition: background-color .25s, transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+${ON} #nav a.nav-drag { background-color: rgb(0 0 0 / .075); transform: scale(1.035); }
+html:root[data-theme=dark].liquid.liquid #nav a.nav-drag { background-color: rgb(255 255 255 / .12); }
 ${ON} #askRail .card { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (min-width: 760px) { ${ON} .settings-rail { background-color: var(--pane); box-shadow: var(--lg-rim); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); } }
 ${ON} .mt-search .input { background: transparent; box-shadow: none; border-color: transparent; }
@@ -129,8 +141,30 @@ type PaneProps = { bare?: boolean; kind: Entry['kind']; value: number | null; li
 const Pane = memo(function Pane({ bare, kind, value, live, solid, input }: PaneProps) {
   if (kind === 'row') return <>{!bare && <GlassLayer swell={false} tint={0.35} blur={3} live={live} />}<GlassLens value={value} /></>; // bare: a lens with no track
   if (kind === 'switch') return <GlassSwitchArt input={input!} />;
-  return <GlassLayer material={solid ? 'tinted' : 'clear'} tint={solid ? undefined : 0.4} live={live} />;
+  // as the sample's buttons: hold and drag, and it stretches after the pointer and swings back
+  return <GlassLayer material={solid ? 'tinted' : 'clear'} surface={solid ? 'liquid' : 'hybrid'} tint={solid ? undefined : 0.4} live={live} pull />;
 });
+
+const onView = (el: Element) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+
+// The settings menu drags as the tab bars do, but what moves is a plain highlight, so its words stay sharp.
+function menuDrag() {
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  let down = false;
+  let over: HTMLElement | null = null;
+  const mark = (a: HTMLElement | null) => { over?.classList.remove('nav-drag'); over = a; a?.classList.add('nav-drag'); };
+  nav.addEventListener('dragstart', (e) => e.preventDefault()); // a link would be picked up as a link
+  nav.addEventListener('pointerdown', (e) => { down = e.button === 0 && !!(e.target as Element).closest('a'); });
+  addEventListener('pointermove', (e) => {
+    if (!down) return;
+    const a = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#nav a');
+    if (a) mark(a);
+  });
+  const end = (go: boolean) => { const a = over; down = false; mark(null); if (go && a && !a.matches(CHOSEN)) a.click(); };
+  addEventListener('pointerup', () => { if (down) end(true); });
+  addEventListener('pointercancel', () => end(false));
+}
 
 // One pane that fails goes without its glass; the others keep theirs.
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -173,15 +207,23 @@ function start() {
     changed();
   }, { rootMargin: '400px' }); // made ready a little before it is scrolled to, and kept a little after
   const canvases = new WeakMap<HTMLElement, HTMLCanvasElement[]>();
-  // Drawn glass holds a picture of the page: the orbs behind it move, so a few buttons and rows at a time take a new one.
+  // Drawn glass holds a picture of the page, and the orbs behind it move: the glass on screen takes a new one in turn,
+  // a few at a time, so that none falls far behind. (The big panes are CSS frost, which the browser keeps live itself.)
   let turn = 0;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let seen: Element[] = [];
+    let scrolled = 0; // not while the page scrolls: each new picture costs a little of the frame
+    addEventListener('scroll', () => { scrolled = performance.now(); }, { passive: true, capture: true });
     window.setInterval(() => {
-      if (document.hidden) return;
-      const seen = [...entries.values()].filter((e) => e.kind !== 'switch' && e.host.checkVisibility());
-      for (let i = Math.min(2, seen.length); i > 0; i--) seen[turn++ % seen.length].host.dispatchEvent(new Event('glass-measure'));
-    }, 500);
+      if (document.hidden || performance.now() - scrolled < 250) return;
+      if (turn >= seen.length) {
+        turn = 0;
+        seen = [...document.querySelectorAll('[data-glass-host]')].filter((el) => el.checkVisibility() && onView(el));
+      }
+      for (let i = 0; i < 3 && turn < seen.length; i++) seen[turn++].dispatchEvent(new Event('glass-measure'));
+    }, 50);
   }
+  menuDrag();
   const ours = new WeakSet<Node>();
   const draw = () => {
     queued = 0;
@@ -213,8 +255,26 @@ function start() {
   document.addEventListener('change', later, true);
   document.documentElement.classList.add('liquid');
   draw();
+  followSystem();
+  startKit();
 }
 
 // At once, so a page is never painted plain and then swapped: this script is deferred, and the shaders compile beside the
 // page (probe() asks for that). After this task, so the script that imports it has run.
 if (typeof document !== 'undefined') queueMicrotask(start);
+
+// The glass and the sample's components read dark from data-theme, which theme.js leaves unset on "Auto": say what the
+// system says then, and again when it changes.
+function followSystem() {
+  const html = document.documentElement;
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const follow = () => {
+    const chosen = localStorage.getItem('db.theme');
+    if (chosen === 'light' || chosen === 'dark') return;
+    const now = dark.matches ? 'dark' : 'light';
+    if (html.dataset.theme !== now) html.dataset.theme = now;
+  };
+  dark.addEventListener('change', follow);
+  new MutationObserver(follow).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+  follow();
+}

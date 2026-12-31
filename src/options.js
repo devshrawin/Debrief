@@ -1396,3 +1396,76 @@ chrome.storage.onChanged.addListener(async (changes) => {
   updateDirty();
   updateGuide();
 });
+
+// Two packed columns on a wide window (compat.css: rows of 1px). The half-width cards are shared out so that the two columns
+// end as nearly level as they can (in their page order within a column). A table that needs the whole width comes after the
+// cards that do not, so no column waits half empty for it.
+{
+  const two = matchMedia('(min-width: 1360px)');
+  const GAP = 20;
+  const lead = (el) => el.matches('header, #modeCard, .grid2, .usage-card'); // full width, and where it is in the page
+  const after = (el) => !lead(el) && !!el.querySelector('table, .dir-row'); // full width, below the rest
+  const pack = (page) => {
+    const all = [...page.children];
+    if (!two.matches || !page.classList.contains('active')) { for (const el of all) Object.assign(el.style, { gridColumn: '', gridRow: '', alignSelf: '' }); return; }
+    // only the stretch is taken back to measure: taking the places back too would collapse the page for a moment, and a
+    // page scrolled down would jump to the top each time
+    for (const el of all) el.style.alignSelf = '';
+    const shown = all.filter((el) => el.offsetHeight);
+    const heights = new Map(shown.map((el) => [el, Math.ceil(el.offsetHeight) + GAP]));
+    let row = 1;
+    let waiting = [];
+    const place = (el, column, at) => Object.assign(el.style, { gridColumn: column, gridRow: `${at} / span ${heights.get(el) - GAP}` });
+    // every way of sharing the waiting cards between the columns (a page has a handful); the first card stays on the left
+    const share = () => {
+      if (waiting.length === 1) { whole1(waiting[0]); waiting = []; return; } // alone: the whole width, not half a page
+      const tall = waiting.map((el) => heights.get(el));
+      const all2 = tall.reduce((a, b) => a + b, 0);
+      let best = 0;
+      let lowest = Infinity;
+      for (let mask = 0; mask < 1 << Math.min(14, Math.max(0, waiting.length - 1)); mask++) {
+        const right = tall.reduce((sum, h, i) => sum + (i && mask & (1 << (i - 1)) ? h : 0), 0);
+        const height = Math.max(right, all2 - right);
+        if (height < lowest) { lowest = height; best = mask; }
+      }
+      const bottom = [row, row];
+      waiting.forEach((el, i) => {
+        const column = i && best & (1 << (i - 1)) ? 1 : 0;
+        place(el, String(column + 1), bottom[column]);
+        bottom[column] += heights.get(el);
+      });
+      // a difference left at the foot: the cards of the shorter column share it as a little more room each, so both
+      // columns end on one line. Too much to share unnoticed: the columns are left as they are.
+      const short = bottom[0] < bottom[1] ? 0 : 1;
+      const spare = bottom[1 - short] - bottom[short];
+      const low = waiting.filter((el) => el.style.gridColumnStart === String(short + 1));
+      if (spare && low.length && spare / low.length <= 140) {
+        const more = Math.floor(spare / low.length);
+        let at = row;
+        low.forEach((el, i) => {
+          const tall = heights.get(el) - GAP + (i === low.length - 1 ? spare - more * i : more);
+          el.style.gridRow = `${at} / span ${tall}`;
+          el.style.alignSelf = 'stretch';
+          at += tall + GAP;
+        });
+      }
+      row = Math.max(...bottom);
+      waiting = [];
+    };
+    const whole1 = (el) => { place(el, '1 / -1', row); row += heights.get(el); };
+    const whole = (el) => { share(); whole1(el); };
+    for (const el of shown.filter((e) => !after(e))) if (lead(el)) whole(el); else waiting.push(el);
+    for (const el of shown.filter(after)) whole(el);
+    share();
+  };
+  let queued = 0;
+  const later = () => { queued ||= requestAnimationFrame(() => { queued = 0; document.querySelectorAll('.settings-page').forEach(pack); }); };
+  if (window.ResizeObserver) {
+    const sizes = new ResizeObserver(later);
+    const watch = () => document.querySelectorAll('.settings-page > *').forEach((el) => sizes.observe(el, { box: 'border-box' }));
+    watch();
+    new MutationObserver(() => { watch(); later(); }).observe(document.querySelector('.settings-main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
+    two.addEventListener('change', later);
+    later();
+  }
+}

@@ -2,6 +2,8 @@
 // Chrome has offered to "prevent this page from creating additional dialogs", which made buttons look dead.
 // modal({ text, input, select, buttons }) resolves with { value, input, select }, or null if dismissed.
 export function modal({ title = '', text = '', input = null, select = null, buttons = [{ label: 'OK', value: 'ok', primary: true }] } = {}) {
+  // with the glass running, the question is asked in the sample's own dialog (glass/kit-mount.tsx)
+  if (globalThis.window?.dbModal) return window.dbModal({ title, text, input, select, buttons });
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
     dlg.className = 'dbmodal';

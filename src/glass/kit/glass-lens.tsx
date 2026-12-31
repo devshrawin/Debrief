@@ -187,7 +187,8 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
     const root = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
     const engine = disabled ? null : getGlassEngine()
-    if (!canvas || !root || !ctx || !engine) return
+    // Debrief: under CSS zoom the lens would land off its option: the plain highlight stays there.
+    if (!canvas || !root || !ctx || !engine || ((root as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1) !== 1) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     let target: Box | null = null
@@ -556,7 +557,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         fade?.cancel()
         fade = null
       }
-      if (!slide || byKey || !next || !old || !view.visible || reduced.matches) {
+      if (!slide || byKey || navigator.userActivation?.hasBeenActive === false || !next || !old || !view.visible || reduced.matches) {
         target = next
         if (active && !pressed) stop()
         return

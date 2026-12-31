@@ -62,10 +62,12 @@
 
   <section class="startcard no-print hidden" id="startCard" aria-labelledby="hStart">
     <h2 id="hStart">Before the minutes are written</h2>
+    <div class="startrow"><label class="lab" for="lenSel">Length</label><select id="lenSel" class="select auto"><option value="short">Short and compact</option><option value="">Standard</option><option value="full">Comprehensive</option></select></div>
+    <div class="startrow"><label class="lab" for="layoutSel">Layout</label><select id="layoutSel" class="select auto"><option value="overall">Overall minutes</option><option value="person">Person by person as well</option></select></div>
     <label class="startrow"><input type="checkbox" id="carryOn"> Include open actions from the previous meeting in this series</label>
     <p class="hint" id="sendHint"></p>
     <p class="startrow"><span class="lab">Format:</span> <strong id="fmtText"></strong> · <a href="#" id="fmtChange">change</a></p>
-    <p class="hint">The format switch is on the Minutes tab. Whether the transcript is attached is set under Send; the defaults are in Settings → Email → Attachments.</p>
+    <p class="hint">Whether the transcript is attached is set under Send; the defaults are in Settings → Email → Attachments.</p>
     <div class="row-x"><button id="startNow" class="btn primary">Write minutes</button><span id="startCount" class="hint" role="status"></span></div>
   </section>
 

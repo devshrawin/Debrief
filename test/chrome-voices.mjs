@@ -12,7 +12,7 @@ const EXT = path.resolve('extension');
 const profile = path.join(work, 'profile');
 
 
-const proc = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const proc = spawn(CHROME, ['--headless=new', '--disable-gpu' /* glass off: these drive the pages' own controls (chrome-kit.mjs covers the glass) */, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 const out = proc.stdio[3];
 const inp = proc.stdio[4];
 let nextId = 1;
@@ -178,14 +178,14 @@ try {
   const joined = await mp.evaluate(`chrome.storage.local.get('voices').then((r) => r.voices.map((x) => x.name))`);
   const left = await mp.evaluate(`document.getElementById('nameBox').classList.contains('hidden') ? 0 : document.querySelectorAll('#nameList .namerow').length`);
   check('joining leaves one Priya Nair and nothing left to name', joined.length === 1 && joined[0] === 'Priya Nair' && left === 0, JSON.stringify({ joined, left }));
-  // ---- Settings > Email: the recipients table sits in the same step as the script, and the allow-list follows it
+  // ---- Settings > Email: the recipients table has its own card with the copy-script button, and the allow-list follows it
   await pg.evaluate(`chrome.storage.local.set({ settings: { voiceOn: true, shareList: 'priya@company.com', shareGroups: 'Cadence Call | amal@company.com' } })`);
   await send('Page.reload', {}, pg.sessionId);
   await sleep(1500);
   await pg.evaluate(`document.querySelector('#nav [data-tab="email"]').click()`);
   await sleep(600);
-  const e0 = await pg.evaluate(`({ rows: document.querySelectorAll('#recTable .rec-body .rec-row').length, inConnectCard: !!document.querySelector('#page-email section[aria-labelledby="hConn"] #recTable'), noSeparateCard: !document.querySelector('#page-email section[aria-labelledby="hShare"]'), copy: !!document.querySelector('#page-email section[aria-labelledby="hConn"] #copyScriptAllow') })`);
-  check('Email: the recipients table and the copy-script button are in the same card as the script setup', e0.rows === 2 && e0.inConnectCard && e0.noSeparateCard && e0.copy, JSON.stringify(e0));
+  const e0 = await pg.evaluate(`({ rows: document.querySelectorAll('#recTable .rec-body .rec-row').length, inShareCard: !!document.querySelector('#page-email section[aria-labelledby="hShare"] #recTable'), copy: !!document.querySelector('#page-email section[aria-labelledby="hShare"] #copyScriptAllow') })`);
+  check('Email: the recipients table and its copy-script button are together in the "Who else gets a copy" card', e0.rows === 2 && e0.inShareCard && e0.copy, JSON.stringify(e0));
   await pg.evaluate(`(() => { const r = document.querySelector('#recTable .rec-body .rec-row:last-child .rec-in'); r.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); })()`);
   await sleep(200);
   await pg.evaluate(`(() => { const i = document.querySelector('#recTable .rec-body .rec-row:last-child .rec-in'); i.value = 'new.person@company.com'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);

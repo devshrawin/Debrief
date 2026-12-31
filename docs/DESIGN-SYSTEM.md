@@ -55,7 +55,7 @@ Light is the default. Dark applies through `prefers-color-scheme`, or `data-them
 
 ## The background
 
-- Orbs of `--dye-a` (blue) and `--dye-c` (purple) on `--bg`, drifting slowly (`src/backdrop.js`, `compat.css`), for the glass to bend. No pointer effect; still with reduced motion; gone with reduced transparency, more contrast or forced colours.
+- Blue, violet and cyan orbs drifting slowly (`src/backdrop.js`, `compat.css`), for the glass to bend. No pointer effect; still with reduced motion; gone with reduced transparency, more contrast or forced colours.
 - A list or group inside a card has no box of its own.
 - Red is not a background colour: it means recording.
 
@@ -84,7 +84,10 @@ System fonts only: `-apple-system, "Segoe UI Variable Text", "Segoe UI", system-
 - **Shadow:** `--shadow-1` resting cards · `--shadow-2` menus, toasts · `--shadow-3` modals.
 - **Motion:** 160ms `cubic-bezier(.2,.7,.2,1)`, hover, press and toggle; the background is described above. All motion is off under `prefers-reduced-motion`.
 
-## Components (all in `style.css`)
+## Components
+
+With glass running (WebGL2), the controls are the components of [liquid-glass](https://github.com/bilalgursen/liquid-glass) (`src/glass/kit`, styled into `dist/kit.css` by Tailwind). `src/glass/kit-mount.tsx` stands them in for the page's own controls, which stay in the page, out of sight, so page code is unchanged: status badges, dropdown lists, checkboxes, menus, the tab bar, dialogs (slide to confirm for anything destructive) and notices. Without WebGL2 the classes below draw the same controls.
+
 
 | Component | Classes |
 |---|---|

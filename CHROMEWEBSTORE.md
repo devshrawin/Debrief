@@ -28,7 +28,9 @@ Debrief is an independent project. It is not affiliated with or endorsed by Goog
 - Asks before writing the minutes: the transcript opens first, then press Write minutes.
 - New option to keep screen pictures on your computer.
 - Previous action items are left out unless you tick them.
-- Liquid glass buttons, tabs and switches; a calmer background.
+- A new liquid glass look in light and dark, with a redesigned tour and Settings.
+- Before writing, choose short, standard or comprehensive minutes, and overall or person by person.
+- A recording-only mode.
 - The meetings list is now under the Meetings button.
 
 ## What's new (1.5.0)

@@ -1,5 +1,6 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
+import { execSync } from 'node:child_process';
 
 const watch = process.argv.includes('--watch');
 const opts = {
@@ -22,6 +23,9 @@ for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) f
 // The MP3 encoder (LAME), loaded only when a recording is downloaded.
 fs.mkdirSync('extension/vendor/mp3', { recursive: true });
 fs.copyFileSync('node_modules/wasm-media-encoders/wasm/mp3.wasm', 'extension/vendor/mp3/mp3.wasm');
+
+// The styles of the sample components (src/glass/kit).
+execSync('npx tailwindcss -i src/glass/kit.css -o extension/dist/kit.css --minify', { stdio: 'inherit' });
 
 if (watch) {
   const ctx = await esbuild.context(opts);

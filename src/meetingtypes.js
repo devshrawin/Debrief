@@ -47,6 +47,20 @@ export function normalizeTypes(list) {
   return out;
 }
 
+// What was asked for before writing (meeting.writeLength: 'short' | '' | 'full'; meeting.byPerson: true | false | unset),
+// laid over the meeting's type: unset keeps what the type says.
+const LENGTHS = {
+  short: 'Keep these minutes short and compact: an overview of two sentences, at most 4 summary bullets and only the main points of each topic. Still list every decision and action item.',
+  full: 'Write comprehensive minutes: cover every topic in depth, with the figures, names, reasons and viewpoints that were said.',
+};
+export const PERSON_COLUMNS = ['Done', 'Next', 'Blockers'];
+export function chosenType(type, meeting) {
+  const extra = [type?.extra, LENGTHS[meeting?.writeLength]].filter(Boolean).join('\n');
+  const updates = meeting?.byPerson ?? !!type?.updates;
+  if (!type && !extra && !updates) return null;
+  return { name: '', ...type, extra, updates, columns: type?.updates ? type.columns : PERSON_COLUMNS };
+}
+
 export const meetCodeOf = (url) => (String(url || '').match(/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/i) || [])[1]?.toLowerCase() || '';
 
 export function matchType(types, meeting) {

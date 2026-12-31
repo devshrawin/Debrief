@@ -61,7 +61,7 @@
 /* One notice look everywhere: calm glass, an even edge, an icon. No red or amber fill, no side stripe; red is for recording and deleting.
    The :root prefix outweighs the page styles that load after this file. */
 :root :is(.callout, .banner:not(.plain), .state.warnc, .state.fail, .alertbar, .ask-notice, .ask-a.err, .ask.large .ask-a.err, .actbar .stat.bad) {
-  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--callout-bg); box-shadow: var(--rim); color: var(--text);
+  padding: 12px 14px; border: 1px solid rgb(0 0 0 / .08); border-radius: var(--radius-md); background: var(--callout-bg); box-shadow: none; color: var(--text);
 }
 :root .callout { display: flex; gap: 10px; align-items: flex-start; }
 :root .callout > p { min-width: 0; }
@@ -371,7 +371,7 @@ body.ui-scale .shell { min-height: calc(100vh / var(--ui-zoom)); }
 #actions, #mom h1, #mom h2, #mom h3 { scroll-margin-top: 96px; }
 
 /* ---- liquid glass (src/glass) ---- */
-[data-glass-highlight] { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--surface); box-shadow: var(--shadow-1); }
+[data-glass-highlight]:where(:not([data-lgk] *, [data-glass-popup] *)) { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--surface); box-shadow: var(--shadow-1); }
 [data-glass-option] { position: relative; isolation: isolate; }
 .liquid [data-glass-moving] [data-glass-highlight] { opacity: 0; }
 .liquid :is(.dock a[aria-current], .tabs [role=tab][aria-selected=true], .seg button, .seg-ctl button)[data-glass-option] { background: transparent; box-shadow: none; }
@@ -397,13 +397,16 @@ html.liquid, html.liquid body { overflow-x: clip; }
 html, html:root { background-image: none; }
 .orbs { display: none; }
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
-  .orbs { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .orbs { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #e0f2fe; }
+  :root[data-theme=dark] .orbs { background: #0f172a; } /* the sample's dark page */
   .orbs i { position: absolute; border-radius: 50%; width: var(--d); height: var(--d); left: calc(var(--x) - var(--d) / 2); top: calc(var(--y) - var(--d) / 2); background: var(--c); }
-  .orbs i:nth-child(1) { --d: 36vmax; --x: 12%; --y: 22%; --c: var(--dye-a); --mx: 18vw; --my: 14vh; --t: 34s; }
-  .orbs i:nth-child(2) { --d: 27vmax; --x: 76%; --y: 12%; --c: var(--dye-c); --mx: -20vw; --my: 22vh; --t: 41s; }
-  .orbs i:nth-child(3) { --d: 40vmax; --x: 68%; --y: 90%; --c: var(--dye-c); --mx: -16vw; --my: -20vh; --t: 47s; }
-  .orbs i:nth-child(4) { --d: 19vmax; --x: 94%; --y: 58%; --c: var(--dye-a); --mx: -24vw; --my: -12vh; --t: 29s; }
-  .orbs i:nth-child(5) { --d: 15vmax; --x: 34%; --y: 72%; --c: var(--dye-a); --mx: 22vw; --my: -18vh; --t: 37s; }
+  :root[data-theme=dark] .orbs i { filter: brightness(.55); }
+  /* small, and kept to the side gutters and the foot: the titles at the top stay on plain ground */
+  .orbs i:nth-child(1) { --d: 14vmax; --x: 2%; --y: 44%; --c: #3b82f6; --mx: 4vw; --my: 16vh; --t: 34s; }
+  .orbs i:nth-child(2) { --d: 11vmax; --x: 97%; --y: 30%; --c: #a78bfa; --mx: -4vw; --my: 18vh; --t: 41s; }
+  .orbs i:nth-child(3) { --d: 17vmax; --x: 76%; --y: 98%; --c: #22d3ee; --mx: -14vw; --my: -6vh; --t: 47s; }
+  .orbs i:nth-child(4) { --d: 9vmax; --x: 98%; --y: 68%; --c: #3b82f6; --mx: -5vw; --my: -14vh; --t: 29s; }
+  .orbs i:nth-child(5) { --d: 9vmax; --x: 8%; --y: 90%; --c: #a78bfa; --mx: 14vw; --my: -8vh; --t: 37s; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .orbs i { animation: orb var(--t) ease-in-out infinite alternate; }
@@ -415,8 +418,8 @@ html, html:root { background-image: none; }
 .liquid.liquid .nav a { border-radius: 999px; }
 .liquid.liquid .nav a[aria-current="page"][data-glass-option] { background: transparent; }
 .nav a[data-glass-option] { -webkit-user-drag: none; user-select: none; }
-.liquid .nav [data-glass-highlight] { border-radius: 999px; background: #fff; box-shadow: inset 0 -2px 6px rgb(40 100 190 / .14), 0 0 0 1px rgb(32 66 110 / .26), 0 5px 14px rgb(10 30 60 / .2); }
-:root[data-theme=dark].liquid .nav [data-glass-highlight] { background: rgb(255 255 255 / .14); box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), 0 0 0 1px rgb(150 185 230 / .3), 0 5px 14px rgb(0 0 0 / .45); }
+.liquid .nav [data-glass-highlight] { border-radius: 999px; background: rgb(0 0 0 / .075); box-shadow: none; }
+:root[data-theme=dark].liquid .nav [data-glass-highlight] { background: rgb(0 0 0 / .34); }
 
 /* choices that are not a sliding row still give and spring back when pressed */
 @media (prefers-reduced-motion: no-preference) {
@@ -454,12 +457,10 @@ body:has(.page.narrow) .topbar-inner { max-width: 1280px; }
 .ask-wrap { max-width: 1040px; }
 .settings-main > .settings-page { max-width: 1480px; }
 @media (min-width: 1360px) {
-  /* settings cards in two columns. A grid, not CSS columns: the glass canvases tear apart across columns */
-  .settings-main > .settings-page.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; align-content: start; }
+  /* settings cards in two packed columns. A grid, not CSS columns (the glass canvases tear apart across columns): the rows are
+     1px and each card spans its own height (options.js), so the next card starts where the one above it ends */
+  .settings-main > .settings-page.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1px; column-gap: 20px; row-gap: 0; align-items: start; align-content: start; }
   .settings-main > .settings-page.active > :is(header, #modeCard, .grid2, .usage-card, :has(table, .dir-row)) { grid-column: 1 / -1; }
-  /* Get started: the tall Gemini card takes two rows, so "Check my setup" sits right under "Your setup" (the 1fr row takes the spare height) */
-  #page-start.settings-page.active { grid-template-rows: auto auto 1fr; }
-  #page-start > #geminiSection { grid-column: 2; grid-row: span 2; }
 }
 
 /* Ask page: the controls beside the glass field are translucent too (--pane turns solid for reduced transparency / more contrast) */
@@ -473,3 +474,32 @@ body:has(.page.narrow) .topbar-inner { max-width: 1280px; }
 
 /* Actions page: the empty state sits on a card, not on the bare page */
 .ac-main .ac-empty { background: var(--pane); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); }
+
+/* text fields as the sample's: a pill with one thin line. Not the ones that already sit in a pane of their own (the Meetings
+   search, the large Ask row, the minutes editor) nor the sample components' own. */
+:root { --field-bg: rgb(255 255 255 / .6); --field-line: rgb(0 0 0 / .1); }
+:root[data-theme="dark"] { --field-bg: rgb(23 23 23 / .7); --field-line: rgb(255 255 255 / .15); }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --field-bg: rgb(23 23 23 / .7); --field-line: rgb(255 255 255 / .15); } }
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  html:root:root:root:root :is(input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=password], input[type=number], input[type=tel], input[type=date], input[type=time], textarea):not(:where(.t-display, .ed-f, .mt-search .input, .ask.large .ask-row input, [data-lgk] *, [data-glass-popup] *)) {
+    height: 44px; padding: 0 20px; border: 1px solid var(--field-line); border-radius: 999px; background-color: var(--field-bg); box-shadow: none;
+  }
+  html:root:root:root:root textarea:not(:where(.t-display, .ed-f, [data-lgk] *, [data-glass-popup] *)) { height: auto; padding: 12px 20px; border-radius: 22px; }
+  html:root:root:root:root .search:not(.mt-search) > input.input { padding-left: 42px; }
+  .search:not(.mt-search) > .i { left: 16px; }
+  html:root:root:root:root :is(input, textarea):not(:where([type=checkbox], [type=radio], .ed-f, .mt-search .input, .ask.large .ask-row input, [data-lgk] *, [data-glass-popup] *)):focus { border-color: var(--focus); }
+  html:root:root:root:root :is(input, textarea)[aria-invalid="true"] { border-color: var(--rec-text); }
+  html:root:root:root :is(input, textarea):not([type=checkbox], [type=radio], [role=switch]):disabled { opacity: .55; }
+}
+.ask-row button { height: 44px; }
+html .ask.large .ask-row, html .ask.large .ask-row button.primary { border-radius: 999px; }
+/* a switch written as a button, when off: the same grey as the drawn switches */
+button.sw[aria-checked="false"] { background: #c6c5c9; }
+:root[data-theme="dark"] button.sw[aria-checked="false"] { background: #34353b; }
+/* a button that cannot be pressed is flat: no drawn glass, no bevel */
+html.liquid.liquid.liquid .btn[data-glass-host]:disabled { background: var(--surface-2) !important; color: var(--text-3) !important; border: 1px solid var(--border) !important; box-shadow: none !important; }
+html.liquid .btn[data-glass-host]:disabled > canvas { visibility: hidden; }
+
+/* settings end just under the last card: a little air, the save bar, and no more page to scroll into */
+main.settings-main.content { padding-bottom: 0; }
+.settings-main.content > .settings-page { margin-bottom: 24px; padding-bottom: 0; }
